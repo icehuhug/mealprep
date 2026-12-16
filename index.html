@@ -9,361 +9,246 @@
   <title>两周备菜采购与营养记账助手</title>
   <style>
     :root {
-      --bg: #F7F6F2;
+      --bg: #FAF8F4;
       --card: #FFFFFF;
-      --primary: #3B6E52;
-      --primary-soft: #EAF3EE;
-      --primary-bd: #BDD8C8;
-      --accent: #D96B43;
-      --accent-soft: #FDF3EE;
-      --accent-bd: #F3CBB9;
-      --text: #1F2933;
-      --muted: #616E7C;
-      --border: #E5E0D5;
+      --primary: #2D5A3F;
+      --primary-soft: #EBF4EE;
+      --primary-bd: #BDD9C8;
+      --green: #16A34A;
+      --green-bg: #ECFDF5;
+      --green-bd: #86EFAC;
+      --green-tx: #15803D;
+      --accent: #D96B27;
+      --accent-soft: #FDF3EC;
+      --accent-bd: #F3CAAE;
+      --red: #C0392B;
       --red-bg: #FEF2F2;
       --red-bd: #FECACA;
-      --red-tx: #B91C1C;
+      --text: #1F2933;
+      --muted: #616E7C;
+      --border: #E6E1D6;
       --st: env(safe-area-inset-top, 0px);
       --sb: env(safe-area-inset-bottom, 0px);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
-      margin: 0;
-      padding: 0;
-      background: var(--bg);
-      color: var(--text);
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
-      font-size: 14px;
-      line-height: 1.5;
-      overflow-x: hidden;
+      font-size: 14px; line-height: 1.5; overflow-x: hidden;
     }
-    body { padding-bottom: calc(110px + var(--sb)); }
+    body { padding-bottom: calc(116px + var(--sb)); }
     button, input, select { font: inherit; }
-    button {
-      cursor: pointer;
-      touch-action: manipulation;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-    input[type="date"] {
-      width: 100%;
-      min-width: 0;
-      max-width: 100%;
-      box-sizing: border-box;
-      font-size: 14px;
-    }
+    button { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+    input[type="date"] { width: 100%; min-width: 0; max-width: 100%; font-size: 14px; }
 
     /* Top Persistent Banner */
     .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255,255,255,0.96); backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
       padding: calc(10px + var(--st)) 12px 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
     }
     .brand-btn {
-      border: none;
-      background: transparent;
-      color: var(--primary);
-      font-size: 15.5px;
-      font-weight: 800;
-      padding: 2px 4px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
+      border: none; background: transparent; color: var(--primary);
+      font-size: 15.5px; font-weight: 800; padding: 2px 4px;
+      display: inline-flex; align-items: center; gap: 4px;
     }
 
-    /* Sticky Workspace Sub-header & 4 Tabs */
+    /* Sticky Cycle Sub-header & 4 Tabs */
     .subwrap {
-      position: sticky;
-      top: calc(49px + var(--st));
-      z-index: 35;
-      background: #F1EFE8;
-      border-bottom: 1px solid var(--border);
+      position: sticky; top: calc(49px + var(--st)); z-index: 35;
+      background: #F2EFE7; border-bottom: 1px solid var(--border);
     }
     .subbar {
-      padding: 8px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
     .tabs {
       padding: 0 12px 9px;
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 6px;
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
     }
     .tabs button {
-      border: 1px solid var(--border);
-      background: #FFFFFF;
-      color: var(--muted);
-      padding: 8px 4px;
-      border-radius: 10px;
-      font-size: 12.5px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
+      position: relative;
+      border: 1px solid var(--border); background: #FFFFFF; color: var(--muted);
+      padding: 8px 3px; border-radius: 10px; font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; gap: 3px;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .tabs button.done {
+      background: var(--green-bg); border-color: var(--green-bd); color: var(--green-tx);
     }
     .tabs button.active {
-      background: var(--primary);
-      color: #FFFFFF;
-      border-color: var(--primary);
+      background: var(--primary); color: #FFFFFF; border-color: var(--primary);
+    }
+    .tab-chk {
+      width: 15px; height: 15px; border-radius: 50%;
+      background: var(--green); color: #FFFFFF;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 900; flex-shrink: 0;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.15);
     }
 
-    /* Main Container & Cards */
-    .wrap {
-      max-width: 680px;
-      margin: 0 auto;
-      padding: 10px 12px 24px;
+    /* Mini completion pills on Dashboard */
+    .mini-pill {
+      display: inline-flex; align-items: center; gap: 2px;
+      padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: #F1F5F9; color: #64748B; border: 1px solid #E2E8F0;
     }
+    .mini-pill.done {
+      background: var(--green-bg); color: var(--green-tx); border-color: var(--green-bd);
+    }
+
+    /* Layout & Cards */
+    .wrap { max-width: 680px; margin: 0 auto; padding: 10px 12px 24px; }
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-      margin-bottom: 10px;
-      box-shadow: 0 2px 8px rgba(31, 41, 51, 0.04);
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(31,41,51,0.04);
     }
     .card.soft { background: var(--primary-soft); border-color: var(--primary-bd); }
     .card.accent { background: var(--accent-soft); border-color: var(--accent-bd); }
-    .card.checked { background: #F1FAF4; border-color: var(--primary-bd); }
+    .card.green { background: var(--green-bg); border-color: var(--green-bd); }
+    .card.err { background: var(--red-bg); border-color: var(--red-bd); color: var(--red); }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .flex { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .g2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-    .g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+    .g2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
+    .g3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 7px; }
     .sec {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin: 14px 2px 7px;
-      font-weight: 800;
-      font-size: 13.5px;
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 14px 2px 7px; font-weight: 800; font-size: 13.5px;
     }
     .b { font-weight: 700; }
     .mu { color: var(--muted); font-size: 12px; }
     .sm { font-size: 11.5px; color: var(--muted); }
-    .mt4 { margin-top: 4px; }
-    .mt6 { margin-top: 6px; }
-    .mt8 { margin-top: 8px; }
-    .mb6 { margin-bottom: 6px; }
+    .mt4 { margin-top: 4px; } .mt6 { margin-top: 6px; } .mt8 { margin-top: 8px; } .mb6 { margin-bottom: 6px; }
 
-    /* Buttons & Inputs */
+    /* Native Row Button */
+    .shop-row-btn {
+      display: block; width: 100%; text-align: left;
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px; margin-bottom: 9px; color: var(--text);
+      box-shadow: 0 2px 8px rgba(31,41,51,0.04);
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+    .shop-row-btn:active { transform: scale(0.99); }
+    .shop-row-btn.bought { background: var(--green-bg); border-color: var(--green-bd); }
+    .shop-row-btn.enough { background: #FBFBF9; border-style: dashed; }
+    .chk-box {
+      width: 26px; height: 26px; border-radius: 8px; border: 2px solid #CBD5E1;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 800; color: #FFFFFF; flex-shrink: 0; background: #FFFFFF;
+    }
+    .chk-box.on { background: var(--green); border-color: var(--green); }
+
+    /* Buttons, Tags, Chips, Inputs */
     .btn {
-      border: none;
-      border-radius: 10px;
-      padding: 9px 13px;
-      font-size: 13px;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      background: var(--primary);
-      color: #FFFFFF;
+      border: none; border-radius: 10px; padding: 9px 13px; font-size: 13px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      background: var(--primary); color: #FFFFFF;
     }
     .btn:disabled { opacity: 0.42; cursor: not-allowed; }
     .btn.soft { background: var(--primary-soft); color: var(--primary); }
     .btn.ghost { background: #FFFFFF; color: var(--text); border: 1px solid var(--border); }
     .btn.accent { background: var(--accent); color: #FFFFFF; }
-    .btn.red { background: var(--red-bg); color: var(--red-tx); border: 1px solid var(--red-bd); }
+    .btn.red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-bd); }
     .btn.xs { padding: 5px 9px; font-size: 11.5px; border-radius: 8px; }
     .btn.full { width: 100%; }
 
     .tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      background: var(--primary-soft);
-      color: var(--primary);
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: var(--primary-soft); color: var(--primary);
     }
+    .tag.g { background: var(--green-bg); color: var(--green-tx); border: 1px solid var(--green-bd); }
     .tag.w { background: #F1F5F9; color: #334155; }
-    .tag.r { background: var(--red-bg); color: var(--red-tx); }
+    .tag.r { background: var(--red-bg); color: var(--red); }
     .tag.a { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-bd); }
 
     .chip {
-      border: 1px solid var(--border);
-      background: #FFFFFF;
-      color: var(--text);
-      border-radius: 999px;
-      padding: 5px 10px;
-      font-size: 11.5px;
-      font-weight: 700;
+      border: 1px solid var(--border); background: #FFFFFF; color: var(--text);
+      border-radius: 999px; padding: 5px 10px; font-size: 11.5px; font-weight: 700;
     }
     .chip.on { background: var(--primary); color: #FFFFFF; border-color: var(--primary); }
 
     .seg {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 4px;
-      background: #EAE6DC;
-      padding: 3px;
-      border-radius: 10px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      background: #EAE6DC; padding: 3px; border-radius: 10px;
     }
     .seg button {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      padding: 8px 6px;
-      border-radius: 8px;
-      font-size: 12.5px;
-      font-weight: 700;
+      border: none; background: transparent; color: var(--muted);
+      padding: 8px 6px; border-radius: 8px; font-size: 12.5px; font-weight: 700;
     }
-    .seg button.on {
-      background: #FFFFFF;
-      color: var(--primary);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-    }
+    .seg button.on { background: #FFFFFF; color: var(--primary); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
 
     .inp {
-      width: 100%;
-      min-width: 0;
-      padding: 8px 10px;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      font-size: 14px;
-      background: #FFFFFF;
-      color: var(--text);
+      width: 100%; min-width: 0; padding: 8px 10px;
+      border: 1px solid var(--border); border-radius: 9px; font-size: 14px;
+      background: #FFFFFF; color: var(--text);
     }
     .inp.sm-i { padding: 6px 8px; font-size: 13px; }
 
-    .chk {
-      width: 26px;
-      height: 26px;
-      border-radius: 8px;
-      border: 2px solid #CBD5E1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 14px;
-      font-weight: 800;
-      color: #FFFFFF;
-      flex-shrink: 0;
-      background: #FFFFFF;
-    }
-    .chk.on { background: var(--primary); border-color: var(--primary); }
-
     .stp { display: inline-flex; align-items: center; gap: 6px; }
     .stp button {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #FFFFFF;
-      font-size: 16px;
-      font-weight: 700;
-      color: var(--text);
+      width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border);
+      background: #FFFFFF; font-size: 16px; font-weight: 700; color: var(--text);
     }
     .stp button.p { background: var(--primary); color: #FFFFFF; border-color: var(--primary); }
     .stp span { min-width: 22px; text-align: center; font-weight: 800; }
 
     .stat {
-      background: #FBF9F5;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 6px;
-      text-align: center;
+      background: #FBF9F5; border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 6px; text-align: center;
     }
     .stat b { display: block; font-size: 15.5px; color: var(--primary); }
 
-    .done { opacity: 0.58; }
+    .done-dim { opacity: 0.62; }
     .strike { text-decoration: line-through; opacity: 0.65; }
     .veg-bar {
-      margin-top: 8px;
-      padding-top: 8px;
-      border-top: 1px dashed var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      flex-wrap: wrap;
+      margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
     }
     .tl { padding-left: 12px; border-left: 3px solid var(--primary-bd); margin-left: 5px; }
-    .tl.done { border-left-color: #CBD5E1; }
+    .tl.done-tl { border-left-color: var(--green); }
     .tbar {
-      background: #1F2933;
-      color: #FFFFFF;
-      border-radius: 12px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      background: #1F2933; color: #FFFFFF; border-radius: 12px; padding: 10px 12px;
+      margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .ded-row {
+      display: grid; grid-template-columns: minmax(0,1.6fr) auto auto auto; gap: 6px;
+      align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--border); font-size: 12px;
+    }
+    .ded-row:last-child { border-bottom: none; }
+
+    /* Global Modal Mask */
+    #modal-mask {
+      position: fixed; inset: 0; z-index: 9999;
+      background: rgba(15,23,42,0.48); display: none;
+      align-items: flex-start; justify-content: center;
+      padding: 48px 12px 120px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    }
+    #modal-mask.open { display: flex; }
+    #modal-card {
+      width: 100%; max-width: 520px; background: var(--bg);
+      border-radius: 18px; padding: 14px 12px 16px;
+      box-shadow: 0 20px 48px rgba(0,0,0,0.28);
     }
 
-    /* Rock-Solid Upper-Middle Modal Overlay */
-    .modal-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 90;
-      background: rgba(15, 23, 42, 0.52);
-      display: none;
-      pointer-events: none;
-      align-items: flex-start;
-      justify-content: center;
-      padding: 48px 14px 120px;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
+    /* Toast */
+    #toast {
+      position: fixed; top: calc(58px + var(--st)); left: 50%; transform: translateX(-50%);
+      z-index: 10000; background: #1F2933; color: #FFFFFF;
+      padding: 8px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s; max-width: 92vw; text-align: center;
     }
-    .modal-overlay.open {
-      display: flex;
-      pointer-events: auto;
-    }
-    .modal-box {
-      width: 100%;
-      max-width: 520px;
-      background: var(--bg);
-      border-radius: 18px;
-      padding: 14px 12px 16px;
-      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.25);
-    }
-
-    .toast {
-      position: fixed;
-      top: calc(58px + var(--st));
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 120;
-      background: #1F2933;
-      color: #FFFFFF;
-      padding: 8px 15px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      font-weight: 700;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s;
-    }
-    .toast.show { opacity: 1; }
+    #toast.show { opacity: 1; }
+    #toast.ok { background: var(--green); }
+    #toast.err { background: var(--red); }
   </style>
 </head>
 <body>
-  <!-- Global Error Fallback Banner -->
-  <div id="err-bar" style="display:none;padding:12px;background:#FEF2F2;color:#991B1B;border-bottom:2px solid #FCA5A5">
-    <div class="b">⚠️ 应用运行异常</div>
-    <div id="err-txt" class="sm mt4" style="color:#991B1B;word-break:break-all"></div>
-    <div class="flex mt6">
-      <button type="button" class="btn xs ghost" onclick="APP.exportJSON()">导出备份</button>
-      <button type="button" class="btn xs red" onclick="APP.resetAllData()">重置缓存并刷新</button>
-    </div>
-  </div>
-
-  <!-- Top Persistent Banner -->
+  <!-- Persistent Top Banner -->
   <header class="topbar">
-    <button type="button" id="brand-btn" class="brand-btn" onclick="APP.goHome()">🍱 两周备菜助手</button>
+    <button type="button" id="brand-btn" class="brand-btn" onclick="APP.goHome()">🥗 两周备菜助手</button>
     <div class="flex">
       <button type="button" class="btn xs ghost" onclick="APP.openModal('inv')">📦 库存</button>
       <button type="button" class="btn xs ghost" onclick="APP.openModal('mem')">👥 人员</button>
@@ -371,33 +256,34 @@
     </div>
   </header>
 
-  <!-- Workspace Sticky Sub-header + 4 Tabs -->
+  <!-- Sticky Cycle Sub-header & 4 Tabs -->
   <div id="subwrap" class="subwrap" style="display:none">
     <div id="subbar" class="subbar"></div>
-    <div id="tabs" class="tabs">
-      <button type="button" id="tab-0" onclick="APP.setTab(0)">🥘 选菜</button>
-      <button type="button" id="tab-1" onclick="APP.setTab(1)">🛒 采购</button>
-      <button type="button" id="tab-2" onclick="APP.setTab(2)">🍱 分装</button>
-      <button type="button" id="tab-3" onclick="APP.setTab(3)">⏱️ 时间线</button>
+    <div class="tabs">
+      <button type="button" id="tab-0" onclick="APP.setTab(0)"></button>
+      <button type="button" id="tab-1" onclick="APP.setTab(1)"></button>
+      <button type="button" id="tab-2" onclick="APP.setTab(2)"></button>
+      <button type="button" id="tab-3" onclick="APP.setTab(3)"></button>
     </div>
   </div>
 
+  <!-- Main Content -->
   <main id="app" class="wrap"></main>
 
-  <!-- Single Modal Overlay (Never uses stopPropagation) -->
-  <div id="modal-overlay" class="modal-overlay" onclick="if(event.target===this) APP.closeModal()">
-    <div id="modal-box" class="modal-box"></div>
+  <!-- Global Modal Mask (Direct child of body) -->
+  <div id="modal-mask" onclick="if(event.target.id==='modal-mask') APP.closeModal()">
+    <div id="modal-card"></div>
   </div>
 
-  <div id="toast" class="toast"></div>
+  <div id="toast"></div>
 
   <script>
     (function () {
       'use strict';
 
-      // =======================================================================
-      // 1. ERROR GUARD & UTILITIES
-      // =======================================================================
+      // =====================================================================
+      // 1. UTILITIES & ERROR GUARD
+      // =====================================================================
       const $ = id => document.getElementById(id);
       const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
       const fmt1 = n => Number(Number(n || 0).toFixed(1)).toString();
@@ -408,312 +294,328 @@
         return (p.length === 3 && q.length === 3) ? `${+p[1]}月${+p[2]}日 – ${+q[1]}月${+q[2]}日` : '未设日期';
       };
 
-      function showErr(msg) {
-        const bar = $('err-bar'), txt = $('err-txt');
-        if (bar && txt) { bar.style.display = 'block'; txt.textContent = String(msg); }
+      function renderDiagError(msg) {
+        const app = $('app');
+        if (!app) return;
+        app.innerHTML = `<div class="card err">
+          <div class="b">⚠️ 应用运行异常</div>
+          <div class="sm mt6" style="color:var(--red);word-break:break-all">${esc(msg)}</div>
+          <div class="flex mt8">
+            <button type="button" class="btn xs ghost" onclick="location.reload()">刷新重试</button>
+            <button type="button" class="btn xs red" onclick="APP.resetAllData()">重置本地缓存</button>
+          </div>
+        </div>`;
       }
-      window.onerror = function (m, s, l) { showErr(m + ' (Line ' + l + ')'); return false; };
-      window.addEventListener('unhandledrejection', function (e) { showErr(e.reason || 'Promise Error'); });
+      window.onerror = (m, s, l) => { renderDiagError(m + ' (Line ' + l + ')'); return false; };
+      window.addEventListener('unhandledrejection', e => renderDiagError(e.reason || 'Promise Error'));
 
       let toastTimer = null;
-      function toast(msg) {
+      function showToast(msg, type = '') {
         const el = $('toast');
         if (!el) return;
         el.textContent = msg;
-        el.classList.add('show');
+        el.className = 'show' + (type ? ' ' + type : '');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+        toastTimer = setTimeout(() => { el.className = ''; }, 2800);
       }
 
-      // =======================================================================
-      // 2. MASTER DATABASE (AU SUPERMARKETS, 12 RECIPES, 3 VEGS, 7 SAUCES)
-      // =======================================================================
-      const STORE_KEY = 'meal_prep_pwa_v11';
-      const RICE_RATIO = 2520 / 1500; // 1.68
+      // =====================================================================
+      // 2. DATA CATALOG: 21 ITEMS, 3 SEMI-STOCKS, 15 RECIPES, 5 FLEX MEALS
+      // =====================================================================
+      const STORE_KEY = 'meal_prep_pwa_v14';
+      const RICE_RATIO = 2520 / 1500; // 1.68 (1500g raw -> 2520g cooked)
+      const STORES = ['Costco', 'Aldi', 'Coles & 亚超'];
 
       const ITEMS = {
-        // Weighed Fresh Meats (fixedPack: false)
-        costco_beef:    { n:'Costco 牛肉 (牛腱/瘦牛霖)', store:'Costco',       cat:'meat',  u:'g',  ps:1000, pu:'kg', pr:25.00, fixedPack:false, k:143, p:21.5, c:0,    f:6.0 },
-        costco_thigh:   { n:'Costco 鸡腿肉',             store:'Costco',       cat:'meat',  u:'g',  ps:1000, pu:'kg', pr:15.00, fixedPack:false, k:175, p:19.0, c:0,    f:10.5 },
-        costco_breast:  { n:'Costco 鸡胸肉',             store:'Costco',       cat:'meat',  u:'g',  ps:1000, pu:'kg', pr:12.00, fixedPack:false, k:120, p:22.5, c:0,    f:2.6 },
-        costco_lamb:    { n:'Costco 羊肉',               store:'Costco',       cat:'meat',  u:'g',  ps:1000, pu:'kg', pr:26.00, fixedPack:false, k:165, p:20.5, c:0,    f:9.0 },
-        // Fixed-pack Proteins
-        frozen_shrimp:  { n:'冻虾仁 (1kg/袋)',           store:'Costco',       cat:'meat',  u:'g',  ps:1000, pu:'袋', pr:35.00, fixedPack:true,  k:99,  p:24.0, c:0.2,  f:0.3 },
-        aldi_tuna:      { n:'Aldi 泉水金枪鱼罐头 (95g)', store:'Aldi',         cat:'meat',  u:'g',  ps:95,   pu:'罐', pr:1.19,  fixedPack:true,  k:116, p:25.5, c:0,    f:1.0 },
-        // Fixed-pack Veggies & Rice
-        veg_bean:       { n:'Aldi 冻四季豆 (1kg/袋)',    store:'Aldi',         cat:'veg',   u:'g',  ps:1000, pu:'袋', pr:3.49,  fixedPack:true,  k:31,  p:1.8,  c:7.0,  f:0.2 },
-        veg_broc:       { n:'Aldi 冻西兰花 (500g/袋)',   store:'Aldi',         cat:'veg',   u:'g',  ps:500,  pu:'袋', pr:1.99,  fixedPack:true,  k:34,  p:2.8,  c:6.6,  f:0.4 },
-        veg_med:        { n:'Coles 地中海烤蔬菜 (500g)', store:'Coles & 亚超', cat:'veg',   u:'g',  ps:500,  pu:'袋', pr:7.00,  fixedPack:true,  k:65,  p:2.0,  c:9.5,  f:2.2 },
-        rice:           { n:'大米 (5kg/袋)',             store:'Coles & 亚超', cat:'carb',  u:'g',  ps:5000, pu:'袋', pr:20.00, fixedPack:true,  k:360, p:7.0,  c:79.0, f:0.6 },
-        // Yogurt Bowl Ingredients
-        yogurt:         { n:'Chobani Natural Light (907g)', store:'Coles & 亚超', cat:'bfast', u:'g', ps:907, pu:'桶', pr:6.50, fixedPack:true, k:56,  p:9.8,  c:3.8,  f:0.2 },
-        oats:           { n:'燕麦 (1kg/袋)',             store:'Aldi',         cat:'bfast', u:'g',  ps:1000, pu:'袋', pr:1.90,  fixedPack:true,  k:389, p:16.9, c:66.3, f:6.9 },
-        chia:           { n:'奇亚籽 (500g/袋)',          store:'Coles & 亚超', cat:'bfast', u:'g',  ps:500,  pu:'袋', pr:6.50,  fixedPack:true,  k:486, p:16.5, c:42.1, f:30.7 },
-        berry:          { n:'冻蓝莓 (500g/袋)',          store:'Aldi',         cat:'bfast', u:'g',  ps:500,  pu:'袋', pr:6.00,  fixedPack:true,  k:57,  p:0.7,  c:14.5, f:0.3 },
-        cocoa:          { n:'可可粉 (250g/盒)',          store:'Coles & 亚超', cat:'bfast', u:'g',  ps:250,  pu:'盒', pr:5.00,  fixedPack:true,  k:228, p:19.6, c:57.9, f:13.7 },
-        // ONLY 7 Tracked Seasonings / Staples
-        taco:           { n:'Taco 粉 (30g/包)',          store:'Coles & 亚超', cat:'sauce', u:'包', ps:1,    pu:'包', pr:2.00,  fixedPack:true,  packG:30, k:0, p:0, c:0, f:0 },
-        noodle:         { n:'方便面 (1包/份)',           store:'Coles & 亚超', cat:'sauce', u:'包', ps:1,    pu:'包', pr:1.20,  fixedPack:true,  packG:1,  k:0, p:0, c:0, f:0 },
-        hotpot:         { n:'火锅底料 (500g/袋)',        store:'Coles & 亚超', cat:'sauce', u:'g',  ps:500,  pu:'袋', pr:6.00,  fixedPack:true,  k:0,   p:0,    c:0,    f:0 },
-        daisho:         { n:'Daisho 日式烤肉酱 (1150ml)',store:'Costco',       cat:'sauce', u:'ml', ps:1150, pu:'瓶', pr:10.99, fixedPack:true,  k:160, p:4.5,  c:34.0, f:0.5 },
-        curry:          { n:'S&B Golden Curry 中辛 (1kg)',store:'Costco',      cat:'sauce', u:'g',  ps:1000, pu:'盒', pr:16.39, fixedPack:true,  k:480, p:7.0,  c:45.0, f:30.0 },
-        gochujang:      { n:'韩式辣酱 (500g/盒)',        store:'Coles & 亚超', cat:'sauce', u:'g',  ps:500,  pu:'盒', pr:5.50,  fixedPack:true,  k:210, p:4.5,  c:44.0, f:1.5 },
-        kewpie:         { n:'Kewpie Half 半脂蛋黄酱 (300g)',store:'Coles & 亚超',cat:'sauce',u:'g',ps:300,  pu:'瓶', pr:6.00,  fixedPack:true,  k:330, p:2.0,  c:4.0,  f:34.0 },
+        // Costco
+        beef:        { id:'beef',        name:'Costco Kirkland Top Sirloin Rump 牛肉',       store:'Costco',      cat:'meat',   unit:'g',  weighted:true,  pkg:1000, pkgLabel:'kg', price:23.99, kcal:143, p:26,   f:4.2,  c:0 },
+        chicken:     { id:'chicken',     name:'Costco Steggles 去骨带皮鸡腿肉 Maryland',     store:'Costco',      cat:'meat',   unit:'g',  weighted:true,  pkg:1000, pkgLabel:'kg', price:12.99, kcal:195, p:18.5, f:13.2, c:0 },
+        lamb:        { id:'lamb',        name:'去骨羊后腿肉',                                store:'Costco',      cat:'meat',   unit:'g',  weighted:true,  pkg:1000, pkgLabel:'kg', price:20.00, kcal:175, p:20.5, f:10.0, c:0 },
+        shrimp:      { id:'shrimp',      name:'去壳大虾仁',                                  store:'Costco',      cat:'meat',   unit:'g',  weighted:true,  pkg:1000, pkgLabel:'kg', price:35.00, kcal:85,  p:20.1, f:0.5,  c:0 },
+        daisho:      { id:'daisho',      name:'Costco Daisho 日式烤肉酱 (1.15L/瓶)',         store:'Costco',      cat:'sauce',  unit:'ml', weighted:false, pkg:1150, pkgLabel:'瓶', price:12.99, kcal:165, p:4,    f:1,    c:35 },
+        blueberries: { id:'blueberries', name:'Kirkland 冷冻蓝莓 (2kg/袋)',                  store:'Costco',      cat:'yogurt', unit:'g',  weighted:false, pkg:2000, pkgLabel:'袋', price:20.69, kcal:51,  p:0.7,  f:0.3,  c:12.2 },
+        chia:        { id:'chia',        name:'The Seed Co. 有机黑奇亚籽 (1.6kg/罐)',        store:'Costco',      cat:'yogurt', unit:'g',  weighted:false, pkg:1600, pkgLabel:'罐', price:15.29, kcal:486, p:16.5, f:30.7, c:42.1 },
+        // Aldi
+        tuna:        { id:'tuna',        name:'Aldi Portview 泉水金枪鱼 (485g/罐)',          store:'Aldi',        cat:'meat',   unit:'g',  weighted:false, pkg:485,  pkgLabel:'罐', price:3.69,  kcal:108, p:25,   f:0.8,  c:0 },
+        broccoli:    { id:'broccoli',    name:'Aldi 冷冻西蓝花·自制调味版 (500g/袋)',        store:'Aldi',        cat:'veg',    unit:'g',  weighted:false, pkg:500,  pkgLabel:'袋', price:2.49,  kcal:34,  p:2.8,  f:0.4,  c:6.6 },
+        green_beans: { id:'green_beans', name:'Aldi 冷冻四季豆·自制调味版 (1000g/袋)',       store:'Aldi',        cat:'veg',    unit:'g',  weighted:false, pkg:1000, pkgLabel:'袋', price:3.09,  kcal:31,  p:1.8,  f:0.2,  c:7.0 },
+        oats:        { id:'oats',        name:'燕麦片 Rolled Oats (1kg/袋)',                 store:'Aldi',        cat:'yogurt', unit:'g',  weighted:false, pkg:1000, pkgLabel:'袋', price:2.00,  kcal:389, p:16.9, f:6.9,  c:66.3 },
+        // Coles / Woolworths & 亚超
+        med_veg:     { id:'med_veg',     name:'Coles Kitchen 烤地中海蔬菜 (750g/袋)',        store:'Coles & 亚超', cat:'veg',    unit:'g',  weighted:false, pkg:750,  pkgLabel:'袋', price:7.00,  kcal:78,  p:2.0,  f:3.5,  c:9.5 },
+        rice:        { id:'rice',        name:'大米生米 (5kg/袋)',                           store:'Coles & 亚超', cat:'staple', unit:'g',  weighted:false, pkg:5000, pkgLabel:'袋', price:20.00, kcal:358, p:7.0,  f:0.6,  c:79.0 },
+        yogurt:      { id:'yogurt',      name:'Chobani Natural Light 酸奶 (2kg/桶)',         store:'Coles & 亚超', cat:'yogurt', unit:'g',  weighted:false, pkg:2000, pkgLabel:'桶', price:16.00, kcal:56,  p:9.3,  f:0.2,  c:4.0 },
+        cocoa:       { id:'cocoa',       name:'Woolworths 可可粉 (375g/袋)',                 store:'Coles & 亚超', cat:'yogurt', unit:'g',  weighted:false, pkg:375,  pkgLabel:'袋', price:7.50,  kcal:228, p:19.6, f:13.7, c:57.9 },
+        taco:        { id:'taco',        name:'Taco 调味粉 (30g/包)',                        store:'Coles & 亚超', cat:'sauce',  unit:'g',  weighted:false, pkg:30,   pkgLabel:'包', price:2.00,  kcal:280, p:6,    f:3,    c:58 },
+        curry:       { id:'curry',       name:'S&B Golden Curry 中辛咖喱块 (1kg/盒)',        store:'Coles & 亚超', cat:'sauce',  unit:'g',  weighted:false, pkg:1000, pkgLabel:'盒', price:16.39, kcal:490, p:7,    f:31,   c:45 },
+        gochujang:   { id:'gochujang',   name:'韩式辣酱 (500g/盒)',                          store:'Coles & 亚超', cat:'sauce',  unit:'g',  weighted:false, pkg:500,  pkgLabel:'盒', price:6.50,  kcal:210, p:4.5,  f:1.2,  c:44 },
+        mayo:        { id:'mayo',        name:'Kewpie Half 丘比半脂蛋黄酱 (300g/瓶)',        store:'Coles & 亚超', cat:'sauce',  unit:'g',  weighted:false, pkg:300,  pkgLabel:'瓶', price:6.00,  kcal:333, p:1.8,  f:33.3, c:6.7 },
+        noodles:     { id:'noodles',     name:'方便面 (按包计)',                             store:'Coles & 亚超', cat:'flex',   unit:'包', weighted:false, pkg:1,    pkgLabel:'包', price:1.20,  kcal:420, p:9,    f:16,   c:60 },
+        hotpot_base: { id:'hotpot_base', name:'火锅/麻辣烫底料 (500g/袋)',                   store:'Coles & 亚超', cat:'flex',   unit:'g',  weighted:false, pkg:500,  pkgLabel:'袋', price:5.50,  kcal:450, p:4,    f:40,   c:15 },
       };
 
-      const VEG_KEYS = ['veg_bean', 'veg_broc', 'veg_med'];
-      const VEG_SHORT = { veg_bean:'四季豆', veg_broc:'西兰花', veg_med:'地中海烤蔬菜' };
+      const VEG_KEYS = ['green_beans', 'broccoli', 'med_veg'];
+      const VEG_SHORT = { green_beans:'四季豆', broccoli:'西蓝花', med_veg:'地中海烤菜' };
       const VEG_COMBOS = [
-        ['veg_bean', 'veg_broc'],
-        ['veg_bean', 'veg_med'],
-        ['veg_broc', 'veg_med'],
-        ['veg_bean'],
-        ['veg_broc'],
-        ['veg_med'],
+        ['green_beans', 'broccoli'],
+        ['green_beans', 'med_veg'],
+        ['broccoli', 'med_veg'],
+        ['green_beans'],
+        ['broccoli'],
+        ['med_veg'],
       ];
 
-      const SEMI = {
-        beef_roll: { n:'周末牛肉卷',     src:'costco_beef', g:100, u:'份' },
-        beef_bbq:  { n:'烤肉牛肉片',     src:'costco_beef', g:500, u:'份' },
-        lamb_pack: { n:'白灼羊肉散装版', src:'costco_lamb', g:100, u:'包' },
+      // 3 Semi-Finished Stocks (No "散装版")
+      const SEMI_STOCKS = {
+        semi_beef_roll:   { id:'semi_beef_roll',   name:'牛肉卷 (100g/份)',     unit:'份', rawId:'beef', rawPerUnit:100 },
+        semi_bbq_slice:   { id:'semi_bbq_slice',   name:'烤肉牛肉片 (500g/份)', unit:'份', rawId:'beef', rawPerUnit:500 },
+        semi_boiled_lamb: { id:'semi_boiled_lamb', name:'白灼羊肉 (100g/包)',   unit:'包', rawId:'lamb', rawPerUnit:100 },
       };
 
-      // All 12 Meat Recipes (6 Red + 6 White/Seafood)
+      // 15 Meat Recipes (7 Red + 8 White)
       const RECIPES = [
-        // 6 Red
-        { id:'beef_braised',     n:'卤牛肉',                 t:'red',   p:'costco_beef',   e:'🍲', y:0.65, app:'pc',    mins:50, s:{}, pantry:['卤料包','酱油/生抽','料酒','葱姜蒜'], desc:'灶台冷水下锅焯水30分钟去血水，等高压锅把所有米饭煮完分装后，再入高压锅压50分钟，不串味且可留锅泡着入味。' },
-        { id:'beef_teriyaki',    n:'烧烤牛肉粒',             t:'red',   p:'costco_beef',   e:'🥩', y:0.72, app:'bt',    mins:9,  flip:4, s:{ daisho: 170/1500 }, pantry:['玉米淀粉','食用油','烘焙纸'], desc:'【Daisho防焦黑微调版】1.5kg瘦牛霖基准：30ml Daisho酱 + 1.5汤匙玉米淀粉 + 1.5汤匙油腌15分（不加盐糖蒜粉黑胡椒）；烤箱220°C/热风200°C烤8–10分（或空气炸锅200°C分批烤6–8分中途翻面）；出炉趁热淋130–150ml Daisho酱翻匀。' },
-        { id:'beef_curry',       n:'咖喱牛肉',               t:'red',   p:'costco_beef',   e:'🍛', y:0.72, app:'stove', mins:30, sBox:{ curry:25 }, pantry:['食用油','葱姜蒜'], desc:'牛肉切块煸炒变色，加水炖煮20分钟，关火融化 S&B Golden Curry 咖喱块（约25g/盒）再小火收浓。' },
-        { id:'beef_gochujang',   n:'韩式辣酱炒牛肉',         t:'red',   p:'costco_beef',   e:'🌶️', y:0.72, app:'stove', mins:15, sBox:{ gochujang:15 }, pantry:['食用油','酱油/生抽','蒜粉','香油'], desc:'牛肉片拌韩式辣酱（约15g/盒）及少许生抽蒜粉，大火快炒至熟即可。' },
-        { id:'lamb_boiled',      n:'白灼羊肉',               t:'red',   p:'costco_lamb',   e:'🐑', y:0.72, app:'stove', mins:20, s:{}, pantry:['料酒','葱姜蒜','酱油/生抽','细盐'], desc:'羊腿肉切片加葱姜料酒沸水白灼至熟，鲜嫩不膻。' },
-        { id:'lamb_cumin',       n:'孜然羊肉粒',             t:'red',   p:'costco_lamb',   e:'🔥', y:0.72, app:'af',    mins:14, flip:7, s:{}, pantry:['孜然粉','椒盐粉','蒜粉','食用油'], desc:'羊肉切粒拌孜然粉、椒盐、蒜粉与油，空气炸锅190°C 500g/批烤14分，第7分翻面。' },
-        // 6 White / Seafood
-        { id:'chicken_taco',     n:'空气炸锅Taco鸡腿肉块',   t:'white', p:'costco_thigh',  e:'🌮', y:0.72, app:'af',    mins:19, flip:9, s:{ taco: 2/2000 }, pantry:['食用油'], desc:'鸡腿肉切块拌 Taco 粉（每2kg放2包30g）与少许油，空气炸锅180°C 500g/批烤18–20分，第9–10分翻面。' },
-        { id:'chicken_teriyaki', n:'照烧鸡腿肉',             t:'white', p:'costco_thigh',  e:'🍗', y:0.72, app:'af',    mins:18, flip:9, sBox:{ daisho:15 }, pantry:['食用油'], desc:'鸡腿肉切块拌 Daisho 烤肉酱（约15ml/盒）腌制，空气炸锅180°C 500g/批烤18分，第9分翻面。' },
-        { id:'chicken_curry',    n:'咖喱鸡腿肉',             t:'white', p:'costco_thigh',  e:'🍛', y:0.75, app:'stove', mins:25, sBox:{ curry:25 }, pantry:['食用油','葱姜蒜'], desc:'鸡腿肉煸炒变色加水炖15分钟，关火融化 S&B Golden Curry 咖喱块（约25g/盒）再小火收浓。' },
-        { id:'chicken_gochujang',n:'韩式辣酱鸡胸/腿肉',      t:'white', p:'costco_breast', e:'🌶️', y:0.74, app:'af',    mins:18, flip:9, sBox:{ gochujang:15 }, pantry:['食用油','蒜粉'], desc:'鸡胸/鸡腿肉切块拌韩式辣酱（约15g/盒）与油腌制，空气炸锅180°C 500g/批烤18分，第9分翻面。' },
-        { id:'tuna_mayo',        n:'Kewpie Half金枪鱼拌饭',  t:'white', p:'aldi_tuna',     e:'🐟', y:1.0,  app:'mix',   mins:5,  afterSauce:true, fixedCan:true, sBox:{ kewpie:15 }, pantry:['黑胡椒','酱油/生抽'], desc:'Aldi泉水金枪鱼1罐/盒沥干直接装盒冷冻。⚠️ 分装冷冻时不放酱，加热后再挤 15g Kewpie Half 防油水分离！' },
-        { id:'shrimp_garlic',    n:'蒜香烤虾仁',             t:'white', p:'frozen_shrimp', e:'🦐', y:0.80, app:'af',    mins:10, flip:5, s:{}, pantry:['蒜粉','黑胡椒','细盐','食用油'], desc:'冻虾仁解冻沥干拌蒜粉、黑胡椒与油，空气炸锅190°C 500g/批烤10分，第5分翻面。' },
+        // 7 Red Meat
+        { id:'beef_bibimbap',    name:'韩式拌饭牛肉',       emoji:'🥩', type:'red',   meat:'beef',    method:'stove',      short:'灶台快炒',              mins:15, flip:0,  sauce:{ gochujang:15 }, defVeg:['broccoli','green_beans'], desc:'牛肉切薄片加韩式辣酱与少许蒜末快炒入味。' },
+        { id:'beef_curry',       name:'咖喱牛肉',           emoji:'🍛', type:'red',   meat:'beef',    method:'stove',      short:'灶台慢炖',              mins:30, flip:0,  sauce:{ curry:20 },     defVeg:['broccoli','med_veg'],     desc:'牛肉切块炖软后关火化开 S&B 中辛咖喱块小火收汁。' },
+        { id:'beef_braised',     name:'卤牛肉',             emoji:'🍲', type:'red',   meat:'beef',    method:'pressure',   short:'高压锅 · 50分钟',       mins:50, flip:0,  sauce:{},               defVeg:['med_veg','broccoli'],     desc:'先冷水下锅灶台焯水30分钟去血水，等高压锅煮完所有锅米饭后再入锅压50分钟，不串味、可留锅浸泡入味。' },
+        { id:'beef_teriyaki',    name:'照烧/烧烤牛肉粒',     emoji:'🍗', type:'red',   meat:'beef',    method:'oven_or_af', short:'防焦黑3步 · 烤箱/空炸', mins:9,  flip:4,  sauce:{ daisho:0 },     defVeg:['med_veg','green_beans'],  desc:'Daisho烤肉酱含果糖和白芝麻防焦黑微调版（1.5kg基准）：①腌肉锁水15分钟：仅加30ml烤肉酱+1.5汤匙玉米淀粉+1.5汤匙油（不加盐糖蒜粉黑胡椒）；②高温先烤至八九分熟：烤箱220°C(热风200°C)烤8-10分，或空炸200°C分批烤6-8分中途翻面；③出炉趁热淋130-150ml烤肉酱拌匀。' },
+        { id:'beef_pepper',      name:'黑椒蒜香牛肉粒',     emoji:'🥩', type:'red',   meat:'beef',    method:'airfryer',   short:'空炸 · 18分(9分翻面)',  mins:18, flip:9,  sauce:{},               defVeg:['med_veg','green_beans'],  desc:'牛肉切2cm粒，黑胡椒碎、蒜粉、少许油腌制，空气炸锅分批180-190°C烤18分钟（第9分钟翻面）。' },
+        { id:'lamb_boiled',      name:'白灼羊后腿肉',       emoji:'🐑', type:'red',   meat:'lamb',    method:'stove',      short:'灶台水煮',              mins:15, flip:0,  sauce:{},               defVeg:['broccoli','green_beans'], desc:'羊后腿肉切厚片/块，姜片料酒冷水焯烫后白灼至熟，清淡低脂。' },
+        { id:'lamb_cumin',       name:'孜然烤羊肉',         emoji:'🍢', type:'red',   meat:'lamb',    method:'airfryer',   short:'空炸 · 18分(9分翻面)',  mins:18, flip:9,  sauce:{},               defVeg:['med_veg','green_beans'],  desc:'羊后腿肉切块拌孜然粉、辣椒面、盐和少许油，空气炸锅18分钟（第9分钟翻面）。' },
+        // 8 White Meat / Seafood
+        { id:'chicken_taco',     name:'Taco粉炸鸡',         emoji:'🍗', type:'white', meat:'chicken', method:'airfryer',   short:'空炸 · 19分(10分翻面)', mins:19, flip:10, sauce:{ taco:3.33 },    defVeg:['broccoli','green_beans'], desc:'鸡腿肉切块拌Taco调味粉、孜然黑胡椒和少许橄榄油腌制，空气炸锅180°C分批烤19分钟（第10分钟翻面）。' },
+        { id:'chicken_curry',    name:'咖喱鸡肉',           emoji:'🍛', type:'white', meat:'chicken', method:'stove',      short:'灶台炖煮',              mins:25, flip:0,  sauce:{ curry:20 },     defVeg:['broccoli','med_veg'],     desc:'鸡腿肉煎至微黄加水炖煮，融化 S&B 中辛咖喱块拌匀收浓。' },
+        { id:'chicken_teriyaki', name:'照烧鸡排',           emoji:'🍗', type:'white', meat:'chicken', method:'airfryer',   short:'空炸 · 19分(10分翻面)', mins:19, flip:10, sauce:{ daisho:15 },    defVeg:['broccoli','green_beans'], desc:'鸡腿排轻腌后空炸19分钟（第10分钟翻面），出炉刷/淋Daisho日式烤肉酱。' },
+        { id:'chicken_garlic',   name:'香煎蒜香鸡腿肉',     emoji:'🍗', type:'white', meat:'chicken', method:'stove',      short:'平底锅香煎',            mins:15, flip:0,  sauce:{},               defVeg:['broccoli','med_veg'],     desc:'鸡腿肉带皮朝下平底锅中火煎出油脂至金黄，加蒜香黑胡椒提味。' },
+        { id:'tuna_mayo',        name:'Kewpie Half 金枪鱼拌饭', emoji:'🐟', type:'white', meat:'tuna', method:'nocook',   short:'免开火 · 吃前挤酱',     mins:5,  flip:0,  sauce:{ mayo:15 },      defVeg:['broccoli','green_beans'], badge:'吃前挤酱', desc:'泉水金枪鱼沥干水直接装盒冷冻。⚠️ 严禁分装前挤蛋黄酱！吃时微波加热后再挤 15g Kewpie Half 丘比半脂蛋黄酱拌匀，防油水分离。' },
+        { id:'tuna_gochujang',   name:'韩式辣酱金枪鱼拌饭', emoji:'🐟', type:'white', meat:'tuna',    method:'nocook',     short:'免开火拌匀',            mins:5,  flip:0,  sauce:{ gochujang:15 }, defVeg:['broccoli','green_beans'], desc:'泉水金枪鱼沥干水分，与韩式辣酱拌匀直接装盒冷冻，免开火省时。' },
+        { id:'shrimp_pepper',    name:'椒盐干煎虾',         emoji:'🍤', type:'white', meat:'shrimp',  method:'stove',      short:'平底锅干煎',            mins:10, flip:0,  sauce:{},               defVeg:['med_veg','broccoli'],     desc:'去壳大虾仁擦干水分，平底锅少油中大火快速干煎至卷曲变红，撒椒盐出锅。' },
+        { id:'shrimp_garlic',    name:'蒜蓉黄油虾',         emoji:'🍤', type:'white', meat:'shrimp',  method:'stove',      short:'平底锅快煎',            mins:10, flip:0,  sauce:{},               defVeg:['med_veg','broccoli'],     desc:'虾仁平底锅少许黄油与蒜末快煎2-3分钟断生即出锅，保持弹嫩。' },
       ];
 
+      // 5 Flexible Meals (including 外出就餐)
       const FLEX_TYPES = [
-        { id:'bbq',     n:'🔥 烤肉 (500g烤肉片/顿一起吃)',    semi:'beef_bbq',  perP:false, extra:{} },
-        { id:'malatang',n:'🌶️ 麻辣烫/火锅 (100g牛肉卷/人+底料)', semi:'beef_roll', perP:true,  extra:{ hotpot:100 } },
-        { id:'noodle',  n:'🍜 方便面加肉 (100g牛肉卷+1包面/人)', semi:'beef_roll', perP:true,  extra:{ noodle:'perP' } },
-        { id:'lamb',    n:'🐑 散装白灼羊肉 (100g/人)',        semi:'lamb_pack', perP:true,  extra:{} },
-        { id:'out',     n:'🍽️ 外出就餐 (不备菜)',             semi:null,        perP:false, extra:{} },
+        { id:'flex_bbq',     name:'🔥 烤肉 (500g牛肉/次全家共用)', desc:'全家共享 1 份(500g)烤肉牛肉片（烤肉蘸料常备不计）', semi:'semi_bbq_slice',   perP:false, extra:{} },
+        { id:'flex_hotpot',  name:'🍲 麻辣烫 / 火锅',             desc:'每人 1 份牛肉卷(100g) + 45g 火锅/麻辣烫底料',        semi:'semi_beef_roll',   perP:true,  extra:{ hotpot_base: 45 } },
+        { id:'flex_noodle',  name:'🍜 方便面加肉',                 desc:'每人 1 包方便面 + 1 份牛肉卷(100g)',                 semi:'semi_beef_roll',   perP:true,  extra:{ noodles: 'perP' } },
+        { id:'flex_lamb',    name:'🐑 白灼羊肉',                   desc:'每人 1 包白灼羊肉(100g)',                            semi:'semi_boiled_lamb', perP:true,  extra:{} },
+        { id:'flex_dineout', name:'🍽️ 外出就餐',                   desc:'不计原料与采购',                                     semi:null,               perP:false, extra:{} },
       ];
 
-      const DEF_YOGURT = { yogurt:200, oats:30, chia:10, berry:30, cocoa:5 };
+      const DEF_YOGURT = { yogurt:200, oats:30, chia:10, blueberries:30, cocoa:5 };
       const DEF_MEMBERS = [
-        { id:'m1', n:'男A', rawMeat:120, veg:150, cookedRice:200, yogurtEnabled:true, yogurt:{ ...DEF_YOGURT } },
-        { id:'m2', n:'女A', rawMeat:120, veg:150, cookedRice:100, yogurtEnabled:true, yogurt:{ ...DEF_YOGURT } },
-        { id:'m3', n:'女B', rawMeat:120, veg:150, cookedRice:100, yogurtEnabled:true, yogurt:{ ...DEF_YOGURT } },
+        { id:'m1', name:'女A', meat:120, veg:150, cookedRice:126, yogurtEnabled:true, yogurtBowl:{ ...DEF_YOGURT } },
+        { id:'m2', name:'女B', meat:120, veg:150, cookedRice:126, yogurtEnabled:true, yogurtBowl:{ ...DEF_YOGURT } },
+        { id:'m3', name:'男A', meat:120, veg:180, cookedRice:210, yogurtEnabled:true, yogurtBowl:{ ...DEF_YOGURT } },
       ];
 
-      // =======================================================================
-      // 3. STATE & SAFE MIGRATION (v4–v10 -> v11)
-      // =======================================================================
-      let S = null;
-      let U = {
-        view: 'home',
-        cid: null,
-        tab: 0,
-        modal: null,
-        mdata: null,
-        buyForm: null,
-        updPrice: false,
-        wake: null,
-        timer: null,
-      };
+      // =====================================================================
+      // 3. STATE & LOSSLESS MIGRATION (v13..v4 -> v14)
+      // =====================================================================
+      let state = null;
+      let ui = { view:'home', cid:null, tab:0, modal:null, mdata:null, buyForm:null, showEnough:false, showDedLog:false, timer:null };
 
-      function createCycleObj(start, end, sel, vegMap) {
+      function createCycleObj(start, end, sel, vegMap, flex) {
         const days = diffDays(start, end);
         return {
           id: 'c_' + Date.now() + Math.random().toString(36).slice(2, 5),
           start, end, days,
           yogurtDays: days,
-          targetMeals: 18,
+          targetMeals: Math.min(18, days * 2),
           archived: false,
+          archivedAt: null,
           memberSnapshot: null,
           priceSnapshot: null,
+          deductionLog: null,
           sel: sel ? JSON.parse(JSON.stringify(sel)) : {},
           vegMap: vegMap ? JSON.parse(JSON.stringify(vegMap)) : {},
-          flex: { bbq:0, malatang:0, noodle:0, lamb:0, out:0 },
+          flex: flex ? JSON.parse(JSON.stringify(flex)) : { flex_bbq:0, flex_hotpot:0, flex_noodle:0, flex_lamb:0, flex_dineout:0 },
           btMode: 'oven',
-          shopChk: {},
-          shopAct: {},
-          packChk: {},
-          tlChk: {},
-          vegChk: {},
+          bought: {},
+          packed: {},
+          vegBatchesDone: {},
+          stepsDone: {},
           vegOff: 0,
-          packFilt: 'all',
-          settled: false,
           spend: 0,
         };
       }
 
-      function mapOldItemKey(k) {
+      function mapOldItem(k) {
         const m = {
-          beef:'costco_beef', chicken:'costco_thigh', chicken_breast:'costco_breast',
-          lamb:'costco_lamb', tuna:'aldi_tuna', blueberry:'berry'
+          costco_beef:'beef', chicken_thigh:'chicken', costco_thigh:'chicken', chicken_breast:'chicken', costco_breast:'chicken',
+          costco_lamb:'lamb', aldi_tuna:'tuna', veg_med:'med_veg', veg_broc:'broccoli', veg_bean:'green_beans', beans:'green_beans',
+          blueberry:'blueberries', berry:'blueberries', teriyaki:'daisho', bbq_sauce:'daisho', kewpie:'mayo', noodle:'noodles', hotpot:'hotpot_base'
         };
         return m[k] || k;
       }
 
-      function mapOldRecipeKey(k) {
+      function mapOldRecipe(k) {
         const m = {
-          beef_braise:'beef_braised', beef_korean:'beef_gochujang',
-          chicken_korean:'chicken_gochujang', lamb_poached:'lamb_boiled',
-          beef_cumin:'lamb_cumin', chicken_garlic:'shrimp_garlic'
+          beef_braise:'beef_braised', beef_korean:'beef_bibimbap', beef_spicy:'beef_bibimbap', beef_gochujang:'beef_bibimbap',
+          beef_taco:'beef_pepper', beef_garlic:'beef_pepper', chk_orleans:'chicken_taco', chk_teriyaki:'chicken_teriyaki',
+          chk_curry:'chicken_curry', chk_korean:'chicken_garlic', shrimp_garlic:'shrimp_garlic'
         };
         return m[k] || k;
+      }
+
+      function normMember(m, idx) {
+        const oy = m.yogurtBowl || m.yogurt || {};
+        const cookedRice = m.cookedRice !== undefined
+          ? Number(m.cookedRice)
+          : Math.round(Number(m.rawRice ?? m.rice ?? 75) * RICE_RATIO);
+        return {
+          id: m.id || ('m' + (idx + 1)),
+          name: m.name || m.n || ('成员' + (idx + 1)),
+          meat: Math.max(0, Number(m.meat ?? m.rawMeat ?? 120)),
+          veg: Math.max(0, Number(m.veg ?? 150)),
+          cookedRice: Math.max(0, cookedRice),
+          yogurtEnabled: m.yogurtEnabled !== undefined ? !!m.yogurtEnabled : (m.bf !== undefined ? !!m.bf : true),
+          yogurtBowl: {
+            yogurt: Math.max(0, Number(oy.yogurt ?? 200)),
+            oats: Math.max(0, Number(oy.oats ?? 30)),
+            chia: Math.max(0, Number(oy.chia ?? 10)),
+            blueberries: Math.max(0, Number(oy.blueberries ?? oy.blueberry ?? oy.berry ?? 30)),
+            cocoa: Math.max(0, Number(oy.cocoa ?? 5)),
+          }
+        };
       }
 
       function loadState() {
-        const keys = ['meal_prep_pwa_v11','meal_prep_pwa_v10','meal_prep_pwa_v9','meal_prep_pwa_v8','meal_prep_pwa_v7','meal_prep_pwa_v6','meal_prep_pwa_v5','meal_prep_pwa_v4'];
-        let raw = null;
-        for (let i = 0; i < keys.length; i++) {
-          const val = localStorage.getItem(keys[i]);
-          if (val) { raw = val; break; }
-        }
-        let p = null;
-        try { p = raw ? JSON.parse(raw) : null; } catch (e) { p = null; }
-
-        const inv = {}, pr = {}, semi = { beef_roll:0, beef_bbq:0, lamb_pack:0 };
-        Object.keys(ITEMS).forEach(k => { inv[k] = 0; pr[k] = ITEMS[k].pr; });
-        if (p) {
-          const oldInv = p.inv || p.inventory || {};
-          const oldPr = p.pr || p.prices || {};
-          Object.keys(oldInv).forEach(ok => { const nk = mapOldItemKey(ok); if (ITEMS[nk]) inv[nk] = Number(oldInv[ok]) || 0; });
-          Object.keys(oldPr).forEach(ok => { const nk = mapOldItemKey(ok); if (ITEMS[nk] && Number(oldPr[ok]) > 0) pr[nk] = Number(oldPr[ok]); });
-          const oldSemi = p.semi || p.semiStock || {};
-          Object.keys(semi).forEach(k => { semi[k] = Number(oldSemi[k]) || 0; });
-        }
-
-        const rawMem = p && Array.isArray(p.members) && p.members.length ? p.members : null;
-        const members = rawMem ? rawMem.map((m, idx) => {
-          const oy = m.yogurt || {};
-          return {
-            id: m.id || ('m' + (idx + 1)),
-            n: m.n || m.name || ('成员' + (idx + 1)),
-            rawMeat: Number(m.rawMeat ?? m.meat ?? 120),
-            veg: Number(m.veg ?? 150),
-            cookedRice: Number(m.cookedRice ?? m.rice ?? 100),
-            yogurtEnabled: m.yogurtEnabled !== undefined ? !!m.yogurtEnabled : (m.bf !== undefined ? !!m.bf : true),
-            yogurt: {
-              yogurt: Number(oy.yogurt ?? 200),
-              oats: Number(oy.oats ?? 30),
-              chia: Number(oy.chia ?? 10),
-              berry: Number(oy.berry ?? oy.blueberry ?? 30),
-              cocoa: Number(oy.cocoa ?? 5),
+        let parsed = null, isOld = false;
+        const raw14 = localStorage.getItem(STORE_KEY);
+        if (raw14) {
+          try { parsed = JSON.parse(raw14); } catch (e) { parsed = null; }
+        } else {
+          const oldKeys = ['meal_prep_pwa_v13','meal_prep_pwa_v12','meal_prep_pwa_v11','meal_prep_pwa_v10','meal_prep_pwa_v9','meal_prep_pwa_v8','meal_prep_pwa_v7','meal_prep_pwa_v6','meal_prep_pwa_v5','meal_prep_pwa_v4'];
+          for (let i = 0; i < oldKeys.length; i++) {
+            const v = localStorage.getItem(oldKeys[i]);
+            if (v) {
+              try { parsed = JSON.parse(v); isOld = true; } catch (e) { parsed = null; }
+              if (parsed) break;
             }
-          };
-        }) : JSON.parse(JSON.stringify(DEF_MEMBERS));
+          }
+        }
 
-        const rawCycles = (p && (p.cycles || p.sessions)) || [];
+        const stock = {}, prices = {}, semiStock = { semi_beef_roll:0, semi_bbq_slice:0, semi_boiled_lamb:0 };
+        Object.keys(ITEMS).forEach(id => { stock[id] = 0; prices[id] = ITEMS[id].price; });
+
+        if (parsed) {
+          const oi = parsed.stock || parsed.inv || parsed.inventory || {};
+          Object.keys(oi).forEach(ok => {
+            const nk = mapOldItem(ok);
+            if (ITEMS[nk]) stock[nk] = Math.max(0, Number(oi[ok]) || 0);
+          });
+          if (!isOld) {
+            const op = parsed.prices || parsed.pr || {};
+            Object.keys(op).forEach(ok => {
+              const nk = mapOldItem(ok);
+              if (ITEMS[nk] && Number(op[ok]) > 0) prices[nk] = Number(op[ok]);
+            });
+          }
+          const os = parsed.semiStock || parsed.semi || {};
+          semiStock.semi_beef_roll   = Math.max(0, Number(os.semi_beef_roll ?? os.beef_roll) || 0);
+          semiStock.semi_bbq_slice   = Math.max(0, Number(os.semi_bbq_slice ?? os.semi_bbq_beef ?? os.beef_bbq) || 0);
+          semiStock.semi_boiled_lamb = Math.max(0, Number(os.semi_boiled_lamb ?? os.semi_lamb ?? os.lamb_pack) || 0);
+        }
+
+        const rawMem = parsed && Array.isArray(parsed.members) && parsed.members.length ? parsed.members : null;
+        const members = rawMem ? rawMem.map(normMember) : JSON.parse(JSON.stringify(DEF_MEMBERS));
+
+        const rawCycles = (parsed && (parsed.cycles || parsed.sessions)) || [];
         const cycles = Array.isArray(rawCycles) ? rawCycles.map(c => {
           const nc = createCycleObj(c.start || c.startDate || todayISO(0), c.end || c.endDate || todayISO(13));
           const sel = {};
           const oldSel = c.sel || c.selection || {};
           Object.keys(oldSel).forEach(ok => {
-            const nk = mapOldRecipeKey(ok);
+            const nk = mapOldRecipe(ok);
             if (RECIPES.some(r => r.id === nk) && Number(oldSel[ok]) > 0) sel[nk] = Number(oldSel[ok]);
           });
-          const shopChk = {}, shopAct = {};
-          Object.keys(c.shopChk || c.checkedShop || {}).forEach(ok => { const nk = mapOldItemKey(ok); if (ITEMS[nk] && (c.shopChk || c.checkedShop)[ok]) shopChk[nk] = 1; });
-          Object.keys(c.shopAct || c.shopActuals || {}).forEach(ok => { const nk = mapOldItemKey(ok); if (ITEMS[nk]) shopAct[nk] = (c.shopAct || c.shopActuals)[ok]; });
-
-          const mSnap = (c.memberSnapshot || c.membersSnapshot || null);
-          const normSnap = Array.isArray(mSnap) ? mSnap.map((m, idx) => {
-            const oy = m.yogurt || {};
-            return {
-              id: m.id || ('m' + (idx + 1)),
-              n: m.n || m.name || '成员',
-              rawMeat: Number(m.rawMeat ?? m.meat ?? 120),
-              veg: Number(m.veg ?? 150),
-              cookedRice: Number(m.cookedRice ?? m.rice ?? 100),
-              yogurtEnabled: m.yogurtEnabled !== undefined ? !!m.yogurtEnabled : (m.bf !== undefined ? !!m.bf : true),
-              yogurt: {
-                yogurt: Number(oy.yogurt ?? 200),
-                oats: Number(oy.oats ?? 30),
-                chia: Number(oy.chia ?? 10),
-                berry: Number(oy.berry ?? oy.blueberry ?? 30),
-                cocoa: Number(oy.cocoa ?? 5),
-              }
-            };
-          }) : null;
-
+          const vegMap = {};
+          const oldVeg = c.vegMap || {};
+          Object.keys(oldVeg).forEach(ok => {
+            const nk = mapOldRecipe(ok);
+            if (Array.isArray(oldVeg[ok])) vegMap[nk] = oldVeg[ok].map(mapOldItem).filter(v => VEG_KEYS.includes(v));
+          });
+          const bought = {};
+          const oldBought = c.bought || c.purchases || {};
+          Object.keys(oldBought).forEach(ok => {
+            const nk = mapOldItem(ok);
+            const rec = oldBought[ok];
+            if (ITEMS[nk] && rec) {
+              bought[nk] = {
+                qty: Number(rec.qty ?? rec.stockedQty ?? 0),
+                cost: Number(rec.cost ?? rec.paid ?? 0),
+                mode: rec.mode || (ITEMS[nk].weighted ? 'base' : 'pack'),
+              };
+            }
+          });
+          const of = c.flex || {};
+          const snapMem = c.memberSnapshot || (c.snapshot && c.snapshot.members) || null;
+          const snapPr = c.priceSnapshot || (c.snapshot && c.snapshot.prices) || null;
           return {
             ...nc,
-            ...c,
-            sel,
-            shopChk,
-            shopAct,
-            yogurtDays: Number(c.yogurtDays || c.days || nc.days),
-            targetMeals: Number(c.targetMeals || 18),
-            vegMap: c.vegMap || {},
+            id: c.id || nc.id,
+            archived: !!c.archived,
+            archivedAt: c.archivedAt || null,
+            memberSnapshot: Array.isArray(snapMem) ? snapMem.map(normMember) : null,
+            priceSnapshot: snapPr || null,
+            deductionLog: c.deductionLog || (c.snapshot && c.snapshot.deductions) || null,
+            sel, vegMap, bought,
+            yogurtDays: Number(c.yogurtDays || nc.days),
+            targetMeals: Number(c.targetMeals || Math.min(18, nc.days * 2)),
             btMode: c.btMode || 'oven',
-            flex: { bbq:0, malatang:0, noodle:0, lamb:0, out:0, ...(c.flex || {}) },
-            packChk: c.packChk || c.checkedPack || {},
-            tlChk: c.tlChk || c.checkedTl || {},
-            vegChk: c.vegChk || c.checkedVegBatches || {},
+            flex: {
+              flex_bbq: Number(of.flex_bbq ?? of.bbq_meal ?? 0),
+              flex_hotpot: Number(of.flex_hotpot ?? of.hotpot_meal ?? 0),
+              flex_noodle: Number(of.flex_noodle ?? of.noodle_meal ?? 0),
+              flex_lamb: Number(of.flex_lamb ?? of.lamb_meal ?? 0),
+              flex_dineout: Number(of.flex_dineout ?? 0),
+            },
+            packed: c.packed || {},
+            vegBatchesDone: c.vegBatchesDone || c.vegChk || {},
+            stepsDone: c.stepsDone || c.tlChk || {},
             vegOff: Number(c.vegOff ?? 0),
-            memberSnapshot: normSnap,
-            priceSnapshot: c.priceSnapshot || null,
             spend: Number(c.spend || 0),
           };
         }) : [];
 
-        // Seed 1 editable sample cycle ONLY if completely empty
         if (!cycles.length) {
-          const sample = createCycleObj(todayISO(0), todayISO(13), {
-            beef_teriyaki: 5,
-            beef_braised: 4,
-            chicken_taco: 5,
-            tuna_mayo: 4,
+          cycles.push(createCycleObj(todayISO(0), todayISO(13), {
+            beef_braised: 5, beef_teriyaki: 4, chicken_taco: 6, shrimp_pepper: 3
           }, {
-            beef_teriyaki: ['veg_bean', 'veg_broc'],
-            beef_braised: ['veg_broc', 'veg_med'],
-            chicken_taco: ['veg_bean', 'veg_med'],
-            tuna_mayo: ['veg_bean', 'veg_broc'],
-          });
-          cycles.push(sample);
+            beef_braised: ['med_veg', 'broccoli'],
+            beef_teriyaki: ['med_veg', 'green_beans'],
+            chicken_taco: ['broccoli', 'green_beans'],
+            shrimp_pepper: ['med_veg', 'broccoli']
+          }, {
+            flex_bbq: 2, flex_hotpot: 2, flex_noodle: 4, flex_lamb: 0, flex_dineout: 2
+          }));
         }
 
-        S = {
-          members,
-          inv,
-          pr,
-          semi,
-          cycles,
-          gist: (p && p.gist) ? p.gist : { token:'', id:'', last:'' },
+        state = {
+          members, stock, prices, semiStock, cycles,
+          gist: (parsed && parsed.gist) ? parsed.gist : { token:'', id:'', last:'' },
         };
         saveState(false);
       }
 
       let syncDebounce = null;
       function saveState(autoSync = true) {
-        try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {}
-        if (autoSync && S.gist && S.gist.token) {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+        if (autoSync && state.gist && state.gist.token) {
           clearTimeout(syncDebounce);
           syncDebounce = setTimeout(() => pushGist(true), 2000);
         }
       }
 
-      function curCycle() {
-        return S.cycles.find(c => c.id === U.cid) || null;
+      const curCycle = () => state.cycles.find(c => c.id === ui.cid) || null;
+      function getDishVegs(c, r) {
+        const v = c.vegMap && c.vegMap[r.id];
+        return (Array.isArray(v) && v.length) ? v.filter(k => VEG_KEYS.includes(k)) : r.defVeg.slice();
       }
 
-      function getDishVegs(c, rid, idx) {
-        const v = c.vegMap && c.vegMap[rid];
-        if (Array.isArray(v) && v.length) return v.filter(k => VEG_KEYS.includes(k));
-        return VEG_COMBOS[(idx || 0) % 3];
-      }
-
-      // =======================================================================
-      // 4. CALCULATION ENGINE
-      // =======================================================================
+      // =====================================================================
+      // 4. CALCULATION ENGINE & TAB COMPLETION STATUS
+      // =====================================================================
       function split1kg(kg, label) {
         if (kg <= 0.01) return [];
         if (kg <= 1.25) return [{ label, kg: +kg.toFixed(2) }];
@@ -729,87 +631,108 @@
       }
 
       function calcYogurtMacros(y) {
-        const keys = ['yogurt', 'oats', 'chia', 'berry', 'cocoa'];
-        let k = 0, p = 0, c = 0, f = 0;
-        keys.forEach(key => {
-          const g = Number((y && y[key]) || 0), it = ITEMS[key];
-          k += it.k * g / 100; p += it.p * g / 100; c += it.c * g / 100; f += it.f * g / 100;
+        let kcal = 0, p = 0, f = 0, c = 0;
+        ['yogurt', 'oats', 'chia', 'blueberries', 'cocoa'].forEach(id => {
+          const g = Number((y && y[id]) || 0), it = ITEMS[id];
+          kcal += it.kcal * g / 100; p += it.p * g / 100; f += it.f * g / 100; c += it.c * g / 100;
         });
-        return { k: Math.round(k), p: Math.round(p), c: Math.round(c), f: Math.round(f) };
+        return { kcal: Math.round(kcal), p: Math.round(p), f: Math.round(f), c: Math.round(c) };
       }
 
       function calcCycle(c) {
-        const mem = (c.archived && c.memberSnapshot) ? c.memberSnapshot : S.members;
-        const prMap = (c.archived && c.priceSnapshot) ? c.priceSnapshot : S.pr;
+        if (!c.bought) c.bought = {};
+        const mem = (c.archived && c.memberSnapshot) ? c.memberSnapshot : state.members;
+        const prMap = (c.archived && c.priceSnapshot) ? c.priceSnapshot : state.prices;
         const need = {};
-        Object.keys(ITEMS).forEach(k => { need[k] = 0; });
+        Object.keys(ITEMS).forEach(id => { need[id] = 0; });
 
-        let redM = 0, whiteM = 0, cookedRice = 0, btRawG = 0;
-        const portions = [];
+        let redM = 0, whiteM = 0, rawRice = 0, btRawG = 0;
+        const selectedRecipes = [];
         const selIds = Object.keys(c.sel).filter(id => c.sel[id] > 0);
 
-        selIds.forEach((rid, idx) => {
+        // Portion groups (members with identical meat, veg, cookedRice)
+        const pGrpMap = {};
+        mem.forEach(m => {
+          const sig = `${m.meat}_${m.veg}_${m.cookedRice}`;
+          if (!pGrpMap[sig]) pGrpMap[sig] = { names:[m.name], count:1, meat:m.meat, veg:m.veg, cookedRice:m.cookedRice, rawRice: m.cookedRice / RICE_RATIO };
+          else { pGrpMap[sig].names.push(m.name); pGrpMap[sig].count++; }
+        });
+        const portionGroups = Object.values(pGrpMap);
+
+        selIds.forEach(rid => {
           const r = RECIPES.find(x => x.id === rid);
           if (!r) return;
           const cnt = c.sel[rid];
-          if (r.t === 'red') redM += cnt; else whiteM += cnt;
-          const vegs = getDishVegs(c, rid, idx);
+          if (r.type === 'red') redM += cnt; else whiteM += cnt;
+          const vegs = getDishVegs(c, r);
           let rMeatG = 0;
 
           mem.forEach(m => {
-            const boxMeatG = r.fixedCan ? 95 : m.rawMeat;
-            rMeatG += boxMeatG * cnt;
-            need[r.p] += boxMeatG * cnt;
-            cookedRice += m.cookedRice * cnt;
-            if (r.sBox) Object.keys(r.sBox).forEach(sk => { need[sk] += r.sBox[sk] * cnt; });
+            const boxMeat = Number(m.meat || 0);
+            const boxRawRice = Number(m.cookedRice || 0) / RICE_RATIO;
+            rMeatG += boxMeat * cnt;
+            need[r.meat] += boxMeat * cnt;
+            rawRice += boxRawRice * cnt;
 
             const perV = Math.round(m.veg / vegs.length);
-            const vegParts = vegs.map((vk, vi) => {
+            vegs.forEach((vk, vi) => {
               const g = vi === vegs.length - 1 ? m.veg - perV * (vegs.length - 1) : perV;
               need[vk] += g * cnt;
-              return { k: vk, n: VEG_SHORT[vk], g };
             });
 
-            const rawR = m.cookedRice / RICE_RATIO;
-            const nut = (k, g) => ({ k: ITEMS[k].k * g / 100, p: ITEMS[k].p * g / 100, c: ITEMS[k].c * g / 100, f: ITEMS[k].f * g / 100 });
-            const parts = [nut(r.p, boxMeatG), nut('rice', rawR), ...vegParts.map(vp => nut(vp.k, vp.g))];
-            if (r.sBox) Object.keys(r.sBox).forEach(sk => { if (ITEMS[sk].k > 0) parts.push(nut(sk, r.sBox[sk])); });
-            if (r.s && r.s.daisho) parts.push(nut('daisho', boxMeatG * r.s.daisho));
-            const sum = parts.reduce((a, b) => ({ k:a.k+b.k, p:a.p+b.p, c:a.c+b.c, f:a.f+b.f }), { k:0, p:0, c:0, f:0 });
-
-            portions.push({
-              key: rid + '_' + m.id,
-              rid, rn: r.n, e: r.e, afterSauce: !!r.afterSauce, fixedCan: !!r.fixedCan,
-              mid: m.id, mn: m.n, boxes: cnt,
-              meat: boxMeatG, cMeat: Math.round(boxMeatG * r.y), rice: m.cookedRice,
-              vegTxt: vegParts.map(vp => vp.n + vp.g + 'g').join('+'),
-              k: Math.round(sum.k), p: Math.round(sum.p), c: Math.round(sum.c), f: Math.round(sum.f),
-            });
+            if (r.id !== 'beef_teriyaki' && r.sauce) {
+              Object.keys(r.sauce).forEach(sk => { need[sk] += r.sauce[sk] * cnt; });
+            }
           });
 
-          if (rid === 'beef_teriyaki') btRawG = rMeatG;
-          if (r.s) Object.keys(r.s).forEach(sk => { need[sk] += rMeatG * r.s[sk]; });
+          if (r.id === 'beef_teriyaki') {
+            btRawG = rMeatG;
+            need.daisho += (rMeatG / 1500) * 170; // 30ml marinade + 140ml glaze per 1500g raw beef
+          }
+
+          // Per-portion-group nutrition
+          const groupDetails = portionGroups.map(pg => {
+            const perV = Math.round(pg.veg / vegs.length);
+            const vegParts = vegs.map((vk, vi) => ({ id:vk, name:VEG_SHORT[vk], g: vi === vegs.length - 1 ? pg.veg - perV * (vegs.length - 1) : perV }));
+            const nut = (id, g) => ({ kcal: ITEMS[id].kcal * g / 100, p: ITEMS[id].p * g / 100, f: ITEMS[id].f * g / 100, c: ITEMS[id].c * g / 100 });
+            const parts = [nut(r.meat, pg.meat), nut('rice', pg.rawRice), ...vegParts.map(vp => nut(vp.id, vp.g))];
+            if (r.id === 'beef_teriyaki') {
+              parts.push(nut('daisho', pg.meat * 170 / 1500));
+            } else if (r.sauce) {
+              Object.keys(r.sauce).forEach(sk => { if (r.sauce[sk] > 0) parts.push(nut(sk, r.sauce[sk])); });
+            }
+            const sum = parts.reduce((a, b) => ({ kcal:a.kcal+b.kcal, p:a.p+b.p, f:a.f+b.f, c:a.c+b.c }), { kcal:0, p:0, f:0, c:0 });
+            return {
+              ...pg,
+              boxes: cnt * pg.count,
+              vegTxt: vegParts.map(vp => vp.name + vp.g + 'g').join('+'),
+              kcal: Math.round(sum.kcal), p: Math.round(sum.p), f: Math.round(sum.f), c: Math.round(sum.c),
+            };
+          });
+
+          selectedRecipes.push({ ...r, cnt, rMeatG: Math.round(rMeatG), vegs, groupDetails });
         });
 
-        const rawRice = Math.ceil(cookedRice / RICE_RATIO);
+        rawRice = Math.ceil(rawRice);
+        const cookedRice = Math.round(rawRice * RICE_RATIO);
         need.rice = rawRice;
         const ricePots = rawRice > 0 ? Math.ceil(rawRice / 1500) : 0;
 
-        // Per-person Yogurt Bowls
+        // Yogurt Bowls
         const yDays = c.yogurtDays || c.days;
         const yEaters = mem.filter(m => m.yogurtEnabled);
         const yGrpMap = {};
         yEaters.forEach(m => {
-          const y = m.yogurt || DEF_YOGURT;
-          ['yogurt', 'oats', 'chia', 'berry', 'cocoa'].forEach(k => { need[k] += Number(y[k] || 0) * yDays; });
-          const sig = [y.yogurt, y.oats, y.chia, y.berry, y.cocoa].join('_');
-          if (!yGrpMap[sig]) yGrpMap[sig] = { names: [m.n], y, mac: calcYogurtMacros(y) };
-          else yGrpMap[sig].names.push(m.n);
+          const y = m.yogurtBowl || DEF_YOGURT;
+          ['yogurt', 'oats', 'chia', 'blueberries', 'cocoa'].forEach(id => { need[id] += Number(y[id] || 0) * yDays; });
+          const sig = [y.yogurt, y.oats, y.chia, y.blueberries, y.cocoa].join('_');
+          if (!yGrpMap[sig]) yGrpMap[sig] = { names:[m.name], y, mac: calcYogurtMacros(y) };
+          else yGrpMap[sig].names.push(m.name);
         });
 
-        // Flex Meals & Semi-Finished Stocks
-        const flexMeals = FLEX_TYPES.reduce((s, f) => s + (c.flex[f.id] || 0), 0);
-        const semiReq = { beef_roll:0, beef_bbq:0, lamb_pack:0 };
+        // 5 Flexible Meals & Semi-Finished Stocks
+        const flexMealsTotal = FLEX_TYPES.reduce((s, f) => s + (c.flex[f.id] || 0), 0);
+        const semiReq = { semi_beef_roll:0, semi_bbq_slice:0, semi_boiled_lamb:0 };
         FLEX_TYPES.forEach(f => {
           const cnt = c.flex[f.id] || 0;
           if (!cnt) return;
@@ -821,53 +744,56 @@
         });
 
         const semiPlan = [];
-        const boxBeef = Math.ceil(need.costco_beef), boxLamb = Math.ceil(need.costco_lamb);
+        const boxBeef = Math.ceil(need.beef), boxLamb = Math.ceil(need.lamb);
         let addBeef = 0, addLamb = 0;
-        Object.keys(SEMI).forEach(k => {
-          const sp = SEMI[k], req = semiReq[k], have = S.semi[k] || 0;
-          const add = Math.max(0, req - have), addG = add * sp.g;
-          if (req > 0) semiPlan.push({ k, n: sp.n, u: sp.u, req, have, add, addG });
-          if (sp.src === 'costco_beef') addBeef += addG; else addLamb += addG;
+        Object.keys(SEMI_STOCKS).forEach(sk => {
+          const sp = SEMI_STOCKS[sk], req = semiReq[sk], have = state.semiStock[sk] || 0;
+          const add = Math.max(0, req - have), addG = add * sp.rawPerUnit;
+          if (req > 0) semiPlan.push({ id: sk, name: sp.name, unit: sp.unit, req, have, add, addG });
+          if (sp.rawId === 'beef') addBeef += addG; else addLamb += addG;
         });
-        need.costco_beef += addBeef;
-        need.costco_lamb += addLamb;
+        need.beef += addBeef;
+        need.lamb += addLamb;
 
-        // Shopping List
-        const shop = [];
-        let est = 0, chkCnt = 0, chkPaid = 0;
-        Object.keys(ITEMS).forEach(k => {
-          const it = ITEMS[k];
-          const req = Math.ceil(need[k]);
-          if (req <= 0) return;
-          const stk = S.inv[k] || 0;
-          const buy = Math.max(0, req - stk);
-          const packs = it.fixedPack ? Math.ceil(buy / it.ps) : +(buy / it.ps).toFixed(2);
-          const up = prMap[k] !== undefined ? prMap[k] : it.pr;
-          const cost = buy > 0 ? +((it.fixedPack ? packs : buy / it.ps) * up).toFixed(2) : 0;
+        // Shopping List (Pre-purchase baseStock math)
+        const needToBuyList = [];
+        const enoughList = [];
+        const allRows = [];
+        let estCost = 0, boughtCnt = 0, boughtPaid = 0;
+
+        Object.keys(ITEMS).forEach(id => {
+          const it = ITEMS[id];
+          const req = Math.ceil(need[id]);
+          const rec = c.bought[id] || null;
+          if (req <= 0 && !rec) return;
+
+          const curStock = state.stock[id] || 0;
+          const boughtQty = rec ? Number(rec.qty || 0) : 0;
+          const baseStock = c.archived ? curStock : Math.max(0, curStock - boughtQty);
+          const shortfall = Math.max(0, req - baseStock);
+          const suggestPacks = !it.weighted ? Math.ceil(shortfall / it.pkg) : +(shortfall / 1000).toFixed(2);
+          const up = prMap[id] !== undefined ? prMap[id] : it.price;
+          const est = shortfall > 0 ? +((!it.weighted ? suggestPacks : shortfall / 1000) * up).toFixed(2) : 0;
+
           let formula = '';
-          if (k === 'costco_beef' && addBeef > 0) formula = `盒饭${boxBeef}g + 半成品补货${addBeef}g − 库存${stk}g = 建议买${buy}g`;
-          else if (k === 'costco_lamb' && addLamb > 0) formula = `盒饭${boxLamb}g + 散装羊肉补货${addLamb}g − 库存${stk}g = 建议买${buy}g`;
+          if (id === 'beef' && addBeef > 0) formula = `盒饭${boxBeef}g + 半成品补货${addBeef}g − 原库存${baseStock}g = 建议买${shortfall}g`;
+          else if (id === 'lamb' && addLamb > 0) formula = `盒饭${boxLamb}g + 白灼羊肉补货${addLamb}g − 原库存${baseStock}g = 建议买${shortfall}g`;
 
-          const chk = !!c.shopChk[k];
-          const act = c.shopAct[k] || null;
-          if (buy > 0 || chk) {
-            est += cost;
-            if (chk) { chkCnt++; chkPaid += act ? Number(act.paid || 0) : cost; }
-            shop.push({ k, ...it, req, stk, buy, packs, up, cost, formula, chk, act });
+          const row = { ...it, id, need: req, curStock, baseStock, shortfall, suggestPacks, up, est, formula, rec };
+          allRows.push(row);
+
+          if (shortfall > 0 || rec) {
+            estCost += est;
+            if (rec) { boughtCnt++; boughtPaid += Number(rec.cost || 0); }
+            needToBuyList.push(row);
+          } else {
+            enoughList.push(row);
           }
         });
 
-        // Merge identical meal portions (e.g. 女A + 女B)
-        const grpMap = {};
-        portions.forEach(p => {
-          const sig = `${p.rid}_${p.boxes}_${p.meat}_${p.rice}_${p.vegTxt}`;
-          if (!grpMap[sig]) grpMap[sig] = { ...p, names:[p.mn], keys:[p.key], totBox:p.boxes };
-          else { grpMap[sig].names.push(p.mn); grpMap[sig].keys.push(p.key); grpMap[sig].totBox += p.boxes; }
-        });
-
-        // Frozen Veg 5.2kg Seasoning Formula (Aldi green beans + broccoli ONLY)
-        const aBean = +(Math.ceil(need.veg_bean) / 1000).toFixed(2);
-        const aBroc = +(Math.ceil(need.veg_broc) / 1000).toFixed(2);
+        // Frozen Veg 5.2kg Seasoning Formula (Aldi green_beans + broccoli only)
+        const aBean = +(Math.ceil(need.green_beans) / 1000).toFixed(2);
+        const aBroc = +(Math.ceil(need.broccoli) / 1000).toFixed(2);
         const aTot = +(aBean + aBroc).toFixed(2);
         const diyKg = Math.max(0, +(aTot + (c.vegOff || 0)).toFixed(2));
         let eBean = aBean, eBroc = aBroc;
@@ -875,7 +801,7 @@
           if (aTot > 0) { eBean = +(aBean * diyKg / aTot).toFixed(2); eBroc = +(diyKg - eBean).toFixed(2); }
           else { eBroc = diyKg; }
         } else if (diyKg === 0) { eBean = 0; eBroc = 0; }
-        const batches = [...split1kg(eBean, '四季豆'), ...split1kg(eBroc, '西兰花')];
+        const batches = [...split1kg(eBean, '四季豆'), ...split1kg(eBroc, '西蓝花')];
         const bn = batches.length || 1, vr = diyKg / 5.2;
         const vegS = {
           aTot, diyKg, eBean, eBroc, batches, bn,
@@ -887,7 +813,7 @@
           herbT: fmt1(3.5 * vr), pepT: fmt1(3 * vr), umaT: fmt1(2.5 * vr),
         };
 
-        // Beef Teriyaki 1.5kg scaling
+        // Daisho BBQ Beef Cubes (1.5kg baseline)
         const br = btRawG / 1500;
         const bt = btRawG > 0 ? {
           g: Math.round(btRawG),
@@ -897,181 +823,262 @@
           gMinT: fmt1(130 * br / 15), gMaxT: fmt1(150 * br / 15),
         } : null;
 
-        // Timeline (Excludes Breakfast & Weekend Semi-finished)
-        const tl = [];
+        // Timeline (Strict Pressure Cooker: ALL Rice Pots -> 30m Stove Blanch -> 50m Braise)
+        const timeline = [];
         let pc = 0, af = 15, st = 15;
         for (let i = 1; i <= ricePots; i++) {
           const pw = i === ricePots ? rawRice - (i - 1) * 1500 : 1500;
-          tl.push({ id:`r${i}`, s:pc, e:pc+30, m:30, tag:`🍚 高压锅 第${i}/${ricePots}锅`, t:`煮第${i}锅米饭 (生米${pw}g)`, d:`每锅上限1500g生米，约出熟饭${Math.round(pw*RICE_RATIO)}g，煮30分钟。` });
+          timeline.push({ id:`r${i}`, s:pc, e:pc+30, m:30, tag:`🍚 高压锅 第${i}/${ricePots}锅`, t:`煮第${i}锅米饭 (生米${pw}g)`, d:`每锅上限1500g生米，约出熟饭${Math.round(pw*RICE_RATIO)}g，煮30分钟。` });
           pc += 30;
-          tl.push({ id:`rp${i}`, s:pc, e:pc+15, m:15, tag:'🍱 盛米分装', t:`盛出并分装第${i}锅米饭`, d:'称重装盒并腾出高压锅内胆（约15分钟）。' });
+          timeline.push({ id:`rp${i}`, s:pc, e:pc+15, m:15, tag:'🍱 盛米分装', t:`盛出并分装第${i}锅米饭`, d:'称重装盒并腾出高压锅内胆（约15分钟）。' });
           pc += 15;
         }
         if (c.sel.beef_braised > 0) {
-          const bg = mem.reduce((a, m) => a + m.rawMeat * c.sel.beef_braised, 0);
+          const bg = mem.reduce((a, m) => a + m.meat * c.sel.beef_braised, 0);
           const bs = Math.max(0, pc - 30);
-          tl.push({ id:'blanch', s:bs, e:bs+30, m:30, tag:'🔥 灶台并行焯水', t:`🍲 卤牛肉灶台焯水 (${bg}g · 30分)`, d:'在最后一锅米饭结束前30分钟冷水下锅焯水去血水，正好无缝衔接进高压锅。' });
+          timeline.push({ id:'blanch', s:bs, e:bs+30, m:30, tag:'🔥 灶台并行焯水', t:`🍲 卤牛肉灶台焯水 (${bg}g · 30分)`, d:'在全部米饭完成前30分钟冷水下锅焯水去血水，正好无缝衔接进高压锅。' });
           const ps = Math.max(pc, bs + 30);
-          tl.push({ id:'braise', s:ps, e:ps+50, m:50, tag:'🍲 高压锅压轴', t:`卤牛肉进高压锅 (${bg}g · 50分)`, d:'全部米饭已煮完不串味！压50分钟，可留锅泡着入味。' });
+          timeline.push({ id:'braise', s:ps, e:ps+50, m:50, tag:'🍲 高压锅压轴', t:`卤牛肉进高压锅 (${bg}g · 50分)`, d:'全部米饭已煮完不串味！压50分钟，可留锅浸泡入味。' });
           pc = ps + 50;
         }
         if (bt) {
-          tl.push({ id:'bt_m', s:0, e:15, m:15, tag:'🥩 腌肉锁水', t:`烧烤牛肉粒腌制 (${bt.g}g · 15分)`, d:`只加 ${bt.mMl}ml(${bt.mT}汤匙)Daisho酱 + ${bt.stT}汤匙玉米淀粉 + ${bt.oT}汤匙油抓匀，不加盐糖蒜粉黑胡椒。` });
+          timeline.push({ id:'bt_m', s:0, e:15, m:15, tag:'🥩 腌肉锁水', t:`照烧/烧烤牛肉粒腌制 (${bt.g}g · 15分)`, d:`只加 ${bt.mMl}ml(${bt.mT}汤匙)Daisho酱 + ${bt.stT}汤匙玉米淀粉 + ${bt.oT}汤匙油抓匀，不加盐糖蒜粉黑胡椒。` });
           let gs = 24;
           if (c.btMode === 'oven') {
-            tl.push({ id:'bt_ov', s:15, e:24, m:9, tag:'🔥 烤箱模式', t:`烧烤牛肉粒烤箱烤 (${bt.g}g · 8–10分)`, d:'烤盘铺烘焙纸，220°C（热风200°C）烤8–10分至微焦八九分熟即出炉，不占空气炸锅。' });
+            timeline.push({ id:'bt_ov', s:15, e:24, m:9, tag:'🔥 烤箱模式', t:`照烧/烧烤牛肉粒烤箱烤 (${bt.g}g · 8–10分)`, d:'烤盘铺烘焙纸，烤箱220°C（热风200°C）烤8–10分至微焦八九分熟即出炉，不占空气炸锅。' });
           } else {
             const nb = Math.max(1, Math.ceil(bt.g / 500));
             for (let b = 1; b <= nb; b++) {
               const bw = b === nb ? bt.g - (b - 1) * 500 : 500;
-              tl.push({ id:`bt_af${b}`, s:af, e:af+7, m:7, flip:4, tag:`🌪️ 空炸 第${b}/${nb}批`, t:`🥩 烧烤牛肉粒空炸 (${bw}g · 第4分翻面)`, d:'200°C烤6–8分，第4分响铃暂停提醒翻面。' });
+              timeline.push({ id:`bt_af${b}`, s:af, e:af+7, m:7, flip:4, tag:`🌀 空炸 第${b}/${nb}批`, t:`照烧/烧烤牛肉粒空炸 (${bw}g · 第4分翻面)`, d:'200°C烤6–8分，第4分响铃暂停提醒翻面。' });
               af += 9;
             }
             gs = af;
           }
-          tl.push({ id:'bt_g', s:gs, e:gs+3, m:3, tag:'🥣 出炉淋酱', t:'烧烤牛肉粒趁热淋酱 (不复烤)', d:`淋入 ${bt.gMin}–${bt.gMax}ml(${bt.gMinT}–${bt.gMaxT}汤匙)Daisho酱拌匀装盒。` });
+          timeline.push({ id:'bt_g', s:gs, e:gs+3, m:3, tag:'🥣 出炉淋酱', t:'照烧/烧烤牛肉粒趁热淋酱 (不复烤)', d:`淋入 ${bt.gMin}–${bt.gMax}ml(${bt.gMinT}–${bt.gMaxT}汤匙)Daisho酱拌匀装盒。` });
         }
-        selIds.filter(id => id !== 'beef_braised' && id !== 'beef_teriyaki').forEach(rid => {
-          const r = RECIPES.find(x => x.id === rid);
-          const g = mem.reduce((a, m) => a + (r.fixedCan ? 95 : m.rawMeat) * c.sel[rid], 0);
-          if (r.app === 'af') {
+        selectedRecipes.filter(r => r.id !== 'beef_braised' && r.id !== 'beef_teriyaki').forEach(r => {
+          const g = r.rMeatG;
+          if (r.method === 'airfryer') {
             const nb = Math.max(1, Math.ceil(g / 500));
             for (let b = 1; b <= nb; b++) {
               const bw = b === nb ? g - (b - 1) * 500 : 500;
-              tl.push({ id:`af_${rid}_${b}`, s:af, e:af+r.mins, m:r.mins, flip:r.flip, tag:`🌪️ 空炸 第${b}/${nb}批`, t:`${r.e} ${r.n} (${bw}g · 第${r.flip}分翻面)`, d:`500g/批烤${r.mins}分，第${r.flip}分响铃暂停提醒翻面。` });
+              timeline.push({ id:`af_${r.id}_${b}`, s:af, e:af+r.mins, m:r.mins, flip:r.flip, tag:`🌀 空炸 第${b}/${nb}批`, t:`${r.emoji} ${r.name} (${bw}g · 第${r.flip}分翻面)`, d:`500g/批烤${r.mins}分，第${r.flip}分响铃暂停提醒翻面。` });
               af += r.mins + 2;
             }
-          } else if (r.app === 'stove') {
-            tl.push({ id:`st_${rid}`, s:st, e:st+r.mins, m:r.mins, tag:'🔥 灶台', t:`${r.e} ${r.n} (${g}g)`, d:r.desc });
+          } else if (r.method === 'stove') {
+            timeline.push({ id:`st_${r.id}`, s:st, e:st+r.mins, m:r.mins, tag:'🔥 灶台', t:`${r.emoji} ${r.name} (${g}g)`, d:r.desc });
             st += r.mins + 3;
-          } else if (r.app === 'mix') {
-            tl.push({ id:`mx_${rid}`, s:15, e:20, m:5, tag:'🥣 免开火 · 吃前挤酱', t:`${r.e} ${r.n}`, d:r.desc });
+          } else if (r.method === 'nocook') {
+            timeline.push({ id:`nc_${r.id}`, s:15, e:20, m:5, tag: r.badge ? '🥣 免开火 · 吃前挤酱' : '🥣 免开火', t:`${r.emoji} ${r.name}`, d:r.desc });
           }
         });
         if (redM + whiteM > 0) {
           const vs = Math.max(20, Math.min(pc || 20, af) - 5);
-          tl.push({
-            id:'veg', s:vs, e:vs+10, m:10, tag:'🥦 免解冻免焯水', t:'冷冻蔬菜分批挂油撒粉直装', jump: vegS.diyKg > 0,
+          timeline.push({
+            id:'veg', s:vs, e:vs+10, m:10, tag:'🥦 免解冻免焯水', t:'冷冻蔬菜按 1kg 分批挂油撒粉直装', jump: vegS.diyKg > 0,
             d: vegS.diyKg > 0
-              ? `拌${vegS.diyKg}kg Aldi冻菜(${vegS.bn}批)：油${vegS.oilT}汤匙(${vegS.oilMl}ml)·细盐${vegS.saltT}茶匙·蒜粉${vegS.garlicT}茶匙·香草${vegS.herbT}茶匙·黑胡椒${vegS.pepT}茶匙。Coles烤蔬菜直接拆袋装盒。`
+              ? `不解冻、不焯水！拌${vegS.diyKg}kg Aldi冻菜(${vegS.bn}批)：油${vegS.oilT}汤匙(${vegS.oilMl}ml)·细盐${vegS.saltT}茶匙·蒜粉${vegS.garlicT}茶匙·香草${vegS.herbT}茶匙·黑胡椒${vegS.pepT}茶匙。Coles烤蔬菜直接拆袋装盒。`
               : 'Coles地中海烤蔬菜直接拆袋称重装盒，无需解冻或焯水。'
           });
         }
-        tl.sort((a, b) => a.s - b.s);
+        timeline.sort((a, b) => a.s - b.s);
+        const totalEstMins = timeline.reduce((mx, s) => Math.max(mx, s.e), 0);
+
+        const boxMealsTotal = redM + whiteM;
+        const totalPlannedMeals = boxMealsTotal + flexMealsTotal;
+        const cycleTargetTotal = c.days * 2;
 
         return {
-          mem, yEaters, yGroups: Object.values(yGrpMap), selIds,
-          redM, whiteM, totM: redM + whiteM, totBox: (redM + whiteM) * mem.length,
-          totCycleM: yDays * 2, gap: Math.max(0, yDays * 2 - (redM + whiteM) - flexMeals),
-          flexMeals, cookedRice, rawRice, ricePots, semiPlan, shop,
-          est: +est.toFixed(2), chkCnt, chkPaid: +chkPaid.toFixed(2),
-          portions, merged: Object.values(grpMap), vegS, bt, tl,
+          mem, yEaters, yGroups: Object.values(yGrpMap), selectedRecipes,
+          redM, whiteM, boxMealsTotal, flexMealsTotal, totalPlannedMeals, cycleTargetTotal,
+          totBox: boxMealsTotal * mem.length,
+          gap: cycleTargetTotal - totalPlannedMeals,
+          cookedRice, rawRice, ricePots, semiPlan,
+          needToBuyList, enoughList, allRows,
+          estCost: +estCost.toFixed(2), boughtCnt, boughtPaid: +boughtPaid.toFixed(2),
+          vegS, bt, timeline, totalEstMins,
         };
       }
 
-      // =======================================================================
-      // 5. RENDERING VIEWS (ALL EXPLICIT INLINE onclick="APP.fn(...)")
-      // =======================================================================
-      function render() {
-        const sb = $('sync-btn');
-        if (sb) {
-          sb.className = 'btn xs ' + (S.gist && S.gist.token ? 'soft' : 'ghost');
-          sb.textContent = (S.gist && S.gist.token) ? '☁️ 已连云' : '☁️ 同步';
+      // Compute 4-Tab Completion Status
+      function getTabStatus(c, d) {
+        const planDone = d.cycleTargetTotal > 0 && d.totalPlannedMeals === d.cycleTargetTotal;
+        let planReason = '已完成';
+        if (!planDone) {
+          if (d.gap > 0) planReason = `还差 ${d.gap} 顿未排满 (${d.totalPlannedMeals}/${d.cycleTargetTotal}顿)`;
+          else planReason = `超排 ${Math.abs(d.gap)} 顿 (${d.totalPlannedMeals}/${d.cycleTargetTotal}顿)`;
         }
 
-        const c = curCycle();
-        if (U.view === 'home' || !c) {
-          U.view = 'home';
-          $('brand-btn').innerHTML = '🍱 两周备菜助手';
-          $('subwrap').style.display = 'none';
-          $('app').innerHTML = renderHome();
-        } else {
-          const d = calcCycle(c);
-          $('brand-btn').innerHTML = '← 主页';
-          $('subwrap').style.display = 'block';
-          $('subbar').innerHTML = `
-            <div class="flex" style="min-width:0">
-              <b style="font-size:13px">📅 ${fmtRange(c.start, c.end)} (${c.days}天)</b>
-              <span class="tag ${c.archived ? 'w' : ''}">${c.archived ? '🔒 已归档' : '进行中'}</span>
-            </div>
-            ${c.archived
-              ? `<button type="button" class="btn xs soft" onclick="APP.cloneCycle('${c.id}')">📋 复用新建</button>`
-              : `<button type="button" class="btn xs soft" onclick="APP.archiveCycle('${c.id}')">📦 归档</button>`}`;
-          for (let i = 0; i < 4; i++) {
-            const tb = $('tab-' + i);
-            if (tb) tb.classList.toggle('active', i === U.tab);
-          }
-          const views = [renderSelect, renderShop, renderPack, renderTimeline];
-          $('app').innerHTML = views[U.tab](c, d);
+        const unboughtCnt = d.needToBuyList.filter(i => !c.bought[i.id]).length;
+        const shopDone = d.totalPlannedMeals > 0 && unboughtCnt === 0;
+        const shopReason = shopDone ? '已完成' : (d.totalPlannedMeals === 0 ? '尚未选菜' : `还有 ${unboughtCnt} 项待买未打钩`);
+
+        const unpackedDishes = d.selectedRecipes.filter(r => !c.packed[r.id]).length;
+        const undoneVeg = d.vegS.batches.filter((_, i) => !c.vegBatchesDone[i]).length;
+        const packDone = d.selectedRecipes.length === 0
+          ? d.totalPlannedMeals > 0
+          : (unpackedDishes === 0 && undoneVeg === 0);
+        let packReason = '已完成';
+        if (!packDone) {
+          const ps = [];
+          if (unpackedDishes > 0) ps.push(`${unpackedDishes} 道盒饭`);
+          if (undoneVeg > 0) ps.push(`${undoneVeg} 批冻菜`);
+          packReason = ps.length ? `还有 ${ps.join(' / ')} 未打钩` : '尚未选菜';
         }
-        renderModal();
+
+        const undoneSteps = d.timeline.filter(s => !c.stepsDone[s.id]).length;
+        const timeDone = d.timeline.length === 0 ? d.totalPlannedMeals > 0 : undoneSteps === 0;
+        const timeReason = timeDone ? '已完成' : (d.timeline.length === 0 ? '尚未选菜' : `还有 ${undoneSteps} 个步骤未打钩`);
+
+        return {
+          planDone, planReason,
+          shopDone, shopReason,
+          packDone, packReason,
+          timeDone, timeReason,
+          allDone: planDone && shopDone && packDone && timeDone,
+        };
+      }
+
+      // =====================================================================
+      // 5. RENDERING VIEWS
+      // =====================================================================
+      function render() {
+        try {
+          const sb = $('sync-btn');
+          if (sb) {
+            sb.className = 'btn xs ' + (state.gist && state.gist.token ? 'soft' : 'ghost');
+            sb.textContent = (state.gist && state.gist.token) ? '☁️ 已连云' : '☁️ 同步';
+          }
+
+          const c = curCycle();
+          if (ui.view === 'home' || !c) {
+            ui.view = 'home';
+            $('brand-btn').innerHTML = '🥗 两周备菜助手';
+            $('subwrap').style.display = 'none';
+            $('app').innerHTML = renderHome();
+          } else {
+            const d = calcCycle(c);
+            const st = getTabStatus(c, d);
+            $('brand-btn').innerHTML = '← 主页';
+            $('subwrap').style.display = 'block';
+            $('subbar').innerHTML = `
+              <div class="flex" style="min-width:0">
+                <b style="font-size:13px">📅 ${fmtRange(c.start, c.end)} (${c.days}天)</b>
+                <span class="tag ${c.archived ? 'w' : (st.allDone ? 'g' : '')}">${c.archived ? '🔒 已归档' : (st.allDone ? '✓ 全部完成' : '进行中')}</span>
+              </div>
+              ${c.archived
+                ? `<button type="button" class="btn xs soft" onclick="APP.cloneCycle('${c.id}')">📋 复用新建</button>`
+                : `<button type="button" class="btn xs ${st.allDone ? '' : 'soft'}" onclick="APP.tryArchive('${c.id}')">📦 归档</button>`}`;
+
+            const tabMeta = [
+              { label:'🥘 选菜', done:st.planDone },
+              { label:'🛒 采购', done:st.shopDone },
+              { label:'🍱 分装', done:st.packDone },
+              { label:'⏱️ 时间线', done:st.timeDone },
+            ];
+            tabMeta.forEach((tm, i) => {
+              const btn = $('tab-' + i);
+              if (!btn) return;
+              btn.className = (i === ui.tab ? 'active' : '') + (tm.done ? ' done' : '');
+              btn.innerHTML = `<span>${tm.label}</span>${tm.done ? '<span class="tab-chk">✓</span>' : ''}`;
+            });
+
+            const views = [renderSelect, renderShop, renderPack, renderTimeline];
+            const archivedLogCard = (c.archived && c.deductionLog) ? renderArchivedDedLog(c) : '';
+            $('app').innerHTML = archivedLogCard + views[ui.tab](c, d, st);
+          }
+          renderModal();
+        } catch (err) {
+          renderDiagError(err && err.stack ? err.stack : String(err));
+        }
+      }
+
+      function renderArchivedDedLog(c) {
+        const log = c.deductionLog || [];
+        return `<div class="card green" style="padding:10px 12px">
+          <div class="row" style="cursor:pointer" onclick="APP.toggleDedLog()">
+            <b style="font-size:12.5px;color:var(--green-tx)">📋 本次归档库存扣减记录 (${log.length}项)</b>
+            <span class="sm" style="color:var(--green-tx)">${ui.showDedLog ? '收起 ▲' : '展开 ▼'}</span>
+          </div>
+          ${ui.showDedLog ? `<div class="mt6" style="border-top:1px dashed var(--green-bd);padding-top:6px">
+            ${log.length ? log.map(x => `<div class="row sm" style="padding:2px 0;color:var(--text)"><span>${esc(x.name)}</span><b style="color:var(--red)">-${x.deducted}${x.unit}</b></div>`).join('') : '<div class="sm">无库存扣减</div>'}
+          </div>` : ''}
+        </div>`;
       }
 
       function renderHome() {
-        const totSpend = S.cycles.reduce((a, c) => a + (c.spend || 0), 0);
+        const totSpend = state.cycles.reduce((a, c) => a + (c.spend || 0), 0);
         const card = c => {
           const d = calcCycle(c);
+          const st = getTabStatus(c, d);
+          const paidNow = c.spend || d.boughtPaid;
+          const pills = [
+            ['选菜', st.planDone], ['采购', st.shopDone], ['分装', st.packDone], ['时间线', st.timeDone]
+          ].map(([n, ok]) => `<span class="mini-pill ${ok ? 'done' : ''}">${ok ? '✓ ' : ''}${n}</span>`).join('');
+
           return `<div class="card">
             <div class="row" style="cursor:pointer" onclick="APP.openCycle('${c.id}')">
               <div>
                 <div class="b">📅 ${fmtRange(c.start, c.end)} <span class="mu">(${c.days}天)</span></div>
-                <div class="sm mt4">盒饭 ${d.totM}餐(${d.totBox}盒) · 灵活餐 ${d.flexMeals}餐 · ${d.mem.length}人</div>
+                <div class="sm mt4">盒饭 ${d.boxMealsTotal}顿(${d.totBox}盒) · 灵活餐 ${d.flexMealsTotal}顿 · ${d.mem.length}人</div>
               </div>
               <div style="text-align:right">
-                <div class="b" style="color:var(--primary)">$${(c.spend || d.est).toFixed(2)}</div>
-                <div class="sm">${c.spend ? '已记账' : '预估'}</div>
+                <div class="b" style="color:var(--primary)">$${(paidNow || d.estCost).toFixed(2)}</div>
+                <div class="sm">${paidNow ? '实付' : '预估'}</div>
               </div>
             </div>
+            <div class="flex mt8">${pills}</div>
             <div class="row mt8" style="padding-top:8px;border-top:1px solid var(--border)">
-              <span class="tag ${c.archived ? 'w' : ''}">${c.archived ? '🔒 纯历史只读' : '🟢 进行中'}</span>
+              <span class="tag ${c.archived ? 'w' : (st.allDone ? 'g' : '')}">${c.archived ? '🔒 已归档 · 只读' : (st.allDone ? '✓ 全部就绪' : '🟢 进行中')}</span>
               <div class="flex">
                 <button type="button" class="btn xs ghost" onclick="APP.openCycle('${c.id}')">进入 ›</button>
                 ${c.archived
                   ? `<button type="button" class="btn xs soft" onclick="APP.cloneCycle('${c.id}')">📋 复用新建</button>`
-                  : `<button type="button" class="btn xs soft" onclick="APP.archiveCycle('${c.id}')">📦 归档</button>`}
+                  : `<button type="button" class="btn xs ${st.allDone ? '' : 'soft'}" onclick="APP.tryArchive('${c.id}')">📦 归档</button>`}
                 <button type="button" class="btn xs red" onclick="APP.deleteCycle('${c.id}')">🗑️</button>
               </div>
             </div>
           </div>`;
         };
-        const active = S.cycles.filter(c => !c.archived);
-        const archived = S.cycles.filter(c => c.archived);
+        const active = state.cycles.filter(c => !c.archived);
+        const archived = state.cycles.filter(c => c.archived);
         return `
           <div class="card soft row">
             <div>
               <div class="sm">累计历史备餐花费</div>
               <div style="font-size:22px;font-weight:800;color:var(--primary)">$${totSpend.toFixed(2)} <span class="sm">AUD</span></div>
-              <div class="sm mt4">共 ${S.cycles.length} 期（进行中 ${active.length} · 已归档 ${archived.length}）</div>
+              <div class="sm mt4">共 ${state.cycles.length} 期（进行中 ${active.length} · 已归档 ${archived.length}）</div>
             </div>
             <button type="button" class="btn" onclick="APP.openModal('new')">＋ 新建备餐</button>
           </div>
           <div class="sec"><span>🟢 进行中的备餐</span></div>
           ${active.length ? active.map(card).join('') : '<div class="card mu" style="text-align:center;padding:20px">点击上方 <b>「＋ 新建备餐」</b> 开始规划</div>'}
-          <div class="sec"><span>📜 历史归档记录</span></div>
-          ${archived.length ? archived.map(card).join('') : '<div class="card mu" style="text-align:center;padding:16px">归档后自动冻结人员（含各自酸奶碗配方）与单价快照，变为纯历史只读</div>'}`;
+          <div class="sec"><span>📜 已归档 · 只读</span></div>
+          ${archived.length ? archived.map(card).join('') : '<div class="card mu" style="text-align:center;padding:16px">归档后将扣减本期全部消耗并冻结快照，变为纯历史只读</div>'}`;
       }
 
-      function renderSelect(c, d) {
+      function renderSelect(c, d, st) {
         const ro = c.archived, dis = ro ? 'disabled' : '';
-        const balHint = d.selIds.length > 4 ? '⚠️ 已超4种主菜' : (d.redM !== d.whiteM && d.totM > 0 ? `红${d.redM}:白${d.whiteM} (建议1:1)` : '✅ 红白肉平衡');
-
-        const recCard = (r, idx) => {
+        const selCount = d.selectedRecipes.length;
+        const recCard = r => {
           const cnt = c.sel[r.id] || 0;
-          const vegs = getDishVegs(c, r.id, idx);
+          const vegs = getDishVegs(c, r);
+          const atMax = !cnt && selCount >= 4;
           return `<div class="card" style="${cnt ? 'border-color:var(--primary);background:#F9FCF9' : ''};padding:10px 11px">
             <div class="row">
-              <div style="flex:1;min-width:0">
+              <div style="flex:1;min-width:0;cursor:pointer" onclick="APP.openModal('rec','${r.id}')">
                 <div class="flex">
-                  <b style="font-size:13.5px">${r.e} ${r.n}</b>
-                  <span class="tag ${r.t === 'red' ? 'r' : 'w'}">${r.t === 'red' ? '红肉' : '白肉'}</span>
-                  <button type="button" class="btn xs ghost" onclick="APP.openModal('rec','${r.id}')">详情</button>
+                  <b style="font-size:13.5px">${r.emoji} ${r.name}</b>
+                  <span class="tag ${r.type === 'red' ? 'r' : 'w'}">${r.type === 'red' ? '红肉' : '白肉'}</span>
+                  ${r.badge ? `<span class="tag a">${r.badge}</span>` : ''}
                 </div>
-                <div class="sm mt4">${r.afterSauce ? '⚠️ 分装不放酱，加热后再挤 15g Kewpie Half' : (r.id === 'beef_teriyaki' ? 'Daisho防焦黑微调版 · 1.5kg基准动态换算' : '点击「详情」查看原料与常备调料')}</div>
+                <div class="sm mt4">${r.short}${cnt > 0 ? ' · 配：' + vegs.map(v => VEG_SHORT[v]).join('+') : ''}</div>
               </div>
               <div class="stp">
                 <button type="button" ${dis || !cnt ? 'disabled' : ''} onclick="APP.adjRec('${r.id}',-1)">−</button>
                 <span>${cnt}</span>
-                <button type="button" class="p" ${dis} onclick="APP.adjRec('${r.id}',1)">+</button>
+                <button type="button" class="p" ${dis || atMax ? 'disabled' : ''} onclick="APP.adjRec('${r.id}',1)">+</button>
               </div>
             </div>
             ${cnt > 0 ? `<div class="veg-bar">
@@ -1085,23 +1092,12 @@
         };
 
         return `
-          <div class="card soft">
-            <div class="row mb6">
-              <div><span class="b" style="font-size:13px">🥣 酸奶碗天数</span> <span class="sm">(${d.yEaters.length}人吃)</span></div>
-              <div class="flex">
-                <button type="button" class="btn xs ghost" onclick="APP.openModal('mem')">👥 调每人配方</button>
-                <div class="stp">
-                  <button type="button" ${dis} onclick="APP.adjYogurtDays(-1)">−</button>
-                  <span>${c.yogurtDays}</span>
-                  <button type="button" class="p" ${dis} onclick="APP.adjYogurtDays(1)">+</button>
-                </div>
-              </div>
+          <div class="card ${st.planDone ? 'green' : 'soft'}">
+            <div class="row">
+              <div class="b" style="font-size:13px">周期共 ${d.cycleTargetTotal} 顿正餐：已排 ${d.totalPlannedMeals}/${d.cycleTargetTotal} 顿</div>
+              <span class="tag ${st.planDone ? 'g' : 'a'}">${st.planDone ? '✓ 已选满' : (d.gap > 0 ? `还差 ${d.gap} 顿` : `超排 ${Math.abs(d.gap)} 顿`)}</span>
             </div>
-            <div class="g3">
-              <div class="stat"><b>${d.totCycleM}</b><span class="sm">总正餐(${c.yogurtDays}×2)</span></div>
-              <div class="stat"><b>${d.totM}</b><span class="sm">盒饭(红${d.redM}/白${d.whiteM})</span></div>
-              <div class="stat"><b style="color:${d.gap ? 'var(--accent)' : 'var(--primary)'}">${d.gap}</b><span class="sm">空白缺口</span></div>
-            </div>
+            <div class="sm mt4">盒饭 ${d.boxMealsTotal} 顿 (红${d.redM}:白${d.whiteM}) + 灵活餐 ${d.flexMealsTotal} 顿 · 已选 ${selCount}/4 种主菜</div>
             <div class="row mt8" style="padding-top:8px;border-top:1px dashed var(--primary-bd)">
               <div class="flex">
                 <span class="sm b">🎯 目标盒饭：</span>
@@ -1111,30 +1107,27 @@
                   <button type="button" class="p" ${dis} onclick="APP.adjTargetMeals(2)">+</button>
                 </div>
               </div>
-              <span class="sm">${balHint}</span>
+              ${!ro ? `<div class="flex">
+                <button type="button" class="btn xs" onclick="APP.randMenu()">🎲 换搭配</button>
+                <button type="button" class="btn xs soft" onclick="APP.randAllVeg()">🎲 全换菜</button>
+                <button type="button" class="btn xs ghost" onclick="APP.clearSel()">清空</button>
+              </div>` : ''}
             </div>
-            ${!ro ? `<div class="flex mt8">
-              <button type="button" class="btn xs" onclick="APP.randMenu()">🎲 一键随机搭配</button>
-              <button type="button" class="btn xs soft" onclick="APP.randAllVeg()">🎲 全随机换蔬菜</button>
-              <button type="button" class="btn xs ghost" onclick="APP.clearSel()">清空</button>
-            </div>` : ''}
           </div>
 
-          <div class="sec"><span>🥩 红肉主菜 (6道)</span></div>
-          ${RECIPES.filter(r => r.t === 'red').map((r, i) => recCard(r, i)).join('')}
-
-          <div class="sec"><span>🍗 白肉 & 海鲜主菜 (6道)</span></div>
-          ${RECIPES.filter(r => r.t === 'white').map((r, i) => recCard(r, i + 6)).join('')}
+          <div class="sec"><span>🥩 肉菜菜单 (15道 · 点击看原料)</span><span class="sm">7红肉 / 8白肉</span></div>
+          ${RECIPES.map(recCard).join('')}
 
           <div class="sec">
-            <span>🍖 空白餐 / 周末灵活餐</span>
-            ${d.gap && !ro ? `<button type="button" class="btn xs accent" onclick="APP.fillGap()">一键填满(${d.gap}餐)</button>` : `<span class="tag a">已安排 ${d.flexMeals} 餐</span>`}
+            <span>🔥 空白餐 / 周末灵活餐安排</span>
+            ${d.gap > 0 && !ro ? `<button type="button" class="btn xs accent" onclick="APP.fillGap()">✨ 一键填满缺口(${d.gap}顿)</button>` : `<span class="tag a">已排 ${d.flexMealsTotal} 顿</span>`}
           </div>
           <div class="card accent">
-            ${FLEX_TYPES.map(f => `<div class="row" style="padding:6px 0;border-bottom:1px dashed var(--accent-bd)">
-              <div>
-                <div class="b" style="font-size:12.5px">${f.n}</div>
-                ${f.semi ? `<div class="sm">现有${SEMI[f.semi].n}库存：${S.semi[f.semi]}${SEMI[f.semi].u}</div>` : ''}
+            <div class="sm mb6" style="color:#9A3412">周期空白缺口 ${Math.max(0, d.cycleTargetTotal - d.boxMealsTotal)} 顿 · 已排 ${d.flexMealsTotal} 顿</div>
+            ${FLEX_TYPES.map(f => `<div class="row" style="padding:7px 0;border-bottom:1px dashed var(--accent-bd)">
+              <div style="flex:1;min-width:0">
+                <div class="b" style="font-size:12.5px">${f.name}</div>
+                <div class="sm">${f.desc}${f.semi ? ` · 现库存 ${state.semiStock[f.semi]}${SEMI_STOCKS[f.semi].unit}` : ''}</div>
               </div>
               <div class="stp">
                 <button type="button" ${dis} onclick="APP.adjFlex('${f.id}',-1)">−</button>
@@ -1142,96 +1135,118 @@
                 <button type="button" class="p" ${dis} onclick="APP.adjFlex('${f.id}',1)">+</button>
               </div>
             </div>`).join('')}
-          </div>`;
-      }
+          </div>
 
-      function renderShop(c, d) {
-        const ro = c.archived;
-        const stores = ['Costco', 'Aldi', 'Coles & 亚超'];
-        const avgMeal = (d.totM + d.flexMeals) > 0 ? ((d.chkPaid || d.est) / (d.totM + d.flexMeals)).toFixed(2) : '0.00';
-
-        return `
-          <div class="card soft">
-            <div class="g3">
-              <div class="stat"><b>$${d.est.toFixed(2)}</b><span class="sm">预计总支出</span></div>
-              <div class="stat"><b style="color:var(--accent)">$${d.chkPaid.toFixed(2)}</b><span class="sm">已勾实付总计</span></div>
-              <div class="stat"><b>${d.chkCnt}/${d.shop.length}</b><span class="sm">已购 · 均$${avgMeal}/餐</span></div>
+          <div class="card soft row mt8">
+            <div>
+              <div class="b" style="font-size:13px">🥣 每日酸奶碗早餐天数 (${d.yEaters.length}人吃)</div>
+              <div class="sm mt4">默认等于周期天数 (${c.days}天)，自动计入采购与营养</div>
             </div>
-            ${c.settled
-              ? '<div class="sm b mt6" style="color:var(--primary);text-align:center">✅ 本期已完成结算入库</div>'
-              : '<div class="sm mt6" style="text-align:center">💡 点击勾选框或商品卡片，弹出采购登记窗口</div>'}
+            <div class="flex">
+              <button type="button" class="btn xs ghost" onclick="APP.openModal('mem')">👥 调每人配方</button>
+              <div class="stp">
+                <button type="button" ${dis} onclick="APP.adjYogurtDays(-1)">−</button>
+                <span>${c.yogurtDays}</span>
+                <button type="button" class="p" ${dis} onclick="APP.adjYogurtDays(1)">+</button>
+              </div>
+            </div>
           </div>
 
-          ${!d.shop.length ? '<div class="card mu" style="text-align:center;padding:24px">请先在「🥘 选菜」页选择菜谱</div>' : stores.map(st => {
-            const list = d.shop.filter(i => i.store === st);
-            if (!list.length) return '';
-            return `<div class="sec"><span>🏪 ${st}</span><span class="sm">${list.length}项</span></div>` + list.map(i => {
-              const act = i.act;
-              const boughtTxt = act
-                ? (i.fixedPack
-                    ? (act.mode === 'pack'
-                        ? `已买 ${act.qty}${i.pu}${i.ps > 1 ? ` (${Math.round(act.qty * i.ps)}${i.u})` : ''}`
-                        : `已买 ${act.qty}${i.packG > 1 ? 'g' : i.u}`)
-                    : `已买 ${act.qty}g (${(act.qty / 1000).toFixed(2)}kg)`)
-                : '';
-              const showPrice = (i.chk && act) ? Number(act.paid || 0) : i.cost;
-              const clickAttr = ro ? '' : `onclick="APP.openShopModal('${i.k}')"`;
-              return `<div class="card ${i.chk ? 'checked' : ''}" style="padding:11px;cursor:${ro ? 'default' : 'pointer'}" ${clickAttr}>
-                <div class="row" style="align-items:flex-start">
-                  <div class="flex" style="flex:1;flex-wrap:nowrap;align-items:flex-start;gap:10px">
-                    <button type="button" class="chk ${i.chk ? 'on' : ''}" ${ro ? 'disabled' : ''}>${i.chk ? '✓' : ''}</button>
-                    <div style="flex:1;min-width:0">
-                      <div class="b ${i.chk ? 'strike' : ''}">${i.n}</div>
-                      <div class="sm mt4">需${i.req}${i.u} · 库存${i.stk}${i.u} → <b>建议买 ${i.buy}${i.u}</b>${i.fixedPack && i.ps > 1 ? ` (${i.packs}${i.pu})` : (!i.fixedPack ? ` (${(i.buy / 1000).toFixed(2)}kg)` : '')}</div>
-                      ${i.formula ? `<div class="sm mt4" style="color:var(--primary)">📐 ${i.formula}</div>` : ''}
-                      ${i.chk && act ? `<div class="mt6"><span class="tag">✓ ${boughtTxt} · 实付 $${Number(act.paid || 0).toFixed(2)}</span></div>` : ''}
-                    </div>
-                  </div>
-                  <div style="text-align:right;flex-shrink:0">
-                    <div class="b" style="color:${i.chk ? 'var(--accent)' : 'var(--primary)'}">$${showPrice.toFixed(2)}</div>
-                    <div class="sm">参考$${i.up}/${i.pu}</div>
-                  </div>
-                </div>
-              </div>`;
-            }).join('');
-          }).join('')}
-
-          ${d.shop.length && !ro ? `<div class="card soft mt8">
-            <label class="flex sm mb6" style="cursor:pointer">
-              <input type="checkbox" ${U.updPrice ? 'checked' : ''} onchange="APP.setUpdPrice(this.checked)">
-              用本次实付金额反算更新默认参考单价
-            </label>
-            <button type="button" class="btn full" onclick="APP.settleShop()">💳 确认采购结算入库 (扣减本期消耗)</button>
-          </div>` : ''}`;
+          <button type="button" class="btn full mt8" style="padding:12px" onclick="APP.setTab(1)">确认方案并进入采购 →</button>`;
       }
 
-      function renderPack(c, d) {
-        const ro = c.archived, dis = ro ? 'disabled' : '';
-        const list = c.packFilt === 'all'
-          ? d.merged
-          : d.portions.filter(p => p.mid === c.packFilt).map(p => ({ ...p, names:[p.mn], keys:[p.key], totBox:p.boxes }));
-        const vs = d.vegS;
-        const semiCut = d.semiPlan.filter(x => x.add > 0);
+      function renderShop(c, d, st) {
+        const avgMeal = d.totalPlannedMeals > 0 ? ((d.boughtPaid || d.estCost) / d.totalPlannedMeals).toFixed(2) : '0.00';
+
+        const renderRow = (i, isEnough) => {
+          const rec = i.rec, isBought = !!rec;
+          const showPrice = isBought ? Number(rec.cost || 0) : i.est;
+          const boughtTxt = rec ? `✅ 已购入库 ${rec.qty}${i.unit} · 实付 $${Number(rec.cost || 0).toFixed(2)} · 现库存 ${i.curStock}${i.unit}` : '';
+          const sugDetail = !i.weighted && i.pkg > 1
+            ? ` (${i.suggestPacks}${i.pkgLabel})`
+            : (i.weighted ? ` (${(i.shortfall / 1000).toFixed(2)}kg)` : '');
+
+          return `<button type="button" class="shop-row-btn ${isBought ? 'bought' : (isEnough ? 'enough' : '')}" onclick="APP.openBuyModal('${i.id}')">
+            <div class="row" style="align-items:flex-start">
+              <div class="flex" style="flex:1;flex-wrap:nowrap;align-items:flex-start;gap:10px">
+                <span class="chk-box ${isBought ? 'on' : ''}">${isBought ? '✓' : ''}</span>
+                <div style="flex:1;min-width:0">
+                  <div class="b ${isBought ? 'strike' : ''}">${i.name}</div>
+                  ${isEnough
+                    ? `<div class="sm mt4">本期需 ${i.need}${i.unit} · 现库存 ${i.curStock}${i.unit}（充足，点此可额外囤货入库）</div>`
+                    : `<div class="sm mt4">需 ${i.need}${i.unit} · 原库存 ${i.baseStock}${i.unit} → <b>建议买 ${i.shortfall}${i.unit}${sugDetail}</b></div>`}
+                  ${i.formula ? `<div class="sm mt4" style="color:var(--primary)">📐 ${i.formula}</div>` : ''}
+                  ${isBought ? `<div class="mt6"><span class="tag g">${boughtTxt}</span></div>` : ''}
+                </div>
+              </div>
+              <div style="text-align:right;flex-shrink:0">
+                <div class="b" style="color:${isBought ? 'var(--accent)' : 'var(--primary)'}">$${showPrice.toFixed(2)}</div>
+                <div class="sm">参考$${i.up}/${i.pkgLabel}</div>
+              </div>
+            </div>
+          </button>`;
+        };
 
         return `
-          <div class="card soft g3">
-            <div class="stat"><b>${d.totBox}</b><span class="sm">总盒饭数</span></div>
-            <div class="stat"><b>${d.rawRice}g</b><span class="sm">生米(${d.ricePots}锅)</span></div>
-            <div class="stat"><b>${d.cookedRice}g</b><span class="sm">熟饭(1500:2520)</span></div>
+          <div class="card ${st.shopDone ? 'green' : 'soft'}">
+            <div class="g3">
+              <div class="stat"><b>$${d.estCost.toFixed(2)}</b><span class="sm">预计总支出</span></div>
+              <div class="stat"><b style="color:var(--accent)">$${d.boughtPaid.toFixed(2)}</b><span class="sm">已勾实付总计</span></div>
+              <div class="stat"><b>${d.boughtCnt}/${d.needToBuyList.length}</b><span class="sm">已购 · 均$${avgMeal}/餐</span></div>
+            </div>
+            <div class="sm mt8" style="color:var(--primary)">
+              💡 点击打钩即实时入库（取消勾选自动回退）；归档时自动扣减本期全部消耗。
+            </div>
           </div>
 
-          ${d.bt ? `<div class="sec"><span>🥩 烧烤牛肉粒防焦黑速查卡</span><span class="tag r">${d.bt.g}g</span></div>
+          ${!d.allRows.length ? '<div class="card mu" style="text-align:center;padding:24px">请先在「🥘 选菜」页选择菜谱</div>' : ''}
+
+          ${d.needToBuyList.length ? STORES.map(sn => {
+            const list = d.needToBuyList.filter(i => i.store === sn);
+            if (!list.length) return '';
+            return `<div class="sec"><span>🛒 ${sn}</span><span class="sm">${list.length}项</span></div>` + list.map(i => renderRow(i, false)).join('');
+          }).join('') : (d.allRows.length ? '<div class="card green" style="text-align:center;color:var(--green-tx)">🎉 本期所有原料库存均充足，无需采买！</div>' : '')}
+
+          ${d.enoughList.length ? `
+            <div class="sec">
+              <span>✅ 库存充足 · 无需采买</span>
+              <button type="button" class="btn xs ghost" onclick="APP.toggleEnough()">${ui.showEnough ? '收起' : `展开 (${d.enoughList.length}项)`}</button>
+            </div>
+            ${ui.showEnough ? d.enoughList.map(i => renderRow(i, true)).join('') : `<div class="card sm" style="cursor:pointer" onclick="APP.toggleEnough()">已跳过 ${d.enoughList.length} 项库存充足原料，点击展开可额外囤货入库</div>`}
+          ` : ''}`;
+      }
+
+      function renderPack(c, d, st) {
+        const ro = c.archived, dis = ro ? 'disabled' : '';
+        const vs = d.vegS;
+        const semiCut = d.semiPlan.filter(x => x.req > 0);
+        const dineoutCnt = c.flex.flex_dineout || 0;
+
+        return `
+          <div class="card ${st.packDone ? 'green' : 'soft'}">
+            <div class="g3">
+              <div class="stat"><b>${d.totBox}</b><span class="sm">总盒饭数</span></div>
+              <div class="stat"><b>${d.rawRice}g</b><span class="sm">生米(${d.ricePots}锅)</span></div>
+              <div class="stat"><b>${d.cookedRice}g</b><span class="sm">熟米(1500:2520)</span></div>
+            </div>
+            ${!ro && (d.selectedRecipes.length > 0 || vs.batches.length > 0) ? `
+              <button type="button" class="btn xs ${st.packDone ? 'ghost' : ''} full mt8" onclick="APP.toggleAllPack()">
+                ${st.packDone ? '↩️ 取消全部分装打钩' : '✅ 全部标为已分装'}
+              </button>` : ''}
+          </div>
+
+          ${d.bt ? `<div class="sec"><span>🥩 照烧/烧烤牛肉粒 (Daisho) 防焦黑速查卡</span><span class="tag r">${d.bt.g}g</span></div>
           <div class="card accent">
             <div class="row">
               <b style="font-size:12.5px;color:var(--accent)">Daisho防焦黑微调版 (1.5kg基准)</b>
               <div class="flex">
-                <button type="button" class="chip ${c.btMode === 'oven' ? 'on' : ''}" ${dis} onclick="APP.setBtMode('oven')">烤箱</button>
-                <button type="button" class="chip ${c.btMode === 'af' ? 'on' : ''}" ${dis} onclick="APP.setBtMode('af')">空炸</button>
+                <button type="button" class="chip ${c.btMode === 'oven' ? 'on' : ''}" ${dis} onclick="APP.setBtMode('oven')">🔥 烤箱 220°C</button>
+                <button type="button" class="chip ${c.btMode === 'af' ? 'on' : ''}" ${dis} onclick="APP.setBtMode('af')">🌀 空炸 200°C</button>
               </div>
             </div>
             <div class="sm mt6" style="color:#7C2D12;line-height:1.6">
               1. <b>腌肉15分</b>：${d.bt.mMl}ml(${d.bt.mT}汤匙)Daisho + ${d.bt.stT}汤匙玉米淀粉 + ${d.bt.oT}汤匙油（<b>不加盐糖蒜粉黑胡椒</b>）。<br/>
-              2. <b>先烤八九分熟</b>：${c.btMode === 'oven' ? '烤盘铺烘焙纸，烤箱220°C/热风200°C烤8–10分' : '空炸200°C 500g分批烤6–8分，第4分翻面'}。<br/>
+              2. <b>先烤八九分熟</b>：${c.btMode === 'oven' ? '烤盘铺烘焙纸，烤箱220°C(热风200°C)烤8–10分' : '空炸200°C 500g分批烤6–8分，第4分翻面'}。<br/>
               3. <b>出炉淋酱</b>：趁热淋 ${d.bt.gMin}–${d.bt.gMax}ml(${d.bt.gMinT}–${d.bt.gMaxT}汤匙)Daisho拌匀（不复烤）。
             </div>
           </div>` : ''}
@@ -1241,28 +1256,54 @@
             <div class="row">
               <div>
                 <b style="font-size:12.5px;color:var(--primary)">Aldi冻菜 5.2kg 基准等比换算</b>
-                <div class="sm">四季豆${vs.eBean}kg + 西兰花${vs.eBroc}kg (不含Coles烤蔬菜)</div>
+                <div class="sm">四季豆${vs.eBean}kg + 西蓝花${vs.eBroc}kg (不含Coles烤蔬菜)</div>
               </div>
               ${!ro ? `<div class="flex">
                 <button type="button" class="btn xs ghost" onclick="APP.adjVegOff(-0.5)">-0.5</button>
                 <button type="button" class="btn xs ghost" onclick="APP.adjVegOff(0.5)">+0.5</button>
-                ${c.vegOff ? `<button type="button" class="btn xs soft" onclick="APP.adjVegOff(0)">自动</button>` : ''}
+                ${c.vegOff ? `<button type="button" class="btn xs soft" onclick="APP.adjVegOff(0)">恢复自动</button>` : ''}
               </div>` : ''}
             </div>
             ${vs.diyKg > 0 ? `<div class="sm mt6" style="background:#fff;padding:8px;border-radius:9px;border:1px solid var(--border);color:var(--text);line-height:1.6">
-              • <b>油膜</b>：油 <b>${vs.oilT}汤匙(${vs.oilMl}ml)</b>${vs.eBean > 0 ? `（四季豆那<b>${vs.butterT}汤匙</b>可换融化黄油）` : ''}<br/>
-              • <b>干料粉(分${vs.bn}份)</b>：细盐<b>${vs.saltT}茶匙(${vs.saltG}g)</b> · 蒜粉<b>${vs.garlicT}茶匙(${vs.garlicG}g)</b> · 香草<b>${vs.herbT}茶匙</b> · 黑胡椒<b>${vs.pepT}茶匙</b><br/>
-              • <b>Birds Eye鲜味加分</b>：鸡精/蘑菇精<b>${vs.umaT}茶匙</b> + 糖/代糖<b>${vs.umaT}茶匙</b><br/>
+              • <b>油膜</b>：橄榄油/菜籽油 <b>${vs.oilT}汤匙(${vs.oilMl}ml)</b>${vs.eBean > 0 ? `（四季豆那<b>${vs.butterT}汤匙</b>可换融化黄油）` : ''}<br/>
+              • <b>干料粉(分${vs.bn}份)</b>：细盐<b>${vs.saltT}茶匙(${vs.saltG}g)</b> · 蒜粉<b>${vs.garlicT}茶匙(${vs.garlicG}g)</b> · 意式香草<b>${vs.herbT}茶匙</b> · 黑胡椒<b>${vs.pepT}茶匙</b><br/>
+              • <b>Birds Eye鲜味加分</b>：鸡精/蘑菇精<b>${vs.umaT}茶匙</b> + 白糖/代糖<b>${vs.umaT}茶匙</b><br/>
               • <b>4步免解冻</b>：混匀干料 → 每次倒约1kg硬冻菜 → 淋<b>${vs.bOilT}汤匙(${vs.bOilMl}ml)</b>油掂5秒 → 撒1/${vs.bn}干料摇10秒即装盒。
             </div>
             <div class="flex mt6">
-              ${vs.batches.map((b, i) => `<button type="button" class="chip ${c.vegChk[i] ? 'on' : ''}" ${dis} onclick="APP.toggleVegBatch(${i})">${c.vegChk[i] ? '✓ ' : ''}第${i + 1}批 ${b.label}${b.kg}kg</button>`).join('')}
+              ${vs.batches.map((b, i) => `<button type="button" class="chip ${c.vegBatchesDone[i] ? 'on' : ''}" ${dis} onclick="APP.toggleVegBatch(${i})">${c.vegBatchesDone[i] ? '✓ ' : ''}第${i + 1}批 ${b.label}${b.kg}kg</button>`).join('')}
             </div>` : ''}
           </div>` : ''}
 
-          ${semiCut.length ? `<div class="sec"><span>🧊 周末半成品切片/分装清点</span></div>
+          <div class="sec"><span>📦 盒饭分装与营养明细</span><span class="sm">同配比已自动合并</span></div>
+          ${!d.selectedRecipes.length ? '<div class="card mu" style="text-align:center">本期未选盒饭菜谱</div>' : d.selectedRecipes.map(r => {
+            const done = !!c.packed[r.id];
+            return `<button type="button" class="shop-row-btn ${done ? 'bought' : ''}" ${ro ? 'disabled' : ''} onclick="APP.toggleDishPack('${r.id}')">
+              <div class="row">
+                <div class="flex" style="flex:1;flex-wrap:nowrap">
+                  <span class="chk-box ${done ? 'on' : ''}">${done ? '✓' : ''}</span>
+                  <div style="flex:1;min-width:0">
+                    <div class="flex">
+                      <b class="${done ? 'strike' : ''}">${r.emoji} ${r.name}</b>
+                      <span class="tag ${done ? 'g' : 'r'}">${done ? '已分装' : '待分装'} · 共${r.cnt * d.mem.length}盒</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="mt6" style="padding-left:34px">
+                ${r.groupDetails.map(g => `<div class="sm mt4" style="color:var(--text)">
+                  <b>${g.names.join('、')} (${g.count}人 · ${g.boxes}盒)</b>：生肉${g.meat}g · 熟米${g.cookedRice}g · ${g.vegTxt}<br/>
+                  <span style="color:var(--primary)">单盒 ${g.kcal}kcal · 蛋白${g.p}g · 脂肪${g.f}g · 碳水${g.c}g</span>
+                </div>`).join('')}
+                ${r.badge ? '<div class="mt6"><span class="tag a">⚠️ 分装不放酱，加热后再挤 15g Kewpie Half</span></div>' : ''}
+              </div>
+            </button>`;
+          }).join('')}
+
+          ${(semiCut.length || dineoutCnt > 0) ? `<div class="sec"><span>🧊 灵活餐与半成品汇总</span></div>
           <div class="card accent">
-            ${semiCut.map(x => `<div class="row" style="padding:3px 0"><b>${x.n}</b><span class="tag a">新切 ${x.add}${x.u} (${x.addG}g)</span></div>`).join('')}
+            ${semiCut.map(x => `<div class="row" style="padding:3px 0"><b>${x.name}</b><span class="tag a">需${x.req}${x.unit} · 现有${x.have}${x.unit}${x.add > 0 ? ` · 新切${x.add}${x.unit}` : ' (充足)'}</span></div>`).join('')}
+            ${dineoutCnt > 0 ? `<div class="row" style="padding:3px 0"><b>🍽️ 外出就餐</b><span class="tag w">${dineoutCnt} 顿（不计原料）</span></div>` : ''}
           </div>` : ''}
 
           <div class="sec">
@@ -1270,68 +1311,47 @@
             ${!ro ? '<button type="button" class="btn xs ghost" onclick="APP.openModal(\'mem\')">👥 去人员修改</button>' : ''}
           </div>
           ${d.yGroups.length ? d.yGroups.map(g => `<div class="card">
-            <div class="row"><b>${g.names.join(' + ')}</b><span class="tag">${g.mac.k}kcal · 蛋白${g.mac.p}g · 碳水${g.mac.c}g · 脂肪${g.mac.f}g</span></div>
-            <div class="sm mt4">酸奶${g.y.yogurt}g · 燕麦${g.y.oats}g · 奇亚籽${g.y.chia}g(1:10泡水) · 冻蓝莓${g.y.berry}g · 可可粉${g.y.cocoa}g</div>
-          </div>`).join('') : '<div class="card mu">当前无人开启早餐酸奶碗</div>'}
-
-          <div class="sec">
-            <span>⚖️ 分装明细表</span>
-            <div class="flex">
-              <button type="button" class="chip ${c.packFilt === 'all' ? 'on' : ''}" onclick="APP.setPackFilt('all')">合并</button>
-              ${d.mem.map(m => `<button type="button" class="chip ${c.packFilt === m.id ? 'on' : ''}" onclick="APP.setPackFilt('${m.id}')">${esc(m.n)}</button>`).join('')}
-            </div>
-          </div>
-          ${list.map(g => {
-            const done = g.keys.every(k => c.packChk[k]);
-            return `<div class="card ${done ? 'done' : ''}" ${ro ? '' : `style="cursor:pointer" onclick="APP.togglePack('${g.keys.join(',')}')"`}>
-              <div class="row">
-                <div class="flex" style="flex:1;flex-wrap:nowrap">
-                  <div class="chk ${done ? 'on' : ''}">${done ? '✓' : ''}</div>
-                  <div>
-                    <div class="flex"><b class="${done ? 'strike' : ''}">${g.e} ${g.rn} · ${g.names.join('+')}</b>${g.names.length > 1 ? '<span class="tag w">同配比合并</span>' : ''}</div>
-                    <div class="sm mt4">${g.fixedCan ? '金枪鱼1罐(95g)' : `生肉${g.meat}g(熟约${g.cMeat}g)`} · 熟饭${g.rice}g · ${g.vegTxt}</div>
-                    <div class="sm mt4" style="color:var(--primary)">单盒 ${g.k}kcal · 蛋白${g.p}g · 碳水${g.c}g · 脂肪${g.f}g</div>
-                  </div>
-                </div>
-                <span class="tag r">${g.totBox}盒</span>
-              </div>
-              ${g.afterSauce ? '<div class="sm b mt4" style="color:var(--accent)">⚠️ 分装不放酱，加热后再挤 15g Kewpie Half</div>' : ''}
-            </div>`;
-          }).join('')}`;
+            <div class="row"><b>${g.names.join(' + ')}</b><span class="tag">${g.mac.kcal}kcal · 蛋白${g.mac.p}g · 脂肪${g.mac.f}g · 碳水${g.mac.c}g</span></div>
+            <div class="sm mt4">酸奶${g.y.yogurt}g · 燕麦${g.y.oats}g · 奇亚籽${g.y.chia}g · 冻蓝莓${g.y.blueberries}g · 可可粉${g.y.cocoa}g</div>
+          </div>`).join('') : '<div class="card mu">当前无人开启酸奶碗</div>'}`;
       }
 
-      function renderTimeline(c, d) {
+      function renderTimeline(c, d, st) {
         const ro = c.archived;
-        const nOk = ('Notification' in window) && Notification.permission === 'granted';
         return `
-          <div class="card soft">
-            <div class="flex">
-              <button type="button" class="btn xs ${nOk ? 'soft' : ''}" onclick="APP.reqNotif()">${nOk ? '🔔 提醒已开(点测音)' : '🔔 开启翻面提醒'}</button>
-              <button type="button" class="btn xs ${U.wake ? '' : 'ghost'}" onclick="APP.toggleWake()">${U.wake ? '🔆 常亮中' : '🔆 保持屏幕常亮'}</button>
-              ${d.bt && !ro ? `<button type="button" class="btn xs ghost" onclick="APP.setBtMode('${c.btMode === 'oven' ? 'af' : 'oven'}')">🥩 牛肉粒:${c.btMode === 'oven' ? '烤箱' : '空炸'}</button>` : ''}
+          <div class="card ${st.timeDone ? 'green' : 'soft'}">
+            <div class="row">
+              <div class="b" style="font-size:13px">⏱️ 预计总耗时约 ${d.totalEstMins} 分钟</div>
+              <div class="flex">
+                <button type="button" class="btn xs ghost" onclick="APP.testBeep()">🔊 测试提示音</button>
+                ${!ro && d.timeline.length ? `<button type="button" class="btn xs ${st.timeDone ? 'ghost' : ''}" onclick="APP.toggleAllTl()">${st.timeDone ? '取消全选' : '✅ 全部打钩'}</button>` : ''}
+              </div>
             </div>
-            <div class="sm mt6">单一高压锅严格「先煮完分装全部米饭 → 再卤牛肉(前30分并行焯水)」；不含酸奶碗与半成品。</div>
+            <div class="flex mt6">
+              ${d.bt && !ro ? `<button type="button" class="btn xs ghost" onclick="APP.setBtMode('${c.btMode === 'oven' ? 'af' : 'oven'}')">🥩 牛肉粒模式：${c.btMode === 'oven' ? '🔥 烤箱 220°C' : '🌀 空炸 200°C'}</button>` : ''}
+            </div>
+            <div class="sm mt6">高压锅严格「先煮完并盛出所有锅米饭 → 再卤牛肉（前30分灶台并行焯水）」，不串味、零冲突。</div>
           </div>
 
-          ${U.timer ? `<div class="tbar">
+          ${ui.timer ? `<div class="tbar">
             <div>
-              <div class="sm" style="color:#CBD5E1">${esc(U.timer.t)}</div>
-              <div class="b" style="font-size:20px">${Math.floor(U.timer.rem / 60)}:${String(U.timer.rem % 60).padStart(2, '0')}${U.timer.flipWait ? ' <span style="color:#FBBF24;font-size:12px">⚠️ 请翻面</span>' : ''}</div>
+              <div class="sm" style="color:#CBD5E1">${esc(ui.timer.t)}</div>
+              <div class="b" style="font-size:20px">${Math.floor(ui.timer.rem / 60)}:${String(ui.timer.rem % 60).padStart(2, '0')}${ui.timer.flipWait ? ' <span style="color:#FBBF24;font-size:12px">⚠️ 请翻面</span>' : ''}</div>
             </div>
             <div class="flex">
-              ${U.timer.flipWait
+              ${ui.timer.flipWait
                 ? '<button type="button" class="btn xs accent" onclick="APP.resumeFlip()">🔄 已翻面，继续烤</button>'
-                : `<button type="button" class="btn xs soft" onclick="APP.toggleTimerPause()">${U.timer.p ? '继续' : '暂停'}</button>`}
+                : `<button type="button" class="btn xs soft" onclick="APP.toggleTimerPause()">${ui.timer.p ? '继续' : '暂停'}</button>`}
               <button type="button" class="btn xs red" onclick="APP.stopTimer()">停止</button>
             </div>
           </div>` : ''}
 
-          ${!d.tl.length ? '<div class="card mu" style="text-align:center;padding:22px">请先在「🥘 选菜」页选择菜谱</div>' : d.tl.map(t => {
-            const done = !!c.tlChk[t.id];
-            return `<div class="tl ${done ? 'done' : ''}"><div class="card ${done ? 'done' : ''}">
+          ${!d.timeline.length ? '<div class="card mu" style="text-align:center;padding:22px">请先在「🥘 选菜」页选择盒饭菜谱</div>' : d.timeline.map(t => {
+            const done = !!c.stepsDone[t.id];
+            return `<div class="tl ${done ? 'done-tl' : ''}"><div class="card ${done ? 'done-dim' : ''}">
               <div class="row">
-                <span class="tag w">+${t.s}–${t.e}分 · ${t.tag}</span>
-                ${!ro ? `<button type="button" class="chk ${done ? 'on' : ''}" onclick="APP.toggleTl('${t.id}')">${done ? '✓' : ''}</button>` : ''}
+                <span class="tag ${done ? 'g' : 'w'}">+${t.s}–${t.e}分 · ${t.tag}</span>
+                ${!ro ? `<button type="button" class="chk-box ${done ? 'on' : ''}" onclick="APP.toggleTl('${t.id}')">${done ? '✓' : ''}</button>` : ''}
               </div>
               <div class="b mt6 ${done ? 'strike' : ''}">${t.t}</div>
               <div class="sm mt4" style="color:var(--text)">${t.d}</div>
@@ -1343,72 +1363,122 @@
           }).join('')}`;
       }
 
-      // =======================================================================
-      // 6. MODALS
-      // =======================================================================
-      function renderBuyModalBody() {
-        const f = U.buyForm, c = curCycle();
-        if (!f || !c) return '';
-        const d = calcCycle(c), i = d.shop.find(x => x.k === f.k);
-        if (!i) return '';
-        const qtyNum = Number(f.qty || 0), paidNum = Number(f.paid || 0);
-        let convTxt = '', unitPriceTxt = '';
+      // =====================================================================
+      // 6. MODALS (NEW, BUY, ARCHIVE WARNING, RECIPE, INVENTORY, MEMBERS, SYNC)
+      // =====================================================================
+      function getShopRowOrFallback(c, d, itemId) {
+        const hit = d.allRows.find(x => x.id === itemId);
+        if (hit) return hit;
+        const it = ITEMS[itemId];
+        if (!it) return null;
+        const prMap = (c.archived && c.priceSnapshot) ? c.priceSnapshot : state.prices;
+        const up = prMap[itemId] !== undefined ? prMap[itemId] : it.price;
+        const curStock = state.stock[itemId] || 0;
+        return {
+          ...it, id: itemId, need: 0, curStock, baseStock: curStock,
+          shortfall: !it.weighted ? it.pkg : 1000, suggestPacks: 1, up, est: +up.toFixed(2),
+          formula: '', rec: (c.bought && c.bought[itemId]) || null
+        };
+      }
 
-        if (i.fixedPack) {
+      function renderBuyModalBody() {
+        const f = ui.buyForm, c = curCycle();
+        if (!f || !c) return '';
+        const d = calcCycle(c), i = getShopRowOrFallback(c, d, f.id);
+        if (!i) return '';
+        const qtyVal = Number(f.qty || 0), costVal = Number(f.cost || 0);
+        let convTxt = '', upTxt = '';
+        if (!i.weighted) {
           if (f.mode === 'pack') {
-            const baseAmt = i.packG ? Math.round(qtyNum * i.packG) : Math.round(qtyNum * i.ps);
-            convTxt = i.ps > 1 ? `= ${baseAmt} ${i.u}` : (i.packG > 1 ? `= 约 ${baseAmt} g` : `= ${qtyNum} ${i.pu}`);
-            if (qtyNum > 0 && paidNum > 0) unitPriceTxt = `折合 $${(paidNum / qtyNum).toFixed(2)}/${i.pu}`;
+            const baseAmt = Math.round(qtyVal * i.pkg);
+            convTxt = i.pkg > 1 ? `= 入库 ${baseAmt} ${i.unit}` : `= 入库 ${qtyVal} ${i.pkgLabel}`;
+            if (qtyVal > 0 && costVal > 0) upTxt = `折合 $${(costVal / qtyVal).toFixed(2)}/${i.pkgLabel}`;
           } else {
-            const packsEq = i.packG ? (qtyNum / i.packG) : (qtyNum / i.ps);
-            convTxt = `≈ ${packsEq.toFixed(2)} ${i.pu}`;
-            if (packsEq > 0 && paidNum > 0) unitPriceTxt = `折合 $${(paidNum / packsEq).toFixed(2)}/${i.pu}`;
+            const packsEq = qtyVal / i.pkg;
+            convTxt = `= 入库 ${qtyVal} ${i.unit}（≈ ${packsEq.toFixed(2)} ${i.pkgLabel}）`;
+            if (packsEq > 0 && costVal > 0) upTxt = `折合 $${(costVal / packsEq).toFixed(2)}/${i.pkgLabel}`;
           }
         } else {
-          const kg = qtyNum / 1000;
-          convTxt = `= ${kg.toFixed(2)} kg`;
-          if (kg > 0 && paidNum > 0) unitPriceTxt = `折合 $${(paidNum / kg).toFixed(2)}/kg`;
+          const kg = qtyVal / 1000;
+          convTxt = `= 入库 ${qtyVal} g (${kg.toFixed(2)} kg)`;
+          if (kg > 0 && costVal > 0) upTxt = `折合 $${(costVal / kg).toFixed(2)}/kg`;
         }
 
         return `
           <div class="card soft">
-            <div class="b">${i.n}</div>
-            <div class="sm mt4">需用 ${i.req}${i.u} · 库存 ${i.stk}${i.u} · <b>建议买 ${i.buy}${i.u}${i.fixedPack && i.ps > 1 ? ` (${i.packs}${i.pu})` : (!i.fixedPack ? ` (${(i.buy / 1000).toFixed(2)}kg)` : '')}</b></div>
-            <div class="sm mt4">参考单价：$${i.up}/${i.pu}</div>
+            <div class="b">${i.name}</div>
+            <div class="sm mt4">本期需 ${i.need}${i.unit} · 原库存 ${i.baseStock}${i.unit} · <b>建议买 ${i.shortfall}${i.unit}${!i.weighted && i.pkg > 1 ? ` (${i.suggestPacks}${i.pkgLabel})` : (i.weighted ? ` (${(i.shortfall / 1000).toFixed(2)}kg)` : '')}</b></div>
+            <div class="sm mt4">当前库存：<b>${i.curStock}${i.unit}</b> · 参考单价：$${i.up}/${i.pkgLabel}</div>
           </div>
           <div class="card">
-            ${i.fixedPack ? `<div class="seg mb6">
-              <button type="button" class="${f.mode === 'pack' ? 'on' : ''}" onclick="APP.setBuyMode('pack')">按份/${i.pu}数</button>
-              <button type="button" class="${f.mode === 'base' ? 'on' : ''}" onclick="APP.setBuyMode('base')">按实际${i.packG > 1 ? '克(g)' : i.u}数</button>
+            ${!i.weighted && i.pkg > 1 ? `<div class="seg mb6">
+              <button type="button" class="${f.mode === 'pack' ? 'on' : ''}" onclick="APP.setBuyMode('pack')">按${i.pkgLabel}数 (${i.pkg}${i.unit}/${i.pkgLabel})</button>
+              <button type="button" class="${f.mode === 'base' ? 'on' : ''}" onclick="APP.setBuyMode('base')">按${i.unit}数</button>
             </div>` : ''}
             <div class="row mb6">
-              <span class="b" style="font-size:13px">${i.fixedPack ? (f.mode === 'pack' ? `实际采购 (${i.pu})` : `实际采购 (${i.packG > 1 ? 'g' : i.u})`) : '实际采购克数 (g)'}</span>
+              <span class="b" style="font-size:13px">${!i.weighted ? (f.mode === 'pack' ? `采购数量 (${i.pkgLabel})` : `采购数量 (${i.unit})`) : '实际采购克数 (g)'}</span>
               <button type="button" class="btn xs soft" onclick="APP.fillBuySug()">填建议量</button>
             </div>
-            <input id="bf-qty" type="number" step="any" class="inp" value="${f.qty}" oninput="APP.onBuyQtyInput(this.value)" onchange="APP.refreshBuyModal()">
-            <div id="bf-conv" class="sm mt4" style="color:var(--primary)">${convTxt}</div>
-
+            <div class="row" style="gap:6px">
+              ${!i.weighted
+                ? `<button type="button" class="btn xs ghost" style="padding:9px 12px" onclick="APP.stepBuyQty(${f.mode === 'pack' ? -1 : -100})">−</button>`
+                : `<button type="button" class="btn xs ghost" style="padding:9px 7px" onclick="APP.stepBuyQty(-500)">-500</button><button type="button" class="btn xs ghost" style="padding:9px 7px" onclick="APP.stepBuyQty(-100)">-100</button>`}
+              <input id="bf-qty" type="number" inputmode="decimal" step="any" class="inp" style="text-align:center;font-weight:700" value="${f.qty}" oninput="APP.onBuyQtyInput(this.value)" onchange="APP.refreshBuyModal()">
+              ${!i.weighted
+                ? `<button type="button" class="btn xs ghost" style="padding:9px 12px" onclick="APP.stepBuyQty(${f.mode === 'pack' ? 1 : 100})">+</button>`
+                : `<button type="button" class="btn xs ghost" style="padding:9px 7px" onclick="APP.stepBuyQty(100)">+100</button><button type="button" class="btn xs ghost" style="padding:9px 7px" onclick="APP.stepBuyQty(500)">+500</button>`}
+            </div>
+            <div class="sm mt4" style="color:var(--primary)">${convTxt}</div>
             <div class="b mt8 mb6" style="font-size:13px">实付金额 (AUD $)</div>
-            <input id="bf-paid" type="number" step="0.01" class="inp" value="${f.paid}" oninput="APP.onBuyPaidInput(this.value)" onchange="APP.refreshBuyModal()">
-            <div id="bf-up" class="sm mt4">${unitPriceTxt || '输入实付金额自动计算折合单价'}</div>
+            <input id="bf-cost" type="number" inputmode="decimal" step="0.01" class="inp" value="${f.cost}" oninput="APP.onBuyCostInput(this.value)" onchange="APP.refreshBuyModal()">
+            <div class="sm mt4">${upTxt || '输入实付金额自动计算折合单价'}</div>
+            <label class="flex sm mt8" style="cursor:pointer">
+              <input type="checkbox" ${f.syncPrice ? 'checked' : ''} onchange="APP.setBuySyncPrice(this.checked)">
+              同步更新默认参考单价
+            </label>
           </div>
           <div class="g2 mt8">
-            ${i.chk
-              ? `<button type="button" class="btn red" onclick="APP.uncheckBuy()">↩️ 取消已购</button><button type="button" class="btn" onclick="APP.saveBuy()">💾 保存修改</button>`
-              : `<button type="button" class="btn ghost" onclick="APP.closeModal()">取消</button><button type="button" class="btn" onclick="APP.saveBuy()">✅ 确认已购</button>`}
+            ${i.rec
+              ? `<button type="button" class="btn red" onclick="APP.uncheckBuy()">↩️ 取消已购 (回退库存)</button><button type="button" class="btn" onclick="APP.saveBuy()">✅ 确认采购并入库</button>`
+              : `<button type="button" class="btn ghost" onclick="APP.closeModal()">取消</button><button type="button" class="btn" onclick="APP.saveBuy()">✅ 确认采购并入库</button>`}
+          </div>`;
+      }
+
+      function renderArchiveWarnBody(cid) {
+        const c = state.cycles.find(x => x.id === cid);
+        if (!c) return '';
+        const d = calcCycle(c);
+        const st = getTabStatus(c, d);
+        const dedCount = d.allRows.filter(r => r.need > 0).length + d.semiPlan.filter(x => x.req > 0).length;
+        const rows = [
+          ['🥘 选菜', st.planDone, st.planReason],
+          ['🛒 采购', st.shopDone, st.shopReason],
+          ['🍱 分装', st.packDone, st.packReason],
+          ['⏱️ 时间线', st.timeDone, st.timeReason],
+        ];
+        return `
+          <div class="card err">
+            <div class="b">检测到当前周期仍有未完成的环节！</div>
+            <div class="sm mt4" style="color:var(--red)">归档后将立即锁定为只读历史并从全局库存中扣减本期消耗（共 ${dedCount} 项原料/半成品），请确认是否继续。</div>
+          </div>
+          <div class="card">
+            ${rows.map(([lbl, ok, reason]) => `<div class="row" style="padding:7px 0;border-bottom:1px dashed var(--border)">
+              <b style="font-size:13px">${ok ? '✅' : '❌'} ${lbl}</b>
+              <span class="sm" style="color:${ok ? 'var(--green-tx)' : 'var(--red)'};font-weight:700">${reason}</span>
+            </div>`).join('')}
+          </div>
+          <div class="g2 mt8">
+            <button type="button" class="btn ghost" onclick="APP.closeModal()">返回继续完成</button>
+            <button type="button" class="btn accent" onclick="APP.executeArchive('${c.id}')">⚠️ 确认仍要归档并扣减库存</button>
           </div>`;
       }
 
       function renderModal() {
-        const ov = $('modal-overlay'), box = $('modal-box');
-        if (!U.modal) {
-          ov.classList.remove('open');
-          box.innerHTML = '';
-          return;
-        }
+        const mask = $('modal-mask'), card = $('modal-card');
+        if (!ui.modal) { mask.classList.remove('open'); card.innerHTML = ''; return; }
         let title = '', body = '';
 
-        if (U.modal === 'new') {
+        if (ui.modal === 'new') {
           title = '➕ 新建备餐周期';
           body = `
             <div class="flex mb6">
@@ -1421,89 +1491,97 @@
               <div><div class="sm">结束日期</div><input id="ns-b" type="date" class="inp mt4" value="${todayISO(13)}"></div>
             </div>
             <button type="button" class="btn full mt8" onclick="APP.createNewCycle()">创建并进入选菜 →</button>`;
-        } else if (U.modal === 'buy') {
-          title = '🛒 采购登记';
+        } else if (ui.modal === 'buy') {
+          title = '🛒 采购登记并入库';
           body = renderBuyModalBody();
-        } else if (U.modal === 'rec') {
-          const r = RECIPES.find(x => x.id === U.mdata);
-          title = `${r.e} ${r.n}`;
-          const trk = [ITEMS[r.p].n, ...Object.keys(r.s || {}).map(k => ITEMS[k].n), ...Object.keys(r.sBox || {}).map(k => ITEMS[k].n)];
+        } else if (ui.modal === 'archive_warn') {
+          title = '⚠️ 还有未完成的环节';
+          body = renderArchiveWarnBody(ui.mdata);
+        } else if (ui.modal === 'rec') {
+          const r = RECIPES.find(x => x.id === ui.mdata);
+          title = `${r.emoji} ${r.name}`;
+          const trk = [ITEMS[r.meat].name, ...Object.keys(r.sauce || {}).map(k => ITEMS[k].name)];
           body = `<div class="card">
-            <div class="b">📦 计入采购/库存原料</div>
+            <div class="b">🛒 计入采购/库存原料</div>
             <div class="sm mt4">${trk.join('、')}</div>
-            <div class="b mt8">🧂 常备免采买调料</div>
-            <div class="sm mt4">${r.pantry.join('、')}</div>
             <div class="b mt8">👨‍🍳 做法要点</div>
             <div class="sm mt4" style="color:var(--text)">${r.desc}</div>
           </div>`;
-        } else if (U.modal === 'inv') {
-          title = '📦 库存与单价管理';
+        } else if (ui.modal === 'inv') {
+          title = '📦 全局库存与默认单价 (AUD)';
           body = `
-            <div class="sec" style="margin-top:0"><span>🧊 周末半成品冷冻库存</span></div>
+            <div class="row mb6">
+              <span class="sm">采购打钩实时入库；归档自动扣减消耗</span>
+              <button type="button" class="btn xs ghost" onclick="APP.resetDefPrices()">恢复默认单价</button>
+            </div>
+            <div class="sec" style="margin-top:4px"><span>🧊 周末半成品冷冻库存</span></div>
             <div class="card accent">
-              ${Object.keys(SEMI).map(k => {
-                const sp = SEMI[k];
+              ${Object.keys(SEMI_STOCKS).map(k => {
+                const sp = SEMI_STOCKS[k];
                 return `<div class="row" style="padding:6px 0;border-bottom:1px dashed var(--accent-bd)">
-                  <div><b style="font-size:12.5px">${sp.n}</b> <span class="sm">(${sp.g}g/${sp.u})</span></div>
+                  <div><b style="font-size:12.5px">${sp.name}</b></div>
                   <div class="flex">
                     <button type="button" class="btn xs soft" onclick="APP.convertToSemi('${k}')">生肉划转+1</button>
-                    <input type="number" class="inp sm-i" style="width:60px;text-align:center" value="${S.semi[k]}" onchange="APP.setSemi('${k}',this.value)">
+                    <input type="number" inputmode="decimal" class="inp sm-i" style="width:62px;text-align:center" value="${state.semiStock[k]}" onchange="APP.setSemi('${k}',this.value)">
                   </div>
                 </div>`;
               }).join('')}
             </div>
-            <div class="sec"><span>📋 生鲜主食、酸奶碗与7种追踪调料</span></div>
-            ${Object.keys(ITEMS).map(k => {
-              const it = ITEMS[k];
-              return `<div class="card" style="padding:8px 10px;margin-bottom:6px">
-                <b style="font-size:12.5px">${it.n}</b> <span class="sm">(${it.ps}${it.u}/${it.pu})</span>
-                <div class="g2 mt4">
-                  <div><span class="sm">库存(${it.u})</span><input type="number" class="inp sm-i" value="${S.inv[k]}" onchange="APP.setInv('${k}',this.value)"></div>
-                  <div><span class="sm">单价($/${it.pu})</span><input type="number" step="0.01" class="inp sm-i" value="${S.pr[k]}" onchange="APP.setPrice('${k}',this.value)"></div>
-                </div>
-              </div>`;
+            ${STORES.map(sn => {
+              const ks = Object.keys(ITEMS).filter(k => ITEMS[k].store === sn);
+              return `<div class="sec"><span>🏪 ${sn}</span><span class="sm">${ks.length}项</span></div>` + ks.map(k => {
+                const it = ITEMS[k];
+                return `<div class="card" style="padding:8px 10px;margin-bottom:6px">
+                  <b style="font-size:12.5px">${it.name}</b>
+                  <div class="g2 mt4">
+                    <div><span class="sm">库存(${it.unit})</span><input type="number" inputmode="decimal" class="inp sm-i" value="${state.stock[k]}" onchange="APP.setInv('${k}',this.value)"></div>
+                    <div><span class="sm">$/${it.pkgLabel}</span><input type="number" inputmode="decimal" step="0.01" class="inp sm-i" value="${state.prices[k]}" onchange="APP.setPrice('${k}',this.value)"></div>
+                  </div>
+                </div>`;
+              }).join('');
             }).join('')}`;
-        } else if (U.modal === 'mem') {
+        } else if (ui.modal === 'mem') {
           title = '👥 人员与每人酸奶碗配方';
-          const yFields = [['yogurt','酸奶'],['oats','燕麦'],['chia','奇亚籽'],['berry','冻蓝莓'],['cocoa','可可粉']];
+          const yFields = [['yogurt','酸奶'],['oats','燕麦'],['chia','奇亚籽'],['blueberries','冻蓝莓'],['cocoa','可可粉']];
           body = `<div class="sm mb6">修改仅影响「进行中」周期；已归档历史受快照保护不会改变。</div>
-            ${S.members.map((m, i) => {
-              const y = m.yogurt || DEF_YOGURT, mac = calcYogurtMacros(y);
+            ${state.members.map((m, i) => {
+              const y = m.yogurtBowl || DEF_YOGURT, mac = calcYogurtMacros(y);
+              const rawR = Math.round((m.cookedRice || 0) / RICE_RATIO);
               return `<div class="card">
                 <div class="row mb6">
-                  <input class="inp sm-i b" style="width:110px" value="${esc(m.n)}" onchange="APP.setMemField(${i},'n',this.value)">
-                  ${S.members.length > 1 ? `<button type="button" class="btn xs red" onclick="APP.delMem(${i})">删除</button>` : ''}
+                  <input class="inp sm-i b" style="width:110px" value="${esc(m.name)}" onchange="APP.setMemField(${i},'name',this.value)">
+                  ${state.members.length > 1 ? `<button type="button" class="btn xs red" onclick="APP.delMem(${i})">删除</button>` : ''}
                 </div>
-                <div class="sm b mb6" style="color:var(--primary)">🍱 盒饭单顿配比</div>
+                <div class="sm b mb6" style="color:var(--primary)">🍱 盒饭每顿配比 (熟米${m.cookedRice}g ≈ 生米${rawR}g)</div>
                 <div class="g3">
-                  <div><span class="sm">生肉(g)</span><input type="number" class="inp sm-i" value="${m.rawMeat}" onchange="APP.setMemField(${i},'rawMeat',this.value)"></div>
-                  <div><span class="sm">蔬菜(g)</span><input type="number" class="inp sm-i" value="${m.veg}" onchange="APP.setMemField(${i},'veg',this.value)"></div>
-                  <div><span class="sm">熟饭(g)</span><input type="number" class="inp sm-i" value="${m.cookedRice}" onchange="APP.setMemField(${i},'cookedRice',this.value)"></div>
+                  <div><span class="sm">生肉(g)</span><input type="number" inputmode="decimal" class="inp sm-i" value="${m.meat}" onchange="APP.setMemField(${i},'meat',this.value)"></div>
+                  <div><span class="sm">蔬菜(g)</span><input type="number" inputmode="decimal" class="inp sm-i" value="${m.veg}" onchange="APP.setMemField(${i},'veg',this.value)"></div>
+                  <div><span class="sm">熟米(g)</span><input type="number" inputmode="decimal" class="inp sm-i" value="${m.cookedRice}" onchange="APP.setMemField(${i},'cookedRice',this.value)"></div>
                 </div>
                 <div class="mt8" style="padding-top:8px;border-top:1px dashed var(--border)">
                   <div class="row">
                     <span class="sm b" style="color:var(--accent)">🥣 个人每日酸奶碗配方</span>
-                    <button type="button" class="chip ${m.yogurtEnabled ? 'on' : ''}" onclick="APP.toggleMemYogurt(${i})">${m.yogurtEnabled ? '✓ 吃早餐' : '不吃'}</button>
+                    <button type="button" class="chip ${m.yogurtEnabled ? 'on' : ''}" onclick="APP.toggleMemYogurt(${i})">${m.yogurtEnabled ? '✓ 吃酸奶碗' : '不吃'}</button>
                   </div>
                   ${m.yogurtEnabled ? `
-                    <div class="sm mt4" style="color:var(--primary)">单碗 ${mac.k}kcal · 蛋白${mac.p}g · 碳水${mac.c}g · 脂肪${mac.f}g (奇亚籽1:10泡水)</div>
+                    <div class="sm mt4" style="color:var(--primary)">单碗 ${mac.kcal}kcal · 蛋白${mac.p}g · 脂肪${mac.f}g · 碳水${mac.c}g</div>
                     <div class="g3 mt6">
-                      ${yFields.map(([yk, yl]) => `<div><span class="sm">${yl}(g)</span><input type="number" class="inp sm-i" value="${y[yk]}" onchange="APP.setMemYog(${i},'${yk}',this.value)"></div>`).join('')}
+                      ${yFields.map(([yk, yl]) => `<div><span class="sm">${yl}(g)</span><input type="number" inputmode="decimal" class="inp sm-i" value="${y[yk]}" onchange="APP.setMemYog(${i},'${yk}',this.value)"></div>`).join('')}
                     </div>
                     <div class="flex mt8">
-                      <button type="button" class="btn xs ghost" onclick="APP.resetMemYog(${i})">恢复默认配方</button>
-                      <button type="button" class="btn xs soft" onclick="APP.copyMemYogAll(${i})">复制到所有成员</button>
+                      <button type="button" class="btn xs ghost" onclick="APP.resetMemYog(${i})">恢复默认酸奶配方</button>
+                      <button type="button" class="btn xs soft" onclick="APP.copyMemYogAll(${i})">复制到所有人</button>
                     </div>` : ''}
                 </div>
               </div>`;
             }).join('')}
             <button type="button" class="btn soft full" onclick="APP.addMem()">＋ 添加成员</button>`;
-        } else if (U.modal === 'sync') {
+        } else if (ui.modal === 'sync') {
           title = '☁️ GitHub 私有 Gist 同步 & 备份';
           body = `<div class="card">
             <div class="b">GitHub Token (仅勾选 gist 权限)</div>
-            <input id="g-tk" type="password" class="inp mt6" placeholder="ghp_..." value="${esc(S.gist.token)}">
-            <div class="sm mt4">上次同步：${S.gist.last || '未同步'}</div>
+            <input id="g-tk" type="password" class="inp mt6" placeholder="ghp_..." value="${esc(state.gist.token)}">
+            <div class="sm mt4">Gist ID：${esc(state.gist.id || '自动创建')} · 上次同步：${state.gist.last || '未同步'}</div>
             <div class="g2 mt8">
               <button type="button" class="btn" onclick="APP.gistPush()">保存并上传</button>
               <button type="button" class="btn soft" onclick="APP.gistPull()">从云端拉取</button>
@@ -1515,410 +1593,373 @@
             <input id="imp-f" type="file" accept=".json" style="display:none" onchange="APP.importJSON(this)">
           </div>
           <button type="button" class="btn red full mt6" onclick="APP.resetAllData()">🗑️ 重置本地全部数据</button>`;
-        } else if (U.modal === 'settle') {
-          title = '✅ 结算入库完成 · 剩余生肉划转';
-          body = `<div class="card">
-            <div class="sm">已将实买量入库并扣减本期消耗。当前剩余生牛肉 <b>${S.inv.costco_beef}g</b>、生羊肉 <b>${S.inv.costco_lamb}g</b>，可一键划转为周末半成品：</div>
-            <div class="flex mt8">
-              ${Object.keys(SEMI).map(k => `<button type="button" class="btn xs soft" onclick="APP.convertToSemi('${k}')">+1${SEMI[k].u} ${SEMI[k].n} (${SEMI[k].g}g)</button>`).join('')}
-            </div>
-          </div>`;
         }
 
-        box.innerHTML = `
-          <div class="row mb6" style="padding-bottom:8px;border-bottom:1px solid var(--border)">
-            <b style="font-size:15.5px">${title}</b>
-            <button type="button" class="btn xs ghost" onclick="APP.closeModal()">关闭</button>
-          </div>
-          ${body}`;
-        ov.classList.add('open');
+        card.innerHTML = `<div class="row mb6" style="padding-bottom:8px;border-bottom:1px solid var(--border)">
+          <b style="font-size:15.5px">${title}</b>
+          <button type="button" class="btn xs ghost" onclick="APP.closeModal()">关闭</button>
+        </div>${body}`;
+        mask.classList.add('open');
       }
 
-      // =======================================================================
-      // 7. TIMER, AUDIO & GIST SYNC
-      // =======================================================================
-      function playChime() {
+      // =====================================================================
+      // 7. AUDIO & GIST SYNC
+      // =====================================================================
+      function playBeep() {
         try {
           const ctx = new (window.AudioContext || window.webkitAudioContext)();
-          [0, 0.24, 0.48].forEach(d => {
+          [0, 0.22, 0.44].forEach(d => {
             const o = ctx.createOscillator(), g = ctx.createGain();
             o.frequency.value = 880;
             g.gain.setValueAtTime(0.25, ctx.currentTime + d);
-            g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + d + 0.18);
+            g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + d + 0.16);
             o.connect(g); g.connect(ctx.destination);
-            o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + 0.2);
+            o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + 0.18);
           });
         } catch (e) {}
         if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]);
       }
 
-      function sendNotif(title, body) {
-        if ('Notification' in window && Notification.permission === 'granted') {
-          try { new Notification(title, { body }); } catch (e) {}
-        }
-      }
-
       async function pushGist(silent) {
-        if (!S.gist || !S.gist.token) return;
+        if (!state.gist || !state.gist.token) return;
         try {
-          const url = S.gist.id ? ('https://api.github.com/gists/' + S.gist.id) : 'https://api.github.com/gists';
+          const url = state.gist.id ? ('https://api.github.com/gists/' + state.gist.id) : 'https://api.github.com/gists';
           const res = await fetch(url, {
-            method: S.gist.id ? 'PATCH' : 'POST',
-            headers: { Authorization: 'token ' + S.gist.token, 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              description: 'Meal Prep PWA Sync',
-              public: false,
-              files: { 'meal_prep_sync_data.json': { content: JSON.stringify(S) } }
-            })
+            method: state.gist.id ? 'PATCH' : 'POST',
+            headers: { Authorization: 'token ' + state.gist.token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ description:'Meal Prep PWA Sync', public:false, files:{ 'meal_prep_sync_data.json':{ content: JSON.stringify(state) } } })
           });
           if (!res.ok) throw new Error(res.status);
           const data = await res.json();
-          S.gist.id = data.id;
-          S.gist.last = new Date().toLocaleString();
-          saveState(false);
-          render();
-          if (!silent) toast('☁️ 云端同步成功');
-        } catch (e) {
-          if (!silent) toast('同步失败: ' + e.message);
-        }
+          state.gist.id = data.id; state.gist.last = new Date().toLocaleString();
+          saveState(false); render();
+          if (!silent) showToast('☁️ 云端同步成功', 'ok');
+        } catch (e) { if (!silent) showToast('同步失败: ' + e.message, 'err'); }
       }
 
       async function pullGist() {
-        if (!S.gist || !S.gist.token) return toast('请先填写 Token');
+        if (!state.gist || !state.gist.token) return showToast('请先填写 Token', 'err');
         try {
-          const res = await fetch('https://api.github.com/gists', { headers: { Authorization: 'token ' + S.gist.token } });
+          const res = await fetch('https://api.github.com/gists', { headers: { Authorization: 'token ' + state.gist.token } });
           if (!res.ok) throw new Error(res.status);
           const list = await res.json();
           const f = list.find(g => g.files && g.files['meal_prep_sync_data.json']);
-          if (!f) return toast('未找到云端备份');
-          const det = await (await fetch(f.url, { headers: { Authorization: 'token ' + S.gist.token } })).json();
-          const tk = S.gist.token;
-          S = JSON.parse(det.files['meal_prep_sync_data.json'].content);
-          S.gist = { token: tk, id: f.id, last: new Date().toLocaleString() };
-          saveState(false);
-          U.modal = null;
-          render();
-          toast('☁️ 已拉取云端数据');
-        } catch (e) {
-          toast('拉取失败: ' + e.message);
-        }
+          if (!f) return showToast('未找到云端备份', 'err');
+          const det = await (await fetch(f.url, { headers: { Authorization: 'token ' + state.gist.token } })).json();
+          const tk = state.gist.token;
+          localStorage.setItem(STORE_KEY, det.files['meal_prep_sync_data.json'].content);
+          loadState();
+          state.gist = { token: tk, id: f.id, last: new Date().toLocaleString() };
+          saveState(false); ui.modal = null; render();
+          showToast('☁️ 已拉取云端数据', 'ok');
+        } catch (e) { showToast('拉取失败: ' + e.message, 'err'); }
       }
 
-      // =======================================================================
-      // 8. EXPLICIT PUBLIC API ON window.APP (DIRECT INLINE onclick TARGETS)
-      // =======================================================================
+      // =====================================================================
+      // 8. PUBLIC API (window.APP)
+      // =====================================================================
       window.APP = {
-        goHome() { U.view = 'home'; U.cid = null; render(); },
-        openCycle(id) { U.cid = id; U.view = 'session'; U.tab = 0; render(); window.scrollTo(0, 0); },
-        setTab(i) { U.tab = i; render(); window.scrollTo(0, 0); },
-        openModal(name, data) { U.modal = name; U.mdata = data || null; renderModal(); },
-        closeModal() { U.modal = null; U.buyForm = null; renderModal(); },
+        goHome() { ui.view = 'home'; ui.cid = null; render(); },
+        openCycle(id) { ui.cid = id; ui.view = 'session'; ui.tab = 0; ui.showDedLog = false; render(); window.scrollTo(0, 0); },
+        setTab(i) { ui.tab = i; render(); window.scrollTo(0, 0); },
+        openModal(name, data) { ui.modal = name; ui.mdata = data || null; renderModal(); },
+        closeModal() { ui.modal = null; ui.buyForm = null; renderModal(); },
+        toggleEnough() { ui.showEnough = !ui.showEnough; render(); },
+        toggleDedLog() { ui.showDedLog = !ui.showDedLog; render(); },
 
-        // New Cycle Modal
+        // New Cycle & Smart Archive
         setNewDays(days, btnEl) {
           const a = $('ns-a').value || todayISO(0);
-          const d = new Date(a + 'T00:00:00');
-          d.setDate(d.getDate() + days - 1);
+          const d = new Date(a + 'T00:00:00'); d.setDate(d.getDate() + days - 1);
           $('ns-b').value = d.toISOString().slice(0, 10);
-          if (btnEl && btnEl.parentElement) {
-            btnEl.parentElement.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b === btnEl));
-          }
+          if (btnEl && btnEl.parentElement) btnEl.parentElement.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b === btnEl));
         },
         createNewCycle() {
           const a = $('ns-a').value, b = $('ns-b').value;
-          if (!a || !b || b < a) return toast('请选择有效的起止日期');
+          if (!a || !b || b < a) return showToast('请选择有效的起止日期', 'err');
           const nc = createCycleObj(a, b);
-          S.cycles.unshift(nc);
-          saveState();
-          U.modal = null; U.cid = nc.id; U.view = 'session'; U.tab = 0;
-          render();
-          toast('✅ 已新建备餐周期');
+          state.cycles.unshift(nc); saveState();
+          ui.modal = null; ui.cid = nc.id; ui.view = 'session'; ui.tab = 0;
+          render(); showToast('✅ 已新建备餐周期', 'ok');
         },
-        archiveCycle(id) {
-          const t = S.cycles.find(x => x.id === id);
-          if (!t || t.archived) return;
-          t.archived = true;
-          t.memberSnapshot = JSON.parse(JSON.stringify(S.members));
-          t.priceSnapshot = JSON.parse(JSON.stringify(S.pr));
-          saveState(); render(); toast('🔒 已归档锁定快照');
+        tryArchive(id) {
+          const c = state.cycles.find(x => x.id === id);
+          if (!c || c.archived) return;
+          const d = calcCycle(c);
+          const st = getTabStatus(c, d);
+          if (st.allDone) {
+            // ALL 4 TABS GREEN -> Direct archive with NO warning modal!
+            this.executeArchive(id, true);
+          } else {
+            // At least one tab incomplete -> Pop up warning modal!
+            ui.modal = 'archive_warn';
+            ui.mdata = id;
+            renderModal();
+          }
+        },
+        executeArchive(id, wasAllDone) {
+          const c = state.cycles.find(x => x.id === id);
+          if (!c || c.archived) return;
+          const d = calcCycle(c);
+          const dedLog = [];
+          d.allRows.forEach(r => {
+            if (r.need > 0) {
+              state.stock[r.id] = Math.max(0, Math.round((state.stock[r.id] || 0) - r.need));
+              dedLog.push({ id:r.id, name:r.name, deducted:r.need, unit:r.unit });
+            }
+          });
+          d.semiPlan.forEach(x => {
+            if (x.req > 0) {
+              state.semiStock[x.id] = Math.max(0, (state.semiStock[x.id] || 0) - x.req);
+              dedLog.push({ id:x.id, name:x.name, deducted:x.req, unit:x.unit });
+            }
+          });
+          c.archived = true;
+          c.archivedAt = new Date().toISOString();
+          c.spend = d.boughtPaid > 0 ? d.boughtPaid : d.estCost;
+          c.memberSnapshot = JSON.parse(JSON.stringify(state.members));
+          c.priceSnapshot = JSON.parse(JSON.stringify(state.prices));
+          c.deductionLog = dedLog;
+          ui.modal = null;
+          saveState(); render();
+          showToast(wasAllDone
+            ? `✅ 全部流程已完成，已直接归档并自动扣减 ${dedLog.length} 项库存`
+            : `📦 已确认归档并扣减 ${dedLog.length} 项库存`, 'ok');
         },
         cloneCycle(id) {
-          const o = S.cycles.find(x => x.id === id);
-          if (!o) return;
-          const nc = createCycleObj(todayISO(0), todayISO(o.days - 1), o.sel, o.vegMap);
+          const o = state.cycles.find(x => x.id === id); if (!o) return;
+          const nc = createCycleObj(todayISO(0), todayISO(o.days - 1), o.sel, o.vegMap, o.flex);
           nc.btMode = o.btMode;
-          S.cycles.unshift(nc);
-          saveState();
-          U.cid = nc.id; U.view = 'session'; U.tab = 0;
-          render(); toast('📋 已复用新建');
+          state.cycles.unshift(nc); saveState();
+          ui.cid = nc.id; ui.view = 'session'; ui.tab = 0;
+          render(); showToast('📋 已复用新建', 'ok');
         },
         deleteCycle(id) {
-          S.cycles = S.cycles.filter(x => x.id !== id);
-          if (U.cid === id) { U.view = 'home'; U.cid = null; }
-          saveState(); render(); toast('已删除');
+          state.cycles = state.cycles.filter(x => x.id !== id);
+          if (ui.cid === id) { ui.view = 'home'; ui.cid = null; }
+          saveState(); render(); showToast('已删除');
         },
 
         // Tab 1: Select
-        adjYogurtDays(delta) {
-          const c = curCycle(); if (!c || c.archived) return;
-          c.yogurtDays = Math.max(1, (c.yogurtDays || c.days) + delta);
-          saveState(); render();
-        },
-        adjTargetMeals(delta) {
-          const c = curCycle(); if (!c || c.archived) return;
-          c.targetMeals = Math.max(2, (c.targetMeals || 18) + delta);
-          saveState(); render();
-        },
+        adjYogurtDays(delta) { const c = curCycle(); if (!c || c.archived) return; c.yogurtDays = Math.max(1, (c.yogurtDays || c.days) + delta); saveState(); render(); },
+        adjTargetMeals(delta) { const c = curCycle(); if (!c || c.archived) return; c.targetMeals = Math.max(2, (c.targetMeals || 18) + delta); saveState(); render(); },
         adjRec(rid, delta) {
           const c = curCycle(); if (!c || c.archived) return;
-          c.sel[rid] = Math.max(0, (c.sel[rid] || 0) + delta);
+          const curCnt = c.sel[rid] || 0, selCount = Object.keys(c.sel).filter(k => c.sel[k] > 0).length;
+          if (delta > 0 && curCnt === 0 && selCount >= 4) return showToast('最多同时选择4种肉菜', 'err');
+          c.sel[rid] = Math.max(0, curCnt + delta);
           if (!c.sel[rid]) delete c.sel[rid];
-          else if (!c.vegMap[rid]) c.vegMap[rid] = VEG_COMBOS[Math.floor(Math.random() * 3)].slice();
+          else if (!c.vegMap[rid]) { const r = RECIPES.find(x => x.id === rid); c.vegMap[rid] = r ? r.defVeg.slice() : ['broccoli','green_beans']; }
           saveState(); render();
         },
-        clearSel() {
-          const c = curCycle(); if (!c || c.archived) return;
-          c.sel = {}; saveState(); render();
-        },
+        clearSel() { const c = curCycle(); if (!c || c.archived) return; c.sel = {}; saveState(); render(); },
         randMenu() {
           const c = curCycle(); if (!c || c.archived) return;
-          const reds = RECIPES.filter(r => r.t === 'red').sort(() => Math.random() - 0.5).slice(0, 2);
-          const whites = RECIPES.filter(r => r.t === 'white').sort(() => Math.random() - 0.5).slice(0, 2);
+          const reds = RECIPES.filter(r => r.type === 'red').sort(() => Math.random() - 0.5).slice(0, 2);
+          const whites = RECIPES.filter(r => r.type === 'white').sort(() => Math.random() - 0.5).slice(0, 2);
           const picked = [...reds, ...whites];
           const tot = Math.max(4, c.targetMeals || 18);
           const halfR = Math.ceil(tot / 2), halfW = tot - halfR;
           const counts = [Math.ceil(halfR / 2), Math.floor(halfR / 2), Math.ceil(halfW / 2), Math.floor(halfW / 2)];
           c.sel = {}; c.vegMap = {};
-          picked.forEach((r, i) => {
-            if (counts[i] > 0) { c.sel[r.id] = counts[i]; c.vegMap[r.id] = VEG_COMBOS[i % 3].slice(); }
-          });
-          saveState(); render(); toast('🎲 已随机搭配 2红2白 均衡菜单');
+          picked.forEach((r, i) => { if (counts[i] > 0) { c.sel[r.id] = counts[i]; c.vegMap[r.id] = r.defVeg.slice(); } });
+          saveState(); render(); showToast('🎲 已随机搭配 2红2白 均衡菜单', 'ok');
         },
         randAllVeg() {
           const c = curCycle(); if (!c || c.archived) return;
-          Object.keys(c.sel).forEach(rid => {
-            c.vegMap[rid] = VEG_COMBOS[Math.floor(Math.random() * VEG_COMBOS.length)].slice();
-          });
-          saveState(); render(); toast('🎲 已全随机更换蔬菜');
+          Object.keys(c.sel).forEach(rid => { c.vegMap[rid] = VEG_COMBOS[Math.floor(Math.random() * VEG_COMBOS.length)].slice(); });
+          saveState(); render(); showToast('🎲 已全随机换蔬菜');
         },
         toggleVeg(rid, vk) {
           const c = curCycle(); if (!c || c.archived) return;
-          let cur = getDishVegs(c, rid, 0).slice();
-          if (cur.includes(vk)) {
-            if (cur.length <= 1) return toast('至少保留1种蔬菜');
-            cur = cur.filter(x => x !== vk);
-          } else { cur.push(vk); }
+          const r = RECIPES.find(x => x.id === rid);
+          let cur = getDishVegs(c, r).slice();
+          if (cur.includes(vk)) { if (cur.length <= 1) return showToast('至少保留1种蔬菜', 'err'); cur = cur.filter(x => x !== vk); }
+          else cur.push(vk);
           c.vegMap[rid] = cur; saveState(); render();
         },
         randVeg(rid) {
           const c = curCycle(); if (!c || c.archived) return;
-          const curStr = getDishVegs(c, rid, 0).slice().sort().join(',');
+          const r = RECIPES.find(x => x.id === rid);
+          const curStr = getDishVegs(c, r).slice().sort().join(',');
           const alts = VEG_COMBOS.filter(cb => cb.slice().sort().join(',') !== curStr);
           c.vegMap[rid] = alts[Math.floor(Math.random() * alts.length)].slice();
           saveState(); render();
         },
-        adjFlex(fid, delta) {
-          const c = curCycle(); if (!c || c.archived) return;
-          c.flex[fid] = Math.max(0, (c.flex[fid] || 0) + delta);
-          saveState(); render();
-        },
+        adjFlex(fid, delta) { const c = curCycle(); if (!c || c.archived) return; c.flex[fid] = Math.max(0, (c.flex[fid] || 0) + delta); saveState(); render(); },
         fillGap() {
           const c = curCycle(); if (!c || c.archived) return;
           const d = calcCycle(c);
           if (d.gap > 0) {
-            c.flex.bbq += Math.ceil(d.gap / 2);
-            c.flex.malatang += Math.floor(d.gap / 2);
-            saveState(); render();
+            c.flex.flex_bbq += Math.floor(d.gap / 3);
+            c.flex.flex_hotpot += Math.floor(d.gap / 3);
+            c.flex.flex_dineout += d.gap - 2 * Math.floor(d.gap / 3);
+            saveState(); render(); showToast('✨ 已填满周期空白缺口', 'ok');
           }
         },
 
-        // Tab 2: Shop Modal Check-in
-        openShopModal(k) {
-          const c = curCycle(); if (!c || c.archived) return;
-          const d = calcCycle(c), i = d.shop.find(x => x.k === k);
-          if (!i) return;
-          const act = c.shopAct[k];
-          if (act) {
-            U.buyForm = { k, mode: act.mode || (i.fixedPack ? 'pack' : 'base'), qty: act.qty, paid: act.paid, touched: true };
+        // Tab 2: Purchase Modal
+        openBuyModal(itemId) {
+          const c = curCycle();
+          if (!c) return showToast('未找到当前周期', 'err');
+          if (c.archived) return showToast('已归档记录为只读，无法修改采购', 'err');
+          const d = calcCycle(c), i = getShopRowOrFallback(c, d, itemId);
+          if (!i) return showToast('未找到该商品采购项', 'err');
+          const rec = c.bought[itemId];
+          if (rec) {
+            const mode = rec.mode || (!i.weighted ? 'pack' : 'base');
+            const displayQty = (!i.weighted && mode === 'pack') ? +(rec.qty / i.pkg).toFixed(2) : rec.qty;
+            ui.buyForm = { id: itemId, mode, qty: displayQty, cost: rec.cost, touched: true, syncPrice: false };
           } else {
-            U.buyForm = { k, mode: i.fixedPack ? 'pack' : 'base', qty: i.fixedPack ? i.packs : i.buy, paid: i.cost, touched: false };
+            const defQty = !i.weighted ? Math.max(1, i.suggestPacks) : (i.shortfall > 0 ? i.shortfall : 1000);
+            const defCost = i.shortfall > 0 ? i.est : +((!i.weighted ? defQty : defQty / 1000) * i.up).toFixed(2);
+            ui.buyForm = { id: itemId, mode: !i.weighted ? 'pack' : 'base', qty: defQty, cost: defCost, touched: false, syncPrice: false };
           }
-          U.modal = 'buy';
-          renderModal();
+          ui.modal = 'buy'; renderModal();
         },
         setBuyMode(mode) {
-          const f = U.buyForm; if (!f || f.mode === mode) return;
-          const it = ITEMS[f.k], factor = it.packG || it.ps;
-          f.qty = mode === 'base' ? Math.round(Number(f.qty || 0) * factor) : +(Number(f.qty || 0) / factor).toFixed(2);
-          f.mode = mode;
-          this.recalcBuyEst();
-          renderModal();
+          const f = ui.buyForm; if (!f || f.mode === mode) return;
+          const it = ITEMS[f.id];
+          f.qty = mode === 'base' ? Math.round(Number(f.qty || 0) * it.pkg) : +(Number(f.qty || 0) / it.pkg).toFixed(2);
+          f.mode = mode; this.recalcBuyEst(); renderModal();
         },
+        stepBuyQty(delta) { const f = ui.buyForm; if (!f) return; f.qty = Math.max(0, +(Number(f.qty || 0) + delta).toFixed(2)); this.recalcBuyEst(); renderModal(); },
         fillBuySug() {
-          const f = U.buyForm, c = curCycle(); if (!f || !c) return;
-          const i = calcCycle(c).shop.find(x => x.k === f.k); if (!i) return;
-          f.qty = i.fixedPack ? (f.mode === 'pack' ? i.packs : (i.packG ? i.buy * i.packG : i.buy)) : i.buy;
-          f.touched = false;
-          this.recalcBuyEst();
-          renderModal();
+          const f = ui.buyForm, c = curCycle(); if (!f || !c) return;
+          const i = getShopRowOrFallback(c, calcCycle(c), f.id); if (!i) return;
+          f.qty = !i.weighted ? (f.mode === 'pack' ? i.suggestPacks : i.shortfall) : i.shortfall;
+          f.touched = false; this.recalcBuyEst(); renderModal();
         },
         recalcBuyEst() {
-          const f = U.buyForm, c = curCycle(); if (!f || !c || f.touched) return;
-          const i = calcCycle(c).shop.find(x => x.k === f.k); if (!i) return;
+          const f = ui.buyForm, c = curCycle(); if (!f || !c || f.touched) return;
+          const i = getShopRowOrFallback(c, calcCycle(c), f.id); if (!i) return;
           const q = Number(f.qty || 0);
-          const packs = i.fixedPack ? (f.mode === 'pack' ? q : q / (i.packG || i.ps)) : (q / i.ps);
-          f.paid = +(packs * i.up).toFixed(2);
+          const units = !i.weighted ? (f.mode === 'pack' ? q : q / i.pkg) : (q / 1000);
+          f.cost = +(units * i.up).toFixed(2);
         },
         onBuyQtyInput(val) {
-          if (!U.buyForm) return;
-          U.buyForm.qty = val;
-          this.recalcBuyEst();
-          const pEl = $('bf-paid');
-          if (pEl && !U.buyForm.touched) pEl.value = U.buyForm.paid;
+          if (!ui.buyForm) return;
+          ui.buyForm.qty = val; this.recalcBuyEst();
+          const cEl = $('bf-cost'); if (cEl && !ui.buyForm.touched) cEl.value = ui.buyForm.cost;
         },
-        onBuyPaidInput(val) {
-          if (!U.buyForm) return;
-          U.buyForm.paid = val;
-          U.buyForm.touched = true;
-        },
+        onBuyCostInput(val) { if (ui.buyForm) { ui.buyForm.cost = val; ui.buyForm.touched = true; } },
+        setBuySyncPrice(v) { if (ui.buyForm) ui.buyForm.syncPrice = !!v; },
         refreshBuyModal() { renderModal(); },
         saveBuy() {
-          const f = U.buyForm, c = curCycle(); if (!f || !c || c.archived) return;
-          c.shopChk[f.k] = 1;
-          c.shopAct[f.k] = { mode: f.mode, qty: Number(f.qty || 0), paid: Number(f.paid || 0) };
-          U.modal = null; U.buyForm = null;
-          saveState(); render(); toast('✅ 已登记采购');
+          const f = ui.buyForm, c = curCycle(); if (!f || !c || c.archived) return;
+          const it = ITEMS[f.id]; if (!it) return;
+          if (!c.bought) c.bought = {};
+          const rawInput = Math.max(0, Number(f.qty || 0));
+          const newQty = (!it.weighted && f.mode === 'pack') ? Math.round(rawInput * it.pkg) : Math.round(rawInput);
+          const cost = Math.max(0, Number(f.cost || 0));
+          const oldQty = c.bought[f.id] ? Number(c.bought[f.id].qty || 0) : 0;
+          state.stock[f.id] = Math.max(0, Math.round((state.stock[f.id] || 0) + (newQty - oldQty)));
+          c.bought[f.id] = { qty: newQty, cost, mode: f.mode };
+          if (f.syncPrice && newQty > 0 && cost > 0) {
+            const units = !it.weighted ? (newQty / it.pkg) : (newQty / 1000);
+            if (units > 0) state.prices[f.id] = +(cost / units).toFixed(2);
+          }
+          ui.modal = null; ui.buyForm = null; saveState(); render();
+          showToast(`✅ 已入库 +${newQty}${it.unit}，当前库存 ${state.stock[f.id]}${it.unit}`, 'ok');
         },
         uncheckBuy() {
-          const f = U.buyForm, c = curCycle(); if (!f || !c || c.archived) return;
-          delete c.shopChk[f.k]; delete c.shopAct[f.k];
-          U.modal = null; U.buyForm = null;
-          saveState(); render(); toast('已移回未购');
-        },
-        setUpdPrice(v) { U.updPrice = !!v; },
-        settleShop() {
-          const c = curCycle(); if (!c || c.archived) return;
-          const d = calcCycle(c);
-          d.shop.forEach(i => {
-            let boughtBase = 0;
-            if (i.chk) {
-              const a = i.act || { mode: i.fixedPack ? 'pack' : 'base', qty: i.fixedPack ? i.packs : i.buy, paid: i.cost };
-              boughtBase = i.fixedPack
-                ? (a.mode === 'pack' ? Number(a.qty || 0) * i.ps : (i.packG ? Number(a.qty || 0) / i.packG : Number(a.qty || 0)))
-                : Number(a.qty || 0);
-              if (U.updPrice && boughtBase > 0 && Number(a.paid) > 0) {
-                S.pr[i.k] = +(Number(a.paid) / (boughtBase / i.ps)).toFixed(2);
-              }
-            }
-            S.inv[i.k] = Math.max(0, Math.round((S.inv[i.k] || 0) + boughtBase - i.req));
-          });
-          d.semiPlan.forEach(x => { S.semi[x.k] = Math.max(0, (S.semi[x.k] || 0) + x.add - x.req); });
-          c.settled = true;
-          c.spend = d.chkPaid > 0 ? d.chkPaid : d.est;
-          saveState(); U.modal = 'settle'; render();
+          const f = ui.buyForm, c = curCycle(); if (!f || !c || c.archived) return;
+          const it = ITEMS[f.id];
+          const oldQty = (c.bought && c.bought[f.id]) ? Number(c.bought[f.id].qty || 0) : 0;
+          if (oldQty > 0) state.stock[f.id] = Math.max(0, Math.round((state.stock[f.id] || 0) - oldQty));
+          if (c.bought) delete c.bought[f.id];
+          ui.modal = null; ui.buyForm = null; saveState(); render();
+          showToast(`↩️ 已取消采购并回退库存 -${oldQty}${it ? it.unit : ''}`);
         },
 
         // Tab 3: Pack
         setBtMode(mode) { const c = curCycle(); if (!c || c.archived) return; c.btMode = mode; saveState(); render(); },
         adjVegOff(v) { const c = curCycle(); if (!c || c.archived) return; c.vegOff = v === 0 ? 0 : +((c.vegOff || 0) + v).toFixed(2); saveState(); render(); },
-        toggleVegBatch(i) { const c = curCycle(); if (!c || c.archived) return; c.vegChk[i] = !c.vegChk[i]; saveState(); render(); },
-        setPackFilt(v) { const c = curCycle(); if (!c) return; c.packFilt = v; render(); },
-        togglePack(keysStr) {
+        toggleVegBatch(i) { const c = curCycle(); if (!c || c.archived) return; c.vegBatchesDone[i] = !c.vegBatchesDone[i]; saveState(); render(); },
+        toggleDishPack(rid) { const c = curCycle(); if (!c || c.archived) return; c.packed[rid] = !c.packed[rid]; saveState(); render(); },
+        toggleAllPack() {
           const c = curCycle(); if (!c || c.archived) return;
-          const ks = keysStr.split(','), allDone = ks.every(k => c.packChk[k]);
-          ks.forEach(k => { c.packChk[k] = !allDone; });
+          const d = calcCycle(c), st = getTabStatus(c, d), target = !st.packDone;
+          d.selectedRecipes.forEach(r => { c.packed[r.id] = target; });
+          d.vegS.batches.forEach((_, i) => { c.vegBatchesDone[i] = target; });
           saveState(); render();
         },
 
-        // Tab 4: Timeline & Timer
-        toggleTl(id) { const c = curCycle(); if (!c || c.archived) return; c.tlChk[id] = !c.tlChk[id]; saveState(); render(); },
-        reqNotif() {
-          playChime();
-          if ('Notification' in window) Notification.requestPermission().then(() => { render(); toast('🔔 提醒权限已更新'); });
-          else toast('当前浏览器不支持系统通知，已开启响铃');
+        // Tab 4: Timeline
+        toggleTl(id) { const c = curCycle(); if (!c || c.archived) return; c.stepsDone[id] = !c.stepsDone[id]; saveState(); render(); },
+        toggleAllTl() {
+          const c = curCycle(); if (!c || c.archived) return;
+          const d = calcCycle(c), st = getTabStatus(c, d), target = !st.timeDone;
+          d.timeline.forEach(s => { c.stepsDone[s.id] = target; });
+          saveState(); render();
         },
-        async toggleWake() {
-          if (U.wake) { try { await U.wake.release(); } catch (e) {} U.wake = null; render(); return; }
-          if ('wakeLock' in navigator) {
-            try { U.wake = await navigator.wakeLock.request('screen'); render(); toast('🔆 屏幕常亮已开启'); }
-            catch (e) { toast('常亮开启失败'); }
-          } else toast('当前浏览器不支持屏幕常亮');
-        },
+        testBeep() { playBeep(); showToast('🔊 已播放三连提示音'); },
         startTimerById(tlId) {
           const c = curCycle(); if (!c) return;
-          const t = calcCycle(c).tl.find(x => x.id === tlId); if (!t) return;
+          const t = calcCycle(c).timeline.find(x => x.id === tlId); if (!t) return;
           this.stopTimer();
-          U.timer = {
-            t: t.t,
-            rem: t.m * 60,
-            flipAt: t.flip > 0 ? (t.m - t.flip) * 60 : -1,
-            p: false,
-            flipWait: false,
+          ui.timer = {
+            t: t.t, rem: t.m * 60, flipAt: t.flip > 0 ? (t.m - t.flip) * 60 : -1, p: false, flipWait: false,
             iv: setInterval(() => {
-              if (!U.timer || U.timer.p) return;
-              U.timer.rem--;
-              if (U.timer.flipAt > 0 && U.timer.rem === U.timer.flipAt) {
-                U.timer.p = true; U.timer.flipWait = true;
-                playChime(); sendNotif('🔄 该翻面啦！', U.timer.t);
-              } else if (U.timer.rem <= 0) {
-                playChime(); sendNotif('✅ 烹饪完成！', U.timer.t);
-                APP.stopTimer(); toast('✅ 倒计时结束'); return;
+              if (!ui.timer || ui.timer.p) return;
+              ui.timer.rem--;
+              if (ui.timer.flipAt > 0 && ui.timer.rem === ui.timer.flipAt) {
+                ui.timer.p = true; ui.timer.flipWait = true; playBeep();
+              } else if (ui.timer.rem <= 0) {
+                playBeep(); APP.stopTimer(); showToast('✅ 倒计时结束', 'ok'); return;
               }
               render();
             }, 1000)
           };
           render();
         },
-        resumeFlip() { if (U.timer) { U.timer.p = false; U.timer.flipWait = false; U.timer.flipAt = -1; render(); } },
-        toggleTimerPause() { if (U.timer) { U.timer.p = !U.timer.p; render(); } },
-        stopTimer() { if (U.timer && U.timer.iv) clearInterval(U.timer.iv); U.timer = null; render(); },
+        resumeFlip() { if (ui.timer) { ui.timer.p = false; ui.timer.flipWait = false; ui.timer.flipAt = -1; render(); } },
+        toggleTimerPause() { if (ui.timer) { ui.timer.p = !ui.timer.p; render(); } },
+        stopTimer() { if (ui.timer && ui.timer.iv) clearInterval(ui.timer.iv); ui.timer = null; render(); },
 
-        // Inventory & Members Modals
-        setInv(k, v) { S.inv[k] = Math.max(0, Number(v) || 0); saveState(); render(); },
-        setPrice(k, v) { S.pr[k] = Math.max(0, Number(v) || 0); saveState(); render(); },
-        setSemi(k, v) { S.semi[k] = Math.max(0, Number(v) || 0); saveState(); render(); },
+        // Inventory & Members
+        setInv(k, v) { state.stock[k] = Math.max(0, Number(v) || 0); saveState(); render(); },
+        setPrice(k, v) { state.prices[k] = Math.max(0, Number(v) || 0); saveState(); render(); },
+        resetDefPrices() { Object.keys(ITEMS).forEach(k => { state.prices[k] = ITEMS[k].price; }); saveState(); render(); showToast('已恢复默认单价'); },
+        setSemi(k, v) { state.semiStock[k] = Math.max(0, Number(v) || 0); saveState(); render(); },
         convertToSemi(k) {
-          const sp = SEMI[k];
-          if ((S.inv[sp.src] || 0) < sp.g) return toast(`生肉库存不足 ${sp.g}g`);
-          S.inv[sp.src] -= sp.g;
-          S.semi[k] = (S.semi[k] || 0) + 1;
-          saveState(); renderModal(); toast(`已划转 1${sp.u} ${sp.n}`);
+          const sp = SEMI_STOCKS[k];
+          if ((state.stock[sp.rawId] || 0) < sp.rawPerUnit) return showToast(`生肉库存不足 ${sp.rawPerUnit}g`, 'err');
+          state.stock[sp.rawId] -= sp.rawPerUnit;
+          state.semiStock[k] = (state.semiStock[k] || 0) + 1;
+          saveState(); renderModal(); showToast(`已划转 1${sp.unit} ${sp.name}`, 'ok');
         },
-        setMemField(i, f, v) { S.members[i][f] = f === 'n' ? v : Math.max(0, Number(v) || 0); saveState(); render(); },
-        toggleMemYogurt(i) { S.members[i].yogurtEnabled = !S.members[i].yogurtEnabled; saveState(); render(); },
-        setMemYog(i, k, v) { S.members[i].yogurt[k] = Math.max(0, Number(v) || 0); saveState(); render(); },
-        resetMemYog(i) { S.members[i].yogurt = { ...DEF_YOGURT }; saveState(); render(); toast('已恢复默认配方'); },
-        copyMemYogAll(i) { const src = { ...S.members[i].yogurt }; S.members.forEach(m => { m.yogurt = { ...src }; }); saveState(); render(); toast('已复制到所有成员'); },
-        addMem() { S.members.push({ id:'m' + Date.now(), n:'新成员', rawMeat:120, veg:150, cookedRice:100, yogurtEnabled:true, yogurt:{ ...DEF_YOGURT } }); saveState(); render(); },
-        delMem(i) { if (S.members.length > 1) { S.members.splice(i, 1); saveState(); render(); } },
+        setMemField(i, f, v) { state.members[i][f] = f === 'name' ? v : Math.max(0, Number(v) || 0); saveState(); render(); },
+        toggleMemYogurt(i) { state.members[i].yogurtEnabled = !state.members[i].yogurtEnabled; saveState(); render(); },
+        setMemYog(i, k, v) { state.members[i].yogurtBowl[k] = Math.max(0, Number(v) || 0); saveState(); render(); },
+        resetMemYog(i) { state.members[i].yogurtBowl = { ...DEF_YOGURT }; saveState(); render(); showToast('已恢复默认配方'); },
+        copyMemYogAll(i) { const src = { ...state.members[i].yogurtBowl }; state.members.forEach(m => { m.yogurtBowl = { ...src }; }); saveState(); render(); showToast('已复制到所有人', 'ok'); },
+        addMem() { state.members.push({ id:'m' + Date.now(), name:'新成员', meat:120, veg:150, cookedRice:126, yogurtEnabled:true, yogurtBowl:{ ...DEF_YOGURT } }); saveState(); render(); },
+        delMem(i) { if (state.members.length > 1) { state.members.splice(i, 1); saveState(); render(); } },
 
         // Sync & Backup
-        gistPush() { S.gist.token = ($('g-tk').value || '').trim(); saveState(false); pushGist(false); },
-        gistPull() { S.gist.token = ($('g-tk').value || '').trim(); pullGist(); },
+        gistPush() { state.gist.token = ($('g-tk').value || '').trim(); saveState(false); pushGist(false); },
+        gistPull() { state.gist.token = ($('g-tk').value || '').trim(); pullGist(); },
         exportJSON() {
           const a = document.createElement('a');
-          a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type:'application/json' }));
-          a.download = `meal_prep_${todayISO(0)}.json`;
-          a.click();
+          a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type:'application/json' }));
+          a.download = `meal_prep_${todayISO(0)}.json`; a.click();
         },
         importJSON(input) {
           const f = input.files && input.files[0]; if (!f) return;
           const r = new FileReader();
           r.onload = () => {
-            try { S = JSON.parse(r.result); saveState(false); U.modal = null; render(); toast('✅ 导入成功'); }
-            catch (e) { toast('JSON 格式无效'); }
+            try { localStorage.setItem(STORE_KEY, r.result); loadState(); ui.modal = null; render(); showToast('✅ 导入成功', 'ok'); }
+            catch (e) { showToast('JSON 格式无效', 'err'); }
           };
           r.readAsText(f);
         },
-        resetAllData() {
-          localStorage.removeItem(STORE_KEY);
-          location.reload();
-        },
+        resetAllData() { localStorage.removeItem(STORE_KEY); location.reload(); },
       };
 
       function init() {
-        loadState();
-        render();
+        try { loadState(); render(); }
+        catch (err) { renderDiagError(err && err.stack ? err.stack : String(err)); }
       }
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
       else init();
