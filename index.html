@@ -1,0 +1,3280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <!-- iOS Safari PWA 全屏与主屏幕图标配置 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="备菜记账" />
+  <meta name="theme-color" content="#F7F6F2" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%232E7D5B'/%3E%3Ctext x='90' y='118' font-size='86' text-anchor='middle'%3E%F0%9F%A5%97%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232E7D5B'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle'%3E%F0%9F%A5%97%3C/text%3E%3C/svg%3E" />
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22%E4%B8%A4%E5%91%A8%E5%A4%87%E8%8F%9C%E9%87%87%E8%B4%AD%E4%B8%8E%E8%90%A5%E5%85%BB%E8%AE%B0%E8%B4%A6%E5%8A%A9%E6%89%8B%22%2C%22short_name%22%3A%22%E5%A4%87%E8%8F%9C%E8%AE%B0%E8%B4%A6%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23F7F6F2%22%2C%22theme_color%22%3A%22%232E7D5B%22%7D" />
+  <title>两周备菜采购与营养记账助手</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            warmbg: '#F7F6F2',
+            avocado: {
+              50: '#EEF7F2',
+              100: '#D6EDE1',
+              200: '#B0DBC5',
+              500: '#2E7D5B',
+              600: '#24664A',
+              700: '#1B4F39',
+            },
+            coral: {
+              50: '#FDF1EE',
+              100: '#FADFD8',
+              500: '#E86F51',
+              600: '#D65A3B',
+            }
+          },
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"PingFang SC"', '"Helvetica Neue"', 'Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+    html, body {
+      background-color: #F7F6F2;
+      color: #1F2421;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+      overflow-x: hidden;
+    }
+    .pt-safe { padding-top: calc(var(--sat) + 0.65rem); }
+    .pb-safe-nav { padding-bottom: calc(var(--sab) + 0.45rem); }
+    .main-pad { padding-bottom: calc(var(--sab) + 6.8rem); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .sheet-closed { transform: translateY(100%); }
+    .sheet-open { transform: translateY(0); }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  </style>
+</head>
+<body class="font-sans antialiased select-none">
+
+  <!-- ==================== 顶部常驻导航栏 ==================== -->
+  <header class="sticky top-0 z-30 bg-[#F7F6F2]/92 backdrop-blur-md border-b border-stone-200/80 pt-safe px-3.5 pb-2.5">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <h1 id="header-title" class="text-base font-extrabold tracking-tight text-stone-900 truncate">选菜与采购</h1>
+        <p id="header-subtitle" class="text-[11px] text-stone-500 truncate">盒饭+周末灵活餐 · 澳洲实品营养记账</p>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- 云同步状态按钮 -->
+        <button id="sync-badge-btn" onclick="openCloudModal()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white border border-stone-200 shadow-sm active:scale-95 transition text-[11px] font-bold text-stone-700">
+          <span id="sync-badge-icon">☁️</span>
+          <span id="sync-badge-text">本地缓存</span>
+        </button>
+        <!-- 库存与单价按钮 -->
+        <button onclick="openInventoryModal()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-avocado-50 border border-avocado-100 shadow-sm active:scale-95 transition text-[11px] font-bold text-avocado-700">
+          <span>📦</span>
+          <span>库存单价</span>
+          <span id="inventory-badge" class="hidden px-1.5 py-0.5 rounded-full bg-avocado-500 text-white text-[10px] font-bold leading-none">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主内容区 ==================== -->
+  <main class="max-w-lg mx-auto px-3.5 pt-3.5 main-pad">
+
+    <!-- ==================== TAB 1：选菜与采购 ==================== -->
+    <section id="view-tab-1" class="space-y-4">
+
+      <!-- 1. 每日早餐天数 + 正餐总槽位看板 -->
+      <div class="bg-gradient-to-br from-avocado-700 to-avocado-600 text-white rounded-2xl p-4 shadow-md space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold flex items-center gap-1.5">
+              <span>🥣</span> 每日早餐酸奶碗计划天数
+            </div>
+            <div id="bk-eaters-summary" class="text-[11px] text-avocado-100 mt-0.5 truncate"></div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="adjustBreakfastDays(-1)" class="w-8 h-8 rounded-xl bg-white/15 text-white font-bold active:scale-90">−</button>
+            <span id="bk-days-val" class="w-11 text-center text-sm font-extrabold">14天</span>
+            <button onclick="adjustBreakfastDays(1)" class="w-8 h-8 rounded-xl bg-amber-400 text-stone-900 font-bold active:scale-90">+</button>
+          </div>
+        </div>
+
+        <!-- 正餐槽位三联看板 -->
+        <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/15 text-center">
+          <div class="bg-white/10 rounded-xl py-2 px-1">
+            <div class="text-[10px] text-avocado-100">周期总正餐 (×2)</div>
+            <div id="slot-total-meals" class="text-base font-extrabold mt-0.5">28 顿</div>
+          </div>
+          <div class="bg-white/10 rounded-xl py-2 px-1">
+            <div class="text-[10px] text-avocado-100">已选盒饭</div>
+            <div id="slot-bento-meals" class="text-base font-extrabold text-amber-200 mt-0.5">18 顿</div>
+          </div>
+          <div class="bg-white/10 rounded-xl py-2 px-1">
+            <div class="text-[10px] text-avocado-100">空白/灵活缺口</div>
+            <div id="slot-gap-meals" class="text-base font-extrabold text-coral-100 mt-0.5">10 顿</div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] bg-black/15 rounded-xl px-3 py-1.5">
+          <span id="slot-flex-progress" class="font-semibold text-avocado-50">灵活餐已安排 0 / 10 顿</span>
+          <span id="t1-members-summary" onclick="switchTab(4)" class="underline cursor-pointer text-amber-200 font-bold">3人 ›</span>
+        </div>
+      </div>
+
+      <!-- 2. 一键推荐与红白肉 1:1 比例卡片 -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-stone-200/70 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-bold text-stone-900">
+            🍱 盒饭选菜：已选 <strong id="t1-dishes-count" class="text-coral-500">0</strong> 种 · <strong id="t1-meals-count" class="text-avocado-600">0</strong> 顿 (<strong id="t1-boxes-count" class="text-stone-900">0</strong> 盒)
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div id="t1-ratio-text" class="flex items-center justify-between text-xs font-bold"></div>
+          <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden flex">
+            <div id="t1-ratio-red" class="bg-coral-500 transition-all duration-300" style="width:50%"></div>
+            <div id="t1-ratio-white" class="bg-avocado-500 transition-all duration-300" style="width:50%"></div>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-stone-100 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-stone-500 shrink-0">盒饭目标顿数</span>
+            <div class="flex items-center gap-1.5">
+              <button onclick="setTargetMeals(14)" id="tm-btn-14" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-warmbg text-stone-700 active:scale-95">14顿</button>
+              <button onclick="setTargetMeals(15)" id="tm-btn-15" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-warmbg text-stone-700 active:scale-95">15顿</button>
+              <button onclick="setTargetMeals(18)" id="tm-btn-18" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-warmbg text-stone-700 active:scale-95">18顿</button>
+              <input id="tm-custom-input" type="number" min="2" max="40" onchange="setTargetMeals(this.value)" class="w-12 px-1.5 py-1 rounded-lg text-[11px] font-bold text-center bg-warmbg border border-stone-200 focus:outline-none focus:border-avocado-500" />
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="recommendBalancedMeals()" class="flex-1 py-2.5 px-3 rounded-xl bg-avocado-500 text-white text-xs font-bold shadow-sm active:scale-[0.98] transition">
+              ✨ 一键推荐盒饭（最多4种 · 红白1:1）
+            </button>
+            <button onclick="clearSelection()" class="py-2.5 px-3.5 rounded-xl bg-stone-100 text-stone-600 text-xs font-bold active:scale-95 transition">
+              清空
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 15道盒饭菜谱选择区 -->
+      <div>
+        <div class="flex items-center justify-between px-1 mb-2">
+          <h2 class="text-sm font-bold text-stone-900">🥩 选择盒饭肉菜（点文字看原料详情）</h2>
+          <span class="text-[11px] text-stone-400">15道精选</span>
+        </div>
+        <div id="category-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2.5"></div>
+        <div id="recipe-list" class="space-y-2.5"></div>
+      </div>
+
+      <!-- 4. 空白餐 / 周末灵活餐安排区（核心新增） -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border-2 border-amber-200/90 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold text-stone-900 flex items-center gap-1.5">
+              <span>🔥</span> 空白餐 / 周末灵活餐安排
+            </h2>
+            <p id="flex-gap-banner" class="text-[11px] text-amber-800 font-semibold mt-0.5"></p>
+          </div>
+          <button onclick="autoFillFlexMeals()" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-amber-500 text-white text-[11px] font-bold shadow-sm active:scale-95 transition">
+            ✨ 一键填满空白餐
+          </button>
+        </div>
+        <div id="flex-meal-list" class="space-y-2"></div>
+      </div>
+
+      <!-- 5. 确认下单按钮 -->
+      <button onclick="placeOrder()" class="w-full py-3.5 rounded-2xl bg-coral-500 text-white font-bold text-sm shadow-md active:scale-[0.98] transition flex items-center justify-center gap-2">
+        <span>🛒</span>
+        <span>确认下单生成采购清单</span>
+      </button>
+
+      <!-- ==================== 下半部：下单后的联动采购清单与记账 ==================== -->
+      <div id="t1-shop-section" class="hidden pt-2 space-y-3.5 border-t-2 border-dashed border-stone-200">
+        <!-- 采购花费看板 -->
+        <div class="bg-gradient-to-br from-avocado-700 to-avocado-600 text-white rounded-2xl p-4 shadow-md space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-avocado-100">💰 本轮采购花费看板 (AUD)</span>
+            <span id="shop-progress-pill" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-white">0/0 已买</span>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-white/10 rounded-xl p-2.5">
+              <div class="text-[10px] text-avocado-100">已录入实付金额</div>
+              <div id="shop-actual-total" class="text-lg font-extrabold text-white mt-0.5">$0.00</div>
+            </div>
+            <div class="bg-white/10 rounded-xl p-2.5">
+              <div class="text-[10px] text-avocado-100">未勾选预估花费</div>
+              <div id="shop-rem-est" class="text-lg font-extrabold text-amber-200 mt-0.5">$0.00</div>
+            </div>
+          </div>
+          <div class="w-full h-2 bg-white/20 rounded-full overflow-hidden">
+            <div id="grocery-progress-bar" class="h-full bg-amber-300 rounded-full transition-all duration-300" style="width:0%"></div>
+          </div>
+          <div id="grocery-rice-cue" class="text-[11px] text-avocado-50 leading-relaxed"></div>
+        </div>
+
+        <!-- 结算后剩余生肉快捷划转提示条 -->
+        <div id="post-commit-transfer-banner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3.5 space-y-2">
+          <div class="text-xs font-extrabold text-amber-950">🧊 检测到本次有剩余生牛肉/生羊肉库存，可一键划转冷冻半成品：</div>
+          <div id="post-commit-transfer-btns" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- 自动双素分配预览 -->
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-avocado-100">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold text-avocado-700">🥦 自动双素分配（仅3种专属素菜）</h3>
+              <p class="text-[10px] text-stone-500 mt-0.5">Coles地中海烤蔬(750g) / Aldi西蓝花(500g) / Aldi四季豆(1kg)</p>
+            </div>
+            <button onclick="reshuffleOrderVeggies()" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-avocado-50 text-avocado-700 text-[11px] font-bold active:scale-95">
+              🎲 重排素菜
+            </button>
+          </div>
+          <div id="order-veg-preview" class="mt-2.5 pt-2 border-t border-stone-100 space-y-1.5 text-xs"></div>
+        </div>
+
+        <!-- 分类采购清单 -->
+        <div class="px-1 text-[11px] text-stone-500">
+          💡 点击任意待买食材打钩，可录入<strong>实际买入量</strong>与<strong>小票实付金额 ($AUD)</strong>。
+        </div>
+        <div id="grocery-sections" class="space-y-3"></div>
+
+        <!-- 完成本轮采购并结算库存按钮 -->
+        <button id="btn-commit-stock" onclick="commitPurchaseToStock()" class="w-full py-3.5 rounded-2xl bg-avocado-500 text-white font-bold text-sm shadow-md active:scale-[0.98] transition">
+          ✅ 完成本轮采购并更新库存与账单
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2：分装与营养 ==================== -->
+    <section id="view-tab-2" class="hidden space-y-4">
+      <div id="t2-empty" class="hidden bg-white rounded-2xl p-8 text-center shadow-sm border border-stone-200/70">
+        <div class="text-4xl mb-2">📊</div>
+        <h3 class="text-sm font-bold text-stone-900">请先在「选菜采购」下单</h3>
+        <p class="text-xs text-stone-500 mt-1.5">下单后自动生成 1500:2520 米饭换算、同配比合并分装明细、半成品切片清点与营养看板。</p>
+        <button onclick="switchTab(1)" class="mt-4 px-5 py-2.5 rounded-xl bg-avocado-500 text-white text-xs font-bold active:scale-95">去选菜下单</button>
+      </div>
+
+      <div id="t2-body" class="hidden space-y-4">
+        <!-- 米饭换算与总览卡片 -->
+        <div class="bg-gradient-to-br from-amber-50 to-orange-50/70 rounded-2xl p-4 border border-amber-200/80 shadow-sm">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-extrabold text-amber-950">🍚 米饭换算铁律（1500g生米 = 2520g熟米）</span>
+            <div class="flex items-center gap-1.5">
+              <span id="t2-total-boxes-badge" class="text-[10px] font-bold bg-white/90 text-amber-800 px-2 py-0.5 rounded-md">0 盒</span>
+              <span id="t2-total-flex-badge" class="text-[10px] font-bold bg-coral-50 text-coral-600 px-2 py-0.5 rounded-md">0 顿灵活餐</span>
+            </div>
+          </div>
+          <div id="t2-rice-grid" class="grid grid-cols-3 gap-2 mt-3 text-center"></div>
+          <div class="mt-2.5 pt-2 border-t border-amber-200/60 text-[11px] text-amber-900/90 leading-relaxed">
+            生熟比 <strong>1 : 1.68</strong> · 每 100g 熟米 ≈ <strong>59.5g 生米 = 213.1 kcal</strong>（生米 358kcal/100g）。
+          </div>
+        </div>
+
+        <!-- 成员单盒平均营养（同配比自动合并） -->
+        <div>
+          <h2 class="text-sm font-bold text-stone-900 px-1 mb-2">👤 成员单盒平均营养（同配比自动合并）</h2>
+          <div id="t2-member-cards" class="space-y-2.5"></div>
+        </div>
+
+        <!-- 盒饭称重分装明细表 -->
+        <div>
+          <div class="flex items-center justify-between px-1 mb-2">
+            <h2 class="text-sm font-bold text-stone-900">⚖️ 盒饭称重分装明细表</h2>
+            <span id="t2-pack-progress" class="text-xs font-bold text-avocado-600">已分装 0 / 0 盒</span>
+          </div>
+          <div id="t2-filter-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2"></div>
+          <div id="t2-portion-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- 🧊 周末半成品分装清点区（新增） -->
+        <div id="t2-semi-section" class="hidden space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <h2 class="text-sm font-bold text-stone-900">🧊 周末半成品切片/分装清点</h2>
+            <span class="text-[11px] text-avocado-600 font-bold">切好冷冻备用</span>
+          </div>
+          <div id="t2-semi-list" class="space-y-2"></div>
+        </div>
+
+        <!-- 每日酸奶碗单份营养卡片 -->
+        <div id="t2-bk-section" class="space-y-2">
+          <h2 class="text-sm font-bold text-stone-900 px-1">🥣 每日酸奶碗单份营养</h2>
+          <div id="t2-bk-cards" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3：备餐时间线 ==================== -->
+    <section id="view-tab-3" class="hidden space-y-3.5">
+      <div class="bg-amber-50 border border-amber-200/80 rounded-2xl px-3.5 py-2.5 text-xs text-amber-900 font-medium flex items-center gap-2">
+        <span>🥣</span>
+        <span>每日早餐酸奶碗为现拌食用，不进入本备餐时间线；半成品切片已自动编入流水线。</span>
+      </div>
+
+      <div id="t3-empty" class="hidden bg-white rounded-2xl p-8 text-center shadow-sm border border-stone-200/70">
+        <div class="text-4xl mb-2">⏱️</div>
+        <h3 class="text-sm font-bold text-stone-900">下单后自动生成并行备餐流水线</h3>
+        <p class="text-xs text-stone-500 mt-1.5">自动统筹电饭煲、炖锅、空气炸锅、平底锅、半成品切片与素菜拌料，内置倒计时。</p>
+        <button onclick="switchTab(1)" class="mt-4 px-5 py-2.5 rounded-xl bg-avocado-500 text-white text-xs font-bold active:scale-95">去选菜下单</button>
+      </div>
+
+      <div id="t3-body" class="hidden space-y-3.5">
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-stone-200/70">
+          <div class="flex items-center justify-between mb-1.5">
+            <div>
+              <div class="text-xs font-bold text-stone-900">整体并行备餐进度</div>
+              <div id="t3-est-time" class="text-[11px] text-stone-500 mt-0.5">预计总耗时 0 分钟</div>
+            </div>
+            <span id="t3-pct" class="text-sm font-extrabold text-avocado-600">0%</span>
+          </div>
+          <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+            <div id="t3-bar" class="h-full bg-avocado-500 rounded-full transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div id="t3-timeline-nodes" class="relative pl-4 space-y-3 before:content-[''] before:absolute before:left-[15px] before:top-4 before:bottom-4 before:w-0.5 before:bg-stone-200"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4：人员设定 ==================== -->
+    <section id="view-tab-4" class="hidden space-y-3.5">
+      <div class="flex items-center justify-between px-1">
+        <div>
+          <h2 class="text-sm font-bold text-stone-900">👥 家庭成员与食量设定</h2>
+          <p class="text-[11px] text-stone-500">支持编辑午晚餐克数、忌口与每日酸奶碗配比</p>
+        </div>
+        <button onclick="openMemberModal(null)" class="px-3 py-1.5 rounded-xl bg-avocado-500 text-white text-xs font-bold shadow-sm active:scale-95">
+          + 新增成员
+        </button>
+      </div>
+      <div id="t4-members-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== TAB 5：历史记录与消费统计 ==================== -->
+    <section id="view-tab-5" class="hidden space-y-3.5">
+      <div class="bg-gradient-to-br from-avocado-700 to-avocado-500 text-white rounded-2xl p-4 shadow-md">
+        <div class="text-xs font-bold text-avocado-100">💳 历史备菜消费统计 (AUD)</div>
+        <div class="grid grid-cols-3 gap-2 mt-3 text-center">
+          <div class="bg-white/15 rounded-xl p-2.5">
+            <div class="text-[10px] text-avocado-100">累计消费</div>
+            <div id="t5-stat-total" class="text-sm font-extrabold mt-0.5">$0.00</div>
+          </div>
+          <div class="bg-white/15 rounded-xl p-2.5">
+            <div class="text-[10px] text-avocado-100">下单次数</div>
+            <div id="t5-stat-count" class="text-sm font-extrabold mt-0.5">0 次</div>
+          </div>
+          <div class="bg-white/15 rounded-xl p-2.5">
+            <div class="text-[10px] text-avocado-100">平均每次</div>
+            <div id="t5-stat-avg" class="text-sm font-extrabold mt-0.5">$0.00</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="t5-empty" class="hidden bg-white rounded-2xl p-8 text-center shadow-sm border border-stone-200/70">
+        <div class="text-4xl mb-2">🗂️</div>
+        <h3 class="text-sm font-bold text-stone-900">暂无历史记录</h3>
+        <p class="text-xs text-stone-500 mt-1">在「选菜采购」下单后，会自动保存菜谱、灵活餐、分装快照与账单记录。</p>
+      </div>
+
+      <div id="t5-history-list" class="space-y-3"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 底部 5 标签导航栏 ==================== -->
+  <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-stone-200/80 pb-safe-nav pt-1.5 px-1">
+    <div class="max-w-lg mx-auto grid grid-cols-5">
+      <button id="nav-1" onclick="switchTab(1)" class="flex flex-col items-center py-1 text-avocado-600 transition">
+        <span class="text-lg leading-none">🛒</span>
+        <span class="text-[10px] font-bold mt-1">选菜采购</span>
+      </button>
+      <button id="nav-2" onclick="switchTab(2)" class="flex flex-col items-center py-1 text-stone-400 transition">
+        <span class="text-lg leading-none">📊</span>
+        <span class="text-[10px] font-semibold mt-1">分装营养</span>
+      </button>
+      <button id="nav-3" onclick="switchTab(3)" class="flex flex-col items-center py-1 text-stone-400 transition">
+        <span class="text-lg leading-none">⏱️</span>
+        <span class="text-[10px] font-semibold mt-1">备餐时间线</span>
+      </button>
+      <button id="nav-4" onclick="switchTab(4)" class="flex flex-col items-center py-1 text-stone-400 transition">
+        <span class="text-lg leading-none">👥</span>
+        <span class="text-[10px] font-semibold mt-1">人员设定</span>
+      </button>
+      <button id="nav-5" onclick="switchTab(5)" class="flex flex-col items-center py-1 text-stone-400 transition">
+        <span class="text-lg leading-none">📜</span>
+        <span class="text-[10px] font-semibold mt-1">历史记录</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== 弹窗 A：☁️ 双引擎云同步 + JSON 备份 ==================== -->
+  <div id="modal-cloud" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeCloudModal()" class="absolute inset-0 bg-black/45 backdrop-blur-[2px]"></div>
+    <div id="sheet-cloud" class="absolute bottom-0 left-0 right-0 max-w-lg mx-auto bg-warmbg rounded-t-3xl max-h-[90vh] flex flex-col shadow-2xl transition-transform duration-300 sheet-closed">
+      <div class="p-4 bg-white rounded-t-3xl border-b border-stone-200/80 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-stone-900">☁️ 云端同步与备份</h3>
+          <p class="text-[11px] text-stone-500">双引擎自动持久化，彻底防止清缓存丢数据</p>
+        </div>
+        <button onclick="closeCloudModal()" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold">✕</button>
+      </div>
+
+      <div class="overflow-y-auto p-4 space-y-4 flex-1 pb-10">
+        <!-- 引擎 A：内置云端同步 -->
+        <div class="bg-white rounded-2xl p-3.5 border border-stone-200/70 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-stone-900">⚡ 引擎 A：内置云端实时同步</span>
+            <span id="cloud-fb-status" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-500">检测中...</span>
+          </div>
+          <p class="text-[11px] text-stone-500 leading-relaxed">在当前预览环境中自动生效，每次改动静默保存；若你自部署到 GitHub Pages / Cloudflare Pages，请配置下方引擎 B。</p>
+        </div>
+
+        <!-- 引擎 B：GitHub 私有 Gist -->
+        <div class="bg-white rounded-2xl p-4 border border-avocado-100 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-avocado-700">🐙 引擎 B：GitHub 私有 Gist 同步</span>
+            <span id="cloud-gist-status" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-500">未连接</span>
+          </div>
+
+          <div class="space-y-2">
+            <div>
+              <label class="block text-[11px] font-bold text-stone-600 mb-1">Personal Access Token（仅勾选 gist 权限）</label>
+              <input id="gist-token-input" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" class="w-full px-3 py-2 rounded-xl bg-warmbg border border-stone-200 text-xs font-mono focus:outline-none focus:border-avocado-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-stone-600 mb-1">可选：指定 Gist ID（留空则自动查找或新建）</label>
+              <input id="gist-id-input" type="text" placeholder="留空自动管理" class="w-full px-3 py-2 rounded-xl bg-warmbg border border-stone-200 text-xs font-mono focus:outline-none focus:border-avocado-500" />
+            </div>
+            <div id="gist-info-line" class="hidden text-[11px] text-avocado-700 bg-avocado-50 px-3 py-1.5 rounded-xl font-medium"></div>
+          </div>
+
+          <div id="gist-disconnected-actions">
+            <button onclick="connectGist()" class="w-full py-2.5 rounded-xl bg-avocado-500 text-white text-xs font-bold shadow-sm active:scale-95 transition">
+              🔗 连接并同步私有 Gist
+            </button>
+          </div>
+          <div id="gist-connected-actions" class="hidden space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="manualGistPush()" class="py-2.5 rounded-xl bg-avocado-500 text-white text-xs font-bold active:scale-95">⬆️ 立即上传</button>
+              <button onclick="manualGistPull()" class="py-2.5 rounded-xl bg-avocado-50 text-avocado-700 border border-avocado-200 text-xs font-bold active:scale-95">⬇️ 拉取恢复</button>
+            </div>
+            <button onclick="disconnectGist()" class="w-full py-2 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold active:scale-95">断开 Gist 连接</button>
+          </div>
+        </div>
+
+        <!-- 本地 JSON 备份 -->
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/70 space-y-2.5">
+          <div class="text-xs font-bold text-stone-900">💾 本地 JSON 离线备份</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="exportBackupJSON()" class="py-2.5 rounded-xl bg-stone-900 text-white text-xs font-bold active:scale-95">📤 导出 JSON</button>
+            <button onclick="document.getElementById('backup-file-input').click()" class="py-2.5 rounded-xl bg-warmbg border border-stone-200 text-stone-800 text-xs font-bold active:scale-95">📥 导入恢复</button>
+          </div>
+          <input id="backup-file-input" type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 B：菜谱完整原料详情 ==================== -->
+  <div id="modal-recipe" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeRecipeModal()" class="absolute inset-0 bg-black/45 backdrop-blur-[2px]"></div>
+    <div id="sheet-recipe" class="absolute bottom-0 left-0 right-0 max-w-lg mx-auto bg-white rounded-t-3xl max-h-[86vh] flex flex-col shadow-2xl transition-transform duration-300 sheet-closed">
+      <div class="p-4 pb-3 border-b border-stone-100 flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="rm-emoji" class="text-2xl leading-none">🥩</span>
+            <h3 id="rm-name" class="text-base font-extrabold text-stone-900">菜品名称</h3>
+            <span id="rm-rw-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+          </div>
+          <p id="rm-method" class="text-xs text-stone-500 mt-1"></p>
+        </div>
+        <button onclick="closeRecipeModal()" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold shrink-0">✕</button>
+      </div>
+
+      <div class="overflow-y-auto p-4 space-y-4 flex-1">
+        <div class="bg-warmbg rounded-2xl p-3.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-bold text-stone-500">主蛋白原料与规格</span>
+            <span id="rm-protein-price" class="font-bold text-avocado-700"></span>
+          </div>
+          <div id="rm-protein-name" class="text-xs font-bold text-stone-900 mt-1"></div>
+          <div id="rm-protein-nut" class="grid grid-cols-4 gap-1.5 mt-2.5 text-center"></div>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold text-stone-900 mb-2">🧾 完整原料与调料参考（每 1kg 肉）</h4>
+          <div id="rm-ingredients" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold text-stone-900 mb-1.5">🍳 极简做法步骤</h4>
+          <p id="rm-desc" class="text-xs text-stone-600 leading-relaxed bg-stone-50 rounded-xl p-3 border border-stone-100"></p>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-stone-100 bg-white flex items-center justify-between gap-3 pb-6">
+        <div class="text-xs text-stone-600">
+          当前已选 <strong id="rm-count" class="text-avocado-600 text-sm">0</strong> 顿
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="adjustRecipeFromModal(-1)" class="w-10 h-10 rounded-xl bg-stone-100 text-stone-900 font-bold text-lg active:scale-90">−</button>
+          <button onclick="adjustRecipeFromModal(1)" class="w-10 h-10 rounded-xl bg-avocado-500 text-white font-bold text-lg active:scale-90">+</button>
+          <button onclick="closeRecipeModal()" class="px-4 h-10 rounded-xl bg-coral-500 text-white text-xs font-bold active:scale-95">完成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 C：采购实买录入与记账 ==================== -->
+  <div id="modal-purchase" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center">
+    <div onclick="closePurchaseModal()" class="absolute inset-0 bg-black/45 backdrop-blur-[2px]"></div>
+    <div class="relative bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-lg p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2 mb-3">
+        <div class="min-w-0">
+          <h3 id="pm-title" class="text-base font-extrabold text-stone-900 leading-snug">录入实买量与价格</h3>
+          <p id="pm-sub" class="text-[11px] text-stone-500 mt-0.5"></p>
+        </div>
+        <button onclick="closePurchaseModal()" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold shrink-0">✕</button>
+      </div>
+
+      <div id="pm-need-box" class="bg-warmbg rounded-2xl p-3 text-xs text-stone-700 mb-3.5 space-y-1"></div>
+
+      <!-- 固定包装显示二选一；散称肉类隐藏 -->
+      <div id="pm-mode-switch" class="hidden grid grid-cols-2 gap-1.5 bg-warmbg p-1 rounded-xl mb-3">
+        <button id="pm-tab-pack" onclick="setPurchaseMode('pack')" class="py-2 rounded-lg text-xs font-bold transition">按份/包/桶数</button>
+        <button id="pm-tab-gram" onclick="setPurchaseMode('gram')" class="py-2 rounded-lg text-xs font-bold transition">按克数 (g)</button>
+      </div>
+
+      <div id="pm-pack-area" class="hidden space-y-2 mb-3.5">
+        <label class="block text-xs font-bold text-stone-700">实际购买数量（<span id="pm-pack-unit-label">份</span>）</label>
+        <div class="flex items-center gap-2">
+          <button onclick="stepPurchasePack(-1)" class="w-11 h-11 rounded-xl bg-stone-100 text-stone-900 font-bold text-lg active:scale-90">−</button>
+          <input id="pm-pack-input" type="number" min="0" step="1" oninput="onPurchaseQtyChange()" class="flex-1 h-11 text-center text-base font-extrabold bg-warmbg border border-stone-200 rounded-xl focus:outline-none focus:border-avocado-500" />
+          <button onclick="stepPurchasePack(1)" class="w-11 h-11 rounded-xl bg-avocado-500 text-white font-bold text-lg active:scale-90">+</button>
+        </div>
+        <div id="pm-pack-calc" class="text-[11px] text-avocado-700 font-semibold bg-avocado-50 px-3 py-1.5 rounded-xl"></div>
+      </div>
+
+      <div id="pm-gram-area" class="hidden space-y-1.5 mb-3.5">
+        <label class="block text-xs font-bold text-stone-700">实际购买克数 (g)</label>
+        <input id="pm-gram-input" type="number" min="0" step="10" oninput="onPurchaseQtyChange()" class="w-full h-11 px-3.5 text-base font-extrabold bg-warmbg border border-stone-200 rounded-xl focus:outline-none focus:border-avocado-500" />
+        <p id="pm-gram-ref" class="text-[11px] text-stone-500"></p>
+      </div>
+
+      <!-- 本次实付金额 ($ AUD) -->
+      <div class="bg-amber-50/80 border border-amber-200/80 rounded-2xl p-3.5 mb-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold text-amber-950">💵 本次实付金额 ($ AUD)</label>
+          <span id="pm-default-rate-tag" class="text-[10px] font-semibold text-amber-800 bg-white/85 px-2 py-0.5 rounded-md"></span>
+        </div>
+        <div class="relative">
+          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-extrabold text-amber-900">$</span>
+          <input id="pm-price-input" type="number" min="0" step="0.01" oninput="updatePurchasePreview()" class="w-full h-11 pl-8 pr-3.5 text-base font-extrabold bg-white border border-amber-200 rounded-xl text-amber-950 focus:outline-none focus:border-amber-500" />
+        </div>
+        <label class="flex items-center gap-2 text-[11px] text-amber-900 cursor-pointer">
+          <input id="pm-sync-default-price" type="checkbox" class="rounded text-amber-600 w-4 h-4" />
+          <span>同时将本次折算单价更新为默认单价</span>
+        </label>
+        <div id="pm-unit-price-hint" class="text-[10px] text-amber-700"></div>
+      </div>
+
+      <div id="pm-leftover-preview" class="text-xs font-semibold text-avocado-700 bg-avocado-50 px-3 py-2 rounded-xl mb-4"></div>
+
+      <div class="flex gap-2 pb-2">
+        <button id="pm-btn-uncheck" onclick="uncheckPurchaseItem()" class="hidden px-4 py-3 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold active:scale-95">取消勾选</button>
+        <button onclick="confirmPurchaseItem()" class="flex-1 py-3 rounded-xl bg-avocado-500 text-white text-sm font-bold active:scale-95">确认已买并打钩</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 D：📦 库存与单价管理（含3种周末半成品库存与划转） ==================== -->
+  <div id="modal-inventory" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeInventoryModal()" class="absolute inset-0 bg-black/45 backdrop-blur-[2px]"></div>
+    <div id="sheet-inventory" class="absolute bottom-0 left-0 right-0 max-w-lg mx-auto bg-warmbg rounded-t-3xl max-h-[90vh] flex flex-col shadow-2xl transition-transform duration-300 sheet-closed">
+      <div class="p-4 pb-3 bg-white rounded-t-3xl border-b border-stone-200/80 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-stone-900">📦 库存与单价管理</h3>
+          <p class="text-[11px] text-stone-500">含 3 种周末半成品分装库存、生肉划转与澳元单价</p>
+        </div>
+        <button onclick="closeInventoryModal()" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold">✕</button>
+      </div>
+
+      <div class="px-4 py-2 bg-warmbg border-b border-stone-200/70 flex items-center justify-between gap-2">
+        <label class="flex items-center gap-1.5 text-xs text-stone-600">
+          <input type="checkbox" id="inv-only-nonzero" onchange="renderInventoryList()" class="rounded text-avocado-600" />
+          <span>仅看有库存</span>
+        </label>
+        <div class="flex items-center gap-1.5">
+          <button onclick="confirmResetDefaultPrices()" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-[11px] font-bold active:scale-95">恢复默认价</button>
+          <button onclick="confirmResetInventory()" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-[11px] font-bold active:scale-95">清零库存</button>
+        </div>
+      </div>
+
+      <div id="inventory-list" class="overflow-y-auto p-3.5 space-y-3 flex-1 pb-10"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 E：编辑/新增成员 ==================== -->
+  <div id="modal-member" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center">
+    <div onclick="closeMemberModal()" class="absolute inset-0 bg-black/45 backdrop-blur-[2px]"></div>
+    <div class="relative bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-lg p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="mm-title" class="text-base font-bold text-stone-900">编辑成员</h3>
+        <button onclick="closeMemberModal()" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold">✕</button>
+      </div>
+
+      <div class="space-y-4">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-stone-600 mb-1">成员名称</label>
+            <input id="mm-name" type="text" placeholder="如：女A" class="w-full px-3 py-2 rounded-xl bg-warmbg border border-stone-200 text-sm font-semibold focus:outline-none focus:border-avocado-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-stone-600 mb-1">忌口备注（可选）</label>
+            <input id="mm-avoid" type="text" placeholder="如：不吃辣/蒜苔" class="w-full px-3 py-2 rounded-xl bg-warmbg border border-stone-200 text-sm focus:outline-none focus:border-avocado-500" />
+          </div>
+        </div>
+
+        <div>
+          <div class="text-xs font-bold text-stone-700 mb-2">🍱 午晚餐每盒标准</div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] text-stone-500 mb-1">生肉/沥水(g)</label>
+              <input id="mm-meat" type="number" min="0" step="10" class="w-full px-2.5 py-2 rounded-xl bg-warmbg border border-stone-200 text-sm font-bold text-center" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-stone-500 mb-1">蔬菜总重(g)</label>
+              <input id="mm-veg" type="number" min="0" step="10" class="w-full px-2.5 py-2 rounded-xl bg-warmbg border border-stone-200 text-sm font-bold text-center" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-stone-500 mb-1">熟米饭(g)</label>
+              <input id="mm-rice" type="number" min="0" step="10" class="w-full px-2.5 py-2 rounded-xl bg-warmbg border border-stone-200 text-sm font-bold text-center" />
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-amber-50/80 rounded-2xl p-3.5 border border-amber-200/80">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-amber-950">🥣 每日酸奶碗早餐</div>
+              <div class="text-[10px] text-amber-700">开启后按计划天数计入采购清单</div>
+            </div>
+            <label class="inline-flex items-center cursor-pointer">
+              <input id="mm-bk-on" type="checkbox" onchange="toggleMemberBkFields()" class="sr-only peer" />
+              <div class="w-11 h-6 bg-stone-300 peer-checked:bg-amber-500 rounded-full relative transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+            </label>
+          </div>
+
+          <div id="mm-bk-fields" class="mt-3 pt-3 border-t border-amber-200/60 space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-amber-900 mb-1">Chobani 酸奶(g)</label>
+                <input id="mm-chobani" type="number" min="0" step="10" oninput="updateBkPreview()" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200 text-xs font-bold text-center" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-amber-900 mb-1">冷冻蓝莓(g)</label>
+                <input id="mm-blueberry" type="number" min="0" step="5" oninput="updateBkPreview()" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200 text-xs font-bold text-center" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-amber-900 mb-1">黑奇亚籽(g)</label>
+                <input id="mm-chia" type="number" min="0" step="1" oninput="updateBkPreview()" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200 text-xs font-bold text-center" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-amber-900 mb-1">可可粉(g)</label>
+                <input id="mm-cocoa" type="number" min="0" step="1" oninput="updateBkPreview()" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-200 text-xs font-bold text-center" />
+              </div>
+            </div>
+            <div id="mm-bk-preview" class="text-[11px] text-amber-900 bg-white/85 rounded-xl px-2.5 py-1.5 font-medium"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5 flex gap-2.5">
+        <button id="mm-btn-delete" onclick="deleteEditingMember()" class="hidden px-4 py-3 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold active:scale-95">删除</button>
+        <button onclick="saveMemberForm()" class="flex-1 py-3 rounded-xl bg-avocado-500 text-white text-sm font-bold active:scale-95">保存设定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 F：历史账单与详情 ==================== -->
+  <div id="modal-history" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeHistoryModal()" class="absolute inset-0 bg-black/45 backdrop-blur-[2px]"></div>
+    <div class="absolute bottom-0 left-0 right-0 max-w-lg mx-auto bg-warmbg rounded-t-3xl max-h-[90vh] flex flex-col shadow-2xl">
+      <div class="p-4 bg-white rounded-t-3xl border-b border-stone-200 flex items-center justify-between">
+        <div>
+          <h3 id="hm-title" class="text-base font-bold text-stone-900">历史账单与分装快照</h3>
+          <p id="hm-sub" class="text-[11px] text-stone-500"></p>
+        </div>
+        <button onclick="closeHistoryModal()" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold">✕</button>
+      </div>
+      <div id="hm-body" class="overflow-y-auto p-4 space-y-4 flex-1 pb-10"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 通用确认框 & Toast ==================== -->
+  <div id="custom-dialog" class="fixed inset-0 z-[70] hidden items-center justify-center px-6">
+    <div onclick="closeDialog()" class="absolute inset-0 bg-black/45 backdrop-blur-[2px]"></div>
+    <div class="relative bg-white rounded-3xl p-5 max-w-sm w-full shadow-2xl text-center">
+      <div id="dlg-icon" class="text-3xl mb-1.5">✨</div>
+      <h3 id="dlg-title" class="text-base font-bold text-stone-900">提示</h3>
+      <p id="dlg-msg" class="text-xs text-stone-600 mt-2 leading-relaxed"></p>
+      <div id="dlg-actions" class="mt-4 flex gap-2"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[80] hidden bg-stone-900/92 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg whitespace-nowrap"></div>
+
+  <!-- ==================== 引擎 A：Firebase Firestore 实时云同步 ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const fbBridge = {
+      enabled: false,
+      user: null,
+      docRef: null,
+      pushTimer: null,
+      lastSyncedAt: null,
+      init: async function () {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          if (window.updateSyncBadgeUI) window.updateSyncBadgeUI();
+          return;
+        }
+        try {
+          const config = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+          const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+          const app = initializeApp(config);
+          const auth = getAuth(app);
+          const db = getFirestore(app);
+
+          // 严格遵循：先完成认证，再读写 Firestore
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+          this.user = auth.currentUser;
+          if (!this.user) return;
+
+          this.docRef = doc(db, 'artifacts', appId, 'users', this.user.uid, 'meal_prep_state', 'main');
+          this.enabled = true;
+
+          onSnapshot(this.docRef, (snap) => {
+            if (snap.exists()) {
+              const data = snap.data();
+              if (data && data.payload && window.onCloudStateReceived) {
+                try {
+                  const remote = JSON.parse(data.payload);
+                  window.onCloudStateReceived(remote, 'firebase', data.updatedAt || 0);
+                } catch (e) { console.error('Firebase parse error:', e); }
+              }
+            }
+          }, (err) => {
+            console.error('Firestore onSnapshot error:', err);
+          });
+
+          if (window.updateSyncBadgeUI) window.updateSyncBadgeUI();
+        } catch (err) {
+          console.error('Firebase init failed:', err);
+          if (window.updateSyncBadgeUI) window.updateSyncBadgeUI();
+        }
+      },
+      schedulePush: function (stateObj) {
+        if (!this.enabled || !this.user || !this.docRef) return;
+        clearTimeout(this.pushTimer);
+        this.pushTimer = setTimeout(async () => {
+          if (!this.user) return;
+          try {
+            await setDoc(this.docRef, {
+              payload: JSON.stringify(stateObj),
+              updatedAt: Date.now()
+            });
+            this.lastSyncedAt = new Date();
+            if (window.updateSyncBadgeUI) window.updateSyncBadgeUI();
+          } catch (e) {
+            console.error('Firestore push error:', e);
+          }
+        }, 1200);
+      }
+    };
+
+    window.fbBridge = fbBridge;
+    fbBridge.init();
+  </script>
+
+  <!-- ==================== 主应用逻辑 ==================== -->
+  <script>
+    /* =========================================================================
+     * 1. 精准澳洲超市食材库、营养库与默认单价 (AUD)
+     * ========================================================================= */
+    const STORAGE_KEY = 'mealPrepPWA_v7';
+    const GIST_TOKEN_KEY = 'mealPrepPWA_gist_token';
+    const GIST_ID_KEY = 'mealPrepPWA_gist_id';
+    const GIST_FILENAME = 'meal_prep_sync_data.json';
+    const DATA_VERSION = 7;
+
+    // 米饭换算铁律：1500g 生米 = 2520g 熟米 (1 : 1.68)
+    const RICE_RAW_BASE = 1500;
+    const RICE_COOKED_BASE = 2520;
+
+    const INGREDIENTS = {
+      // 1. 肉类主蛋白（除金枪鱼外均为散称 loose_kg）
+      beef: {
+        id: 'beef', name: 'Costco Kirkland Grain Fed Beef Top Sirloin Rump', shortName: 'Costco 上脑牛臀肉',
+        category: 'meat', meatType: 'red', unitType: 'loose_kg', packWeightG: null, drainedWeightG: null,
+        refNote: '约 3.32kg/袋', defaultPrice: 23.99, unitLabel: 'kg', yield: 0.72,
+        nutriPer100g: { kcal: 175, protein: 21.5, fat: 9.5, carb: 0 }
+      },
+      chicken: {
+        id: 'chicken', name: 'Costco Steggles Boneless Skin-on Maryland Chicken', shortName: 'Costco 带皮鸡腿肉',
+        category: 'meat', meatType: 'white', unitType: 'loose_kg', packWeightG: null, drainedWeightG: null,
+        refNote: '约 2.25kg/盒', defaultPrice: 12.99, unitLabel: 'kg', yield: 0.62,
+        nutriPer100g: { kcal: 195, protein: 17.5, fat: 13.8, carb: 0 }
+      },
+      tuna: {
+        id: 'tuna', name: 'Aldi Portview Spring Water Tuna 泉水金枪鱼 (485g)', shortName: 'Aldi Portview金枪鱼',
+        category: 'meat', meatType: 'white', unitType: 'pack', packWeightG: 485, drainedWeightG: 340,
+        refNote: '485g/罐（沥水净肉约340g）', defaultPrice: 3.69, unitLabel: '罐', yield: 1.0,
+        nutriPer100g: { kcal: 108, protein: 24.5, fat: 0.9, carb: 0 }
+      },
+      lamb: {
+        id: 'lamb', name: '去骨羊后腿肉 (Boneless Lamb Leg)', shortName: '去骨羊后腿肉',
+        category: 'meat', meatType: 'red', unitType: 'loose_kg', packWeightG: null, drainedWeightG: null,
+        refNote: '散称按克计重', defaultPrice: 22.00, unitLabel: 'kg', yield: 0.70,
+        nutriPer100g: { kcal: 180, protein: 20.5, fat: 10.5, carb: 0 }
+      },
+      shrimp: {
+        id: 'shrimp', name: '去壳大虾仁', shortName: '去壳大虾仁',
+        category: 'meat', meatType: 'white', unitType: 'loose_kg', packWeightG: null, drainedWeightG: null,
+        refNote: '散称按克计重', defaultPrice: 35.00, unitLabel: 'kg', yield: 0.78,
+        nutriPer100g: { kcal: 85, protein: 20.0, fat: 0.5, carb: 0.2 }
+      },
+
+      // 2. 素菜（严格仅保留这 3 种）
+      veg_med: {
+        id: 'veg_med', name: 'Coles Kitchen 烤地中海蔬菜 (750g)', shortName: '地中海烤蔬菜',
+        category: 'veg', unitType: 'pack', packWeightG: 750, drainedWeightG: null,
+        defaultPrice: 7.00, unitLabel: '袋',
+        nutriPer100g: { kcal: 72, protein: 1.8, fat: 3.2, carb: 8.5 }
+      },
+      veg_broccoli: {
+        id: 'veg_broccoli', name: 'Aldi 冷冻西蓝花（自制调味版 500g）', shortName: '西蓝花',
+        category: 'veg', unitType: 'pack', packWeightG: 500, drainedWeightG: null,
+        defaultPrice: 2.49, unitLabel: '袋',
+        nutriPer100g: { kcal: 42, protein: 2.8, fat: 1.0, carb: 5.5 }
+      },
+      veg_beans: {
+        id: 'veg_beans', name: 'Aldi 冷冻四季豆（自制调味版 1000g）', shortName: '四季豆',
+        category: 'veg', unitType: 'pack', packWeightG: 1000, drainedWeightG: null,
+        defaultPrice: 3.49, unitLabel: '袋',
+        nutriPer100g: { kcal: 40, protein: 1.9, fat: 1.0, carb: 6.2 }
+      },
+
+      // 3. 每日早餐酸奶碗原料
+      chobani: {
+        id: 'chobani', name: 'Chobani Natural Light 希腊酸奶 (2000g桶装)', shortName: 'Chobani酸奶',
+        category: 'breakfast', unitType: 'pack', packWeightG: 2000, drainedWeightG: null,
+        defaultPrice: 16.00, unitLabel: '桶',
+        nutriPer100g: { kcal: 56, protein: 9.3, fat: 0.2, carb: 4.0 }
+      },
+      blueberry: {
+        id: 'blueberry', name: 'Costco Kirkland 冷冻蓝莓 (2000g袋装)', shortName: '冷冻蓝莓',
+        category: 'breakfast', unitType: 'pack', packWeightG: 2000, drainedWeightG: null,
+        defaultPrice: 20.69, unitLabel: '袋',
+        nutriPer100g: { kcal: 57, protein: 0.7, fat: 0.3, carb: 14.5 }
+      },
+      cocoa: {
+        id: 'cocoa', name: 'Woolworths 可可粉 (375g袋装)', shortName: '可可粉',
+        category: 'breakfast', unitType: 'pack', packWeightG: 375, drainedWeightG: null,
+        defaultPrice: 7.50, unitLabel: '袋',
+        nutriPer100g: { kcal: 228, protein: 19.6, fat: 13.7, carb: 57.9 }
+      },
+      chia: {
+        id: 'chia', name: 'Costco The Seed Co. 有机黑奇亚籽 (1600g罐装)', shortName: '黑奇亚籽',
+        category: 'breakfast', unitType: 'pack', packWeightG: 1600, drainedWeightG: null,
+        defaultPrice: 15.29, unitLabel: '罐',
+        nutriPer100g: { kcal: 486, protein: 16.5, fat: 30.7, carb: 42.1 }
+      },
+
+      // 4. 主食与调料/底料
+      rice: {
+        id: 'rice', name: '大米 (5000g袋装)', shortName: '大米',
+        category: 'staple', unitType: 'pack', packWeightG: 5000, drainedWeightG: null,
+        defaultPrice: 20.00, unitLabel: '袋',
+        nutriPer100g: { kcal: 358, protein: 7.1, fat: 0.7, carb: 79.5 }
+      },
+      taco_mix:       { id: 'taco_mix',       name: 'Woolworths Taco调味粉 (35g/包)', category: 'seasoning', unitType: 'pack', packWeightG: 35,  drainedWeightG: null, defaultPrice: 2.00, unitLabel: '包', nutriPer100g: { kcal: 0, protein: 0, fat: 0, carb: 0 } },
+      curry_block:    { id: 'curry_block',    name: '日式咖喱块 (220g/盒)', category: 'seasoning', unitType: 'pack', packWeightG: 220, drainedWeightG: null, defaultPrice: 5.50, unitLabel: '盒', nutriPer100g: { kcal: 0, protein: 0, fat: 0, carb: 0 } },
+      teriyaki:       { id: 'teriyaki',       name: '照烧/Daisho日式烤肉酱 (500g/瓶)', category: 'seasoning', unitType: 'pack', packWeightG: 500, drainedWeightG: null, defaultPrice: 8.50, unitLabel: '瓶', nutriPer100g: { kcal: 0, protein: 0, fat: 0, carb: 0 } },
+      braise_set:     { id: 'braise_set',     name: '卤料包与酱油组 (200g/组)', category: 'seasoning', unitType: 'pack', packWeightG: 200, drainedWeightG: null, defaultPrice: 4.00, unitLabel: '组', nutriPer100g: { kcal: 0, protein: 0, fat: 0, carb: 0 } },
+      gochujang:      { id: 'gochujang',      name: '韩式辣酱拌饭酱 (500g/盒)', category: 'seasoning', unitType: 'pack', packWeightG: 500, drainedWeightG: null, defaultPrice: 6.50, unitLabel: '盒', nutriPer100g: { kcal: 0, protein: 0, fat: 0, carb: 0 } },
+      lowfat_mayo:    { id: 'lowfat_mayo',    name: '低脂蛋黄酱 (Praise Light / Hellmann\'s Light / Kewpie Half 400g)', category: 'seasoning', unitType: 'pack', packWeightG: 400, drainedWeightG: null, defaultPrice: 4.80, unitLabel: '瓶', nutriPer100g: { kcal: 0, protein: 0, fat: 0, carb: 0 } },
+      spices_mix:     { id: 'spices_mix',     name: '椒盐蒜粉孜然综合调料 (100g/瓶)', category: 'seasoning', unitType: 'pack', packWeightG: 100, drainedWeightG: null, defaultPrice: 3.50, unitLabel: '瓶', nutriPer100g: { kcal: 0, protein: 0, fat: 0, carb: 0 } },
+      bbq_sauce:      { id: 'bbq_sauce',      name: '烤肉蘸料/腌料 (150g/包)', category: 'seasoning', unitType: 'pack', packWeightG: 150, drainedWeightG: null, defaultPrice: 4.50, unitLabel: '包', nutriPer100g: { kcal: 0, protein: 0, fat: 0, carb: 0 } },
+      malatang_base:  { id: 'malatang_base',  name: '麻辣烫底料 (200g/袋)', category: 'seasoning', unitType: 'pack', packWeightG: 200, drainedWeightG: null, defaultPrice: 4.50, unitLabel: '袋', nutriPer100g: { kcal: 0, protein: 0, fat: 0, carb: 0 } },
+      hotpot_base:    { id: 'hotpot_base',    name: '火锅底料 (200g/袋)', category: 'seasoning', unitType: 'pack', packWeightG: 200, drainedWeightG: null, defaultPrice: 4.50, unitLabel: '袋', nutriPer100g: { kcal: 0, protein: 0, fat: 0, carb: 0 } },
+      instant_noodle: { id: 'instant_noodle', name: '方便面 (5包装/袋 约500g)', category: 'seasoning', unitType: 'pack', packWeightG: 500, drainedWeightG: null, defaultPrice: 6.00, unitLabel: '袋', nutriPer100g: { kcal: 0, protein: 0, fat: 0, carb: 0 } },
+    };
+
+    // 三种周末/半成品冷冻分装库存定义
+    const SEMI_DEFS = {
+      semi_beef_roll: {
+        id: 'semi_beef_roll', name: '周末牛肉卷库存', emoji: '🥩',
+        rawId: 'beef', unitG: 100, unitLabel: '份',
+        desc: '100g/份 · 来自 Costco 牛肉 · 供麻辣烫/火锅/方便面'
+      },
+      semi_beef_bbq: {
+        id: 'semi_beef_bbq', name: '烤肉牛肉片库存', emoji: '🔥',
+        rawId: 'beef', unitG: 500, unitLabel: '份',
+        desc: '500g/份 · 来自 Costco 牛肉 · 全家共享烤肉'
+      },
+      semi_lamb_pack: {
+        id: 'semi_lamb_pack', name: '白灼羊肉散装版库存', emoji: '🐑',
+        rawId: 'lamb', unitG: 100, unitLabel: '包',
+        desc: '100g/包 · 来自去骨羊后腿肉 · 周末/加餐白灼'
+      }
+    };
+
+    // 6 种周末/灵活餐定义
+    const FLEX_MEAL_DEFS = [
+      { id: 'flex_bbq',      name: '烤肉（Costco牛肉烤肉片）', emoji: '🔥', semiId: 'semi_beef_bbq',  defaultPortions: () => 1,                    unitLabel: '份(500g)', extraIng: { bbq_sauce: 75 },      desc: '默认每顿 1份=500g 全家共享，消耗烤肉片库存' },
+      { id: 'flex_malatang', name: '麻辣烫（牛肉卷）',         emoji: '🌶️', semiId: 'semi_beef_roll', defaultPortions: (n) => Math.max(1, n),      unitLabel: '份(100g)', extraIng: { malatang_base: 100 }, desc: '默认每人1份(100g)，消耗牛肉卷库存 + 底料' },
+      { id: 'flex_hotpot',   name: '火锅（牛肉卷）',           emoji: '🍲', semiId: 'semi_beef_roll', defaultPortions: () => 4,                    unitLabel: '份(100g)', extraIng: { hotpot_base: 200 },   desc: '默认每顿 4份=400g，消耗牛肉卷库存 + 火锅底料' },
+      { id: 'flex_noodle',   name: '方便面（加牛肉卷）',       emoji: '🍜', semiId: 'semi_beef_roll', defaultPortions: (n) => Math.max(1, n),      unitLabel: '份(100g)', extraIng: { instant_noodle: 300 },desc: '默认每人1份牛肉卷 + 方便面' },
+      { id: 'flex_lamb',     name: '白灼羊肉（散装版）',       emoji: '🐑', semiId: 'semi_lamb_pack', defaultPortions: (n) => Math.max(1, n),      unitLabel: '包(100g)', extraIng: { braise_set: 25 },     desc: '默认每人1包(100g)，消耗白灼羊肉散装库存' },
+      { id: 'flex_eatout',   name: '外出就餐 / 堂食自理',      emoji: '🍽️', semiId: null,             defaultPortions: () => 0,                    unitLabel: '',         extraIng: {},                     desc: '0g 采购，用于占满不需要买菜的顿数' },
+    ];
+
+    const VEG_PAIRS = [
+      ['veg_med', 'veg_broccoli'],
+      ['veg_med', 'veg_beans'],
+      ['veg_broccoli', 'veg_beans']
+    ];
+
+    // 15 道盒饭主菜库（6红肉 + 9白肉）
+    const RECIPES = [
+      // 牛肉（5道 - 红肉）
+      { id: 'beef_korean',   name: '韩式拌饭牛肉',       protein: 'beef',    emoji: '🥩', method: '大火快炒 · 10分钟', methodType: 'pan',      cookMins: 10, desc: '牛肉切薄片，加韩式辣酱、少许酱油与蒜粉腌制10分钟；热锅少油大火快炒至熟。', extra: { kcal: 35, p: 0.5, f: 1.5, c: 4.8 }, seasPerKg: { gochujang: 80, braise_set: 25, spices_mix: 10 } },
+      { id: 'beef_curry',    name: '咖喱牛肉',           protein: 'beef',    emoji: '🍛', method: '炖锅慢炖 · 40分钟', methodType: 'stew',     cookMins: 40, desc: '牛肉切块焯水去沫，加水慢炖30分钟，放入日式咖喱块小火融化收浓10分钟。', extra: { kcal: 62, p: 1.0, f: 3.5, c: 6.2 }, seasPerKg: { curry_block: 110 } },
+      { id: 'beef_braised',  name: '卤牛肉',             protein: 'beef',    emoji: '🍲', method: '炖锅慢卤 · 60分钟', methodType: 'stew',     cookMins: 60, desc: '整块牛肉冷水焯水去沫，入炖锅加卤料包与酱油组慢卤60分钟，晾凉逆纹切片。', extra: { kcal: 16, p: 0.4, f: 0, c: 1.5 }, seasPerKg: { braise_set: 100 } },
+      { id: 'beef_teriyaki', name: '照烧牛肉粒',         protein: 'beef',    emoji: '🍖', method: '空气炸锅 · 12分钟', methodType: 'airfryer', cookMins: 12, desc: '牛肉切一口大小拌黑椒蒜粉，空炸185°C烤12分钟，出锅趁热拌匀照烧烤肉酱。', extra: { kcal: 32, p: 0.5, f: 0.2, c: 6.0 }, seasPerKg: { teriyaki: 90, spices_mix: 10 } },
+      { id: 'beef_pepper',   name: '黑椒蒜香牛肉粒',     protein: 'beef',    emoji: '🥩', method: '空气炸锅 · 12分钟', methodType: 'airfryer', cookMins: 12, desc: '牛肉切粒，加椒盐蒜粉孜然综合调料与少许酱油抓匀，空炸185°C烤12分钟。', extra: { kcal: 24, p: 0.4, f: 1.2, c: 2.0 }, seasPerKg: { spices_mix: 20, braise_set: 25 } },
+
+      // 羊肉（1道 - 红肉）
+      { id: 'lamb_boiled',   name: '白灼羊肉（盒饭版）', protein: 'lamb',    emoji: '🐑', method: '灶台水煮 · 25分钟', methodType: 'boil',     cookMins: 25, desc: '去骨羊后腿肉冷水下锅撇沫，转小火煮25分钟捞出晾凉切片，配酱油蒜香蘸料。', extra: { kcal: 14, p: 0, f: 0.2, c: 1.2 }, seasPerKg: { braise_set: 35, spices_mix: 10 } },
+
+      // 鸡肉（5道 - 白肉）
+      { id: 'chk_taco',      name: 'Taco粉空气炸锅炸鸡', protein: 'chicken', emoji: '🍗', method: '空气炸锅 · 18分钟', methodType: 'airfryer', cookMins: 18, desc: '带皮鸡腿切块，拌入Woolworths Taco调味粉，空气炸锅180°C烤18分钟。', extra: { kcal: 25, p: 0.5, f: 1.2, c: 2.5 }, seasPerKg: { taco_mix: 35, spices_mix: 6 } },
+      { id: 'chk_curry',     name: '咖喱鸡肉',           protein: 'chicken', emoji: '🍛', method: '炖锅慢炖 · 25分钟', methodType: 'stew',     cookMins: 25, desc: '鸡腿肉切块炒香加水炖15分钟，放入日式咖喱块小火融化收汁10分钟。', extra: { kcal: 62, p: 1.0, f: 3.5, c: 6.2 }, seasPerKg: { curry_block: 110 } },
+      { id: 'chk_teriyaki',  name: '照烧鸡排',           protein: 'chicken', emoji: '🍗', method: '平底锅煎烤 · 14分钟', methodType: 'pan',    cookMins: 14, desc: '整块鸡腿皮朝下煎至金黄出油，翻面煎熟后倒入照烧酱收汁切条。', extra: { kcal: 34, p: 0.5, f: 0.5, c: 6.2 }, seasPerKg: { teriyaki: 95, spices_mix: 8 } },
+      { id: 'chk_garlic',    name: '蒜香黑椒烤鸡块',     protein: 'chicken', emoji: '🍗', method: '空气炸锅 · 18分钟', methodType: 'airfryer', cookMins: 18, desc: '鸡腿切块用椒盐蒜粉综合调料与少许酱油抓匀腌10分钟，空炸185°C烤18分钟。', extra: { kcal: 20, p: 0.2, f: 1.2, c: 1.2 }, seasPerKg: { spices_mix: 18, braise_set: 20 } },
+      { id: 'chk_cumin',     name: '孜然烤鸡腿块',       protein: 'chicken', emoji: '🍗', method: '空气炸锅 · 18分钟', methodType: 'airfryer', cookMins: 18, desc: '鸡腿切块加孜然蒜粉综合调料抓匀，空炸185°C烤18分钟，外焦里嫩。', extra: { kcal: 22, p: 0.2, f: 1.2, c: 1.5 }, seasPerKg: { spices_mix: 22 } },
+
+      // 金枪鱼（2道 - 白肉）
+      { id: 'tuna_mayo',     name: '低脂蛋黄酱拌金枪鱼', protein: 'tuna',    emoji: '🐟', method: '免开火 · 3分钟',    methodType: 'nocook',   cookMins: 3,  desc: 'Aldi Portview 485g 泉水金枪鱼彻底沥干水分，拌入低脂蛋黄酱（Praise Light / Hellmann\'s Light / Kewpie Half）与黑椒即可。', extra: { kcal: 28, p: 0.5, f: 2.2, c: 1.5 }, seasPerKg: { lowfat_mayo: 60, spices_mix: 6 } },
+      { id: 'tuna_spicy',    name: '韩式辣酱金枪鱼拌饭', protein: 'tuna',    emoji: '🐟', method: '免开火 · 3分钟',    methodType: 'nocook',   cookMins: 3,  desc: 'Aldi Portview 485g 泉水金枪鱼沥干水分，拌入韩式辣酱与少许低脂蛋黄酱直装。', extra: { kcal: 34, p: 0.5, f: 1.4, c: 4.5 }, seasPerKg: { gochujang: 70, lowfat_mayo: 25 } },
+
+      // 虾仁（2道 - 白肉）
+      { id: 'shrimp_salt',   name: '椒盐干煎虾',         protein: 'shrimp',  emoji: '🦐', method: '平底锅干煎 · 6分钟', methodType: 'pan',     cookMins: 6,  desc: '去壳大虾仁吸干水分，平底锅中大火干煎至卷曲变红，撒椒盐蒜粉综合调料兜匀。', extra: { kcal: 22, p: 0, f: 2.0, c: 0.8 }, seasPerKg: { spices_mix: 20 } },
+      { id: 'shrimp_garlic', name: '蒜蓉黑椒嫩煎虾仁',   protein: 'shrimp',  emoji: '🦐', method: '平底锅嫩煎 · 6分钟', methodType: 'pan',     cookMins: 6,  desc: '虾仁加蒜粉黑椒抓匀，热锅少油中大火快煎至变色微焦即出锅。', extra: { kcal: 24, p: 0, f: 2.0, c: 0.8 }, seasPerKg: { spices_mix: 18 } },
+    ];
+
+    /* =========================================================================
+     * 2. 全局状态与默认预设
+     * ========================================================================= */
+    const DEFAULT_MEMBERS = [
+      { id: 'm_a', name: '女A', avoid: '', meatG: 120, vegG: 150, riceG: 100, bkEnabled: true, bkChobani: 200, bkCocoa: 5, bkChia: 10, bkBlueberry: 30 },
+      { id: 'm_b', name: '女B', avoid: '', meatG: 120, vegG: 150, riceG: 100, bkEnabled: true, bkChobani: 200, bkCocoa: 5, bkChia: 10, bkBlueberry: 30 },
+      { id: 'm_c', name: '男C', avoid: '', meatG: 120, vegG: 150, riceG: 200, bkEnabled: true, bkChobani: 200, bkCocoa: 5, bkChia: 10, bkBlueberry: 30 },
+    ];
+
+    let state = {
+      version: DATA_VERSION,
+      updatedAt: 0,
+      activeTab: 1,
+      categoryFilter: 'all',
+      targetMeals: 18,
+      breakfastDays: 14,
+      members: JSON.parse(JSON.stringify(DEFAULT_MEMBERS)),
+      meatSelection: {
+        beef_braised: 5,
+        beef_teriyaki: 4,
+        chk_taco: 5,
+        tuna_mayo: 4
+      },
+      vegAssignment: {},
+      // 灵活餐：{ id: { count: 顿数, portionsPerMeal: 每顿份数 } }
+      flexSelection: {
+        flex_bbq:      { count: 2, portionsPerMeal: 1 },
+        flex_malatang: { count: 2, portionsPerMeal: 3 },
+        flex_hotpot:   { count: 1, portionsPerMeal: 4 },
+        flex_noodle:   { count: 2, portionsPerMeal: 3 },
+        flex_lamb:     { count: 1, portionsPerMeal: 3 },
+        flex_eatout:   { count: 2, portionsPerMeal: 0 },
+      },
+      inventory: {},
+      // 3 种半成品冷冻分装库存（单位：克）
+      semiInventory: {
+        semi_beef_roll: 0,
+        semi_beef_bbq: 0,
+        semi_lamb_pack: 0
+      },
+      customPrices: {},
+      activeOrder: null,
+      purchasedMap: {},
+      checkedPortions: {},
+      checkedSemi: {},
+      checkedTimeline: {},
+      portionFilter: 'all',
+      history: []
+    };
+
+    const timers = {};
+    let editingMemberId = null;
+    let viewingRecipeId = null;
+    let purchasingIngId = null;
+    let purchaseMode = 'gram';
+    let gistSyncTimer = null;
+    let gistLastSyncedAt = null;
+    let gistSyncing = false;
+
+    /* =========================================================================
+     * 3. 持久化与双引擎云同步
+     * ========================================================================= */
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            state = { ...state, ...parsed, version: DATA_VERSION };
+          }
+        }
+        if (!Array.isArray(state.members) || state.members.length === 0) {
+          state.members = JSON.parse(JSON.stringify(DEFAULT_MEMBERS));
+        }
+        if (!state.semiInventory) state.semiInventory = { semi_beef_roll: 0, semi_beef_bbq: 0, semi_lamb_pack: 0 };
+        if (!state.flexSelection) state.flexSelection = {};
+        if (!state.customPrices) state.customPrices = {};
+        if (!state.inventory) state.inventory = {};
+        if (!state.purchasedMap) state.purchasedMap = {};
+        if (!state.checkedSemi) state.checkedSemi = {};
+        if (!Array.isArray(state.history)) state.history = [];
+      } catch (e) { console.error('loadState error:', e); }
+      syncVegAssignment(false);
+    }
+
+    function saveState(skipCloud = false) {
+      state.updatedAt = Date.now();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      if (!skipCloud) {
+        if (window.fbBridge && window.fbBridge.enabled) window.fbBridge.schedulePush(state);
+        scheduleGistPush();
+      }
+    }
+
+    window.onCloudStateReceived = function (remote, source, remoteTime) {
+      if (!remote || typeof remote !== 'object') return;
+      if (remoteTime > (state.updatedAt || 0)) {
+        state = { ...state, ...remote, version: DATA_VERSION };
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        updateInventoryBadge();
+        rerenderCurrentTab();
+        updateSyncBadgeUI();
+      }
+    };
+
+    function getGistCreds() {
+      return {
+        token: localStorage.getItem(GIST_TOKEN_KEY) || '',
+        gistId: localStorage.getItem(GIST_ID_KEY) || ''
+      };
+    }
+
+    function fmtHHMM(date) {
+      if (!date) return '';
+      return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function updateSyncBadgeUI() {
+      const icon = document.getElementById('sync-badge-icon');
+      const text = document.getElementById('sync-badge-text');
+      const btn = document.getElementById('sync-badge-btn');
+      const { token, gistId } = getGistCreds();
+
+      if (gistSyncing) {
+        icon.textContent = '🔄'; text.textContent = '同步中...';
+        btn.className = 'flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 shadow-sm active:scale-95 transition text-[11px] font-bold text-amber-800';
+      } else if (token && gistId) {
+        icon.textContent = '☁️'; text.textContent = gistLastSyncedAt ? `Gist ${fmtHHMM(gistLastSyncedAt)}` : 'Gist 已连';
+        btn.className = 'flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-avocado-50 border border-avocado-200 shadow-sm active:scale-95 transition text-[11px] font-bold text-avocado-700';
+      } else if (window.fbBridge && window.fbBridge.enabled) {
+        icon.textContent = '☁️'; text.textContent = window.fbBridge.lastSyncedAt ? `云端 ${fmtHHMM(window.fbBridge.lastSyncedAt)}` : '云端已连';
+        btn.className = 'flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-avocado-50 border border-avocado-200 shadow-sm active:scale-95 transition text-[11px] font-bold text-avocado-700';
+      } else {
+        icon.textContent = '☁️'; text.textContent = '本地缓存';
+        btn.className = 'flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white border border-stone-200 shadow-sm active:scale-95 transition text-[11px] font-bold text-stone-600';
+      }
+
+      const fbStatus = document.getElementById('cloud-fb-status');
+      if (fbStatus) {
+        if (window.fbBridge && window.fbBridge.enabled) {
+          fbStatus.textContent = '已自动连接';
+          fbStatus.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-avocado-100 text-avocado-700';
+        } else {
+          fbStatus.textContent = '当前环境未启用';
+          fbStatus.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-500';
+        }
+      }
+      const gStatus = document.getElementById('cloud-gist-status');
+      const gInfo = document.getElementById('gist-info-line');
+      const gDisc = document.getElementById('gist-disconnected-actions');
+      const gConn = document.getElementById('gist-connected-actions');
+      if (gStatus) {
+        if (token && gistId) {
+          gStatus.textContent = gistLastSyncedAt ? `已同步 ${fmtHHMM(gistLastSyncedAt)}` : '已连接';
+          gStatus.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-avocado-100 text-avocado-700';
+          gInfo.textContent = `私有 Gist ID: ${gistId.slice(0, 12)}... · 文件: ${GIST_FILENAME}`;
+          gInfo.classList.remove('hidden'); gDisc.classList.add('hidden'); gConn.classList.remove('hidden');
+        } else {
+          gStatus.textContent = '未连接';
+          gStatus.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-500';
+          gInfo.classList.add('hidden'); gDisc.classList.remove('hidden'); gConn.classList.add('hidden');
+        }
+      }
+    }
+    window.updateSyncBadgeUI = updateSyncBadgeUI;
+
+    function openCloudModal() {
+      const { token, gistId } = getGistCreds();
+      document.getElementById('gist-token-input').value = token;
+      document.getElementById('gist-id-input').value = gistId;
+      updateSyncBadgeUI();
+      document.getElementById('modal-cloud').classList.remove('hidden');
+      requestAnimationFrame(() => {
+        const s = document.getElementById('sheet-cloud');
+        s.classList.remove('sheet-closed'); s.classList.add('sheet-open');
+      });
+    }
+
+    function closeCloudModal() {
+      const s = document.getElementById('sheet-cloud');
+      s.classList.remove('sheet-open'); s.classList.add('sheet-closed');
+      setTimeout(() => document.getElementById('modal-cloud').classList.add('hidden'), 260);
+    }
+
+    async function connectGist() {
+      const token = document.getElementById('gist-token-input').value.trim();
+      const manualId = document.getElementById('gist-id-input').value.trim();
+      if (!token) { showToast('请先输入 GitHub Token'); return; }
+      gistSyncing = true; updateSyncBadgeUI();
+      try {
+        let foundId = manualId;
+        if (!foundId) {
+          const res = await fetch('https://api.github.com/gists?per_page=100', {
+            headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3+json' }
+          });
+          if (!res.ok) throw new Error('Token 无效或缺少 gist 权限');
+          const list = await res.json();
+          const found = list.find(g => g.files && g.files[GIST_FILENAME]);
+          if (found) foundId = found.id;
+        }
+        if (foundId) {
+          localStorage.setItem(GIST_TOKEN_KEY, token);
+          localStorage.setItem(GIST_ID_KEY, foundId);
+          gistSyncing = false; updateSyncBadgeUI();
+          openDialog('☁️', '发现已有云端备份', '检测到私有 Gist 备份，请选择同步方向：', [
+            { label: '⬇️ 从云端恢复', primary: true, action: async () => { closeDialog(); await manualGistPull(); } },
+            { label: '⬆️ 用本地覆盖云端', primary: false, action: async () => { closeDialog(); await manualGistPush(); } }
+          ]);
+        } else {
+          const createRes = await fetch('https://api.github.com/gists', {
+            method: 'POST',
+            headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3+json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              description: '两周备菜采购与营养记账助手 - 私有云端同步',
+              public: false,
+              files: { [GIST_FILENAME]: { content: JSON.stringify(state, null, 2) } }
+            })
+          });
+          if (!createRes.ok) throw new Error('创建私有 Gist 失败');
+          const created = await createRes.json();
+          localStorage.setItem(GIST_TOKEN_KEY, token);
+          localStorage.setItem(GIST_ID_KEY, created.id);
+          gistLastSyncedAt = new Date();
+          gistSyncing = false; updateSyncBadgeUI();
+          showToast('✅ 已创建私有 Gist 并完成首次同步！');
+        }
+      } catch (e) {
+        gistSyncing = false; updateSyncBadgeUI();
+        showToast('❌ ' + (e.message || '连接失败'));
+      }
+    }
+
+    function scheduleGistPush() {
+      const { token, gistId } = getGistCreds();
+      if (!token || !gistId) return;
+      clearTimeout(gistSyncTimer);
+      gistSyncTimer = setTimeout(() => pushToGist(true), 1500);
+    }
+
+    async function pushToGist(silent = false) {
+      const { token, gistId } = getGistCreds();
+      if (!token || !gistId) return;
+      gistSyncing = true; updateSyncBadgeUI();
+      try {
+        const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+          method: 'PATCH',
+          headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3+json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ files: { [GIST_FILENAME]: { content: JSON.stringify(state, null, 2) } } })
+        });
+        if (!res.ok) throw new Error('上传失败');
+        gistLastSyncedAt = new Date();
+        if (!silent) showToast('⬆️ 已上传同步到私有 Gist');
+      } catch (e) {
+        if (!silent) showToast('❌ 上传失败，请检查网络或 Token');
+      } finally {
+        gistSyncing = false; updateSyncBadgeUI();
+      }
+    }
+
+    async function manualGistPush() { await pushToGist(false); }
+
+    async function manualGistPull() {
+      const { token, gistId } = getGistCreds();
+      if (!token || !gistId) return;
+      gistSyncing = true; updateSyncBadgeUI();
+      try {
+        const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+          headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3+json' }
+        });
+        if (!res.ok) throw new Error('拉取失败');
+        const data = await res.json();
+        const fileObj = data.files && data.files[GIST_FILENAME];
+        if (!fileObj || !fileObj.content) throw new Error('云端文件为空');
+        const parsed = JSON.parse(fileObj.content);
+        state = { ...state, ...parsed, version: DATA_VERSION };
+        saveState(true);
+        gistLastSyncedAt = new Date();
+        updateInventoryBadge();
+        rerenderCurrentTab();
+        showToast('⬇️ 已从私有 Gist 恢复全部数据！');
+      } catch (e) {
+        showToast('❌ ' + (e.message || '拉取失败'));
+      } finally {
+        gistSyncing = false; updateSyncBadgeUI();
+      }
+    }
+
+    function disconnectGist() {
+      localStorage.removeItem(GIST_TOKEN_KEY);
+      localStorage.removeItem(GIST_ID_KEY);
+      gistLastSyncedAt = null;
+      document.getElementById('gist-token-input').value = '';
+      document.getElementById('gist-id-input').value = '';
+      updateSyncBadgeUI();
+      showToast('已断开 GitHub Gist 同步');
+    }
+
+    function exportBackupJSON() {
+      try {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `meal_prep_backup_${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('📤 JSON 备份已导出');
+      } catch (e) { showToast('导出失败'); }
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.members)) {
+            showToast('备份文件格式无效'); return;
+          }
+          state = { ...state, ...parsed, version: DATA_VERSION };
+          saveState(); updateInventoryBadge(); closeCloudModal(); switchTab(1);
+          showToast('📥 备份已成功恢复！');
+        } catch (err) { showToast('解析 JSON 失败'); }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    /* =========================================================================
+     * 4. 工具与基础计算函数
+     * ========================================================================= */
+    function getUnitPrice(ingId) {
+      const def = INGREDIENTS[ingId];
+      if (!def) return 0;
+      const custom = state.customPrices[ingId];
+      return (typeof custom === 'number' && !isNaN(custom) && custom >= 0) ? custom : def.defaultPrice;
+    }
+
+    function getEffectivePackG(ing) {
+      if (!ing || ing.unitType !== 'pack') return null;
+      return ing.drainedWeightG || ing.packWeightG;
+    }
+
+    function calcEstimatedPrice(ingId, grams) {
+      const ing = INGREDIENTS[ingId];
+      if (!ing || !grams || grams <= 0) return 0;
+      const rate = getUnitPrice(ingId);
+      if (ing.unitType === 'loose_kg') return Number(((grams / 1000) * rate).toFixed(2));
+      const effG = getEffectivePackG(ing) || 1;
+      return Number(((grams / effG) * rate).toFixed(2));
+    }
+
+    function fmtMoney(n) {
+      const val = Number(n);
+      return '$' + (isNaN(val) ? '0.00' : val.toFixed(2));
+    }
+
+    function calcCookedRiceNut(cookedG) {
+      const rawG = cookedG * (RICE_RAW_BASE / RICE_COOKED_BASE);
+      const r = INGREDIENTS.rice.nutriPer100g;
+      return { rawG, kcal: r.kcal * rawG / 100, p: r.protein * rawG / 100, f: r.fat * rawG / 100, c: r.carb * rawG / 100 };
+    }
+
+    function calcBreakfastNutrition(m) {
+      if (!m.bkEnabled) return { kcal: 0, p: 0, f: 0, c: 0 };
+      const pairs = [
+        [INGREDIENTS.chobani, m.bkChobani || 0],
+        [INGREDIENTS.blueberry, m.bkBlueberry || 0],
+        [INGREDIENTS.chia, m.bkChia || 0],
+        [INGREDIENTS.cocoa, m.bkCocoa || 0],
+      ];
+      let kcal = 0, p = 0, f = 0, c = 0;
+      pairs.forEach(([def, g]) => {
+        kcal += def.nutriPer100g.kcal * g / 100;
+        p += def.nutriPer100g.protein * g / 100;
+        f += def.nutriPer100g.fat * g / 100;
+        c += def.nutriPer100g.carb * g / 100;
+      });
+      return { kcal: Math.round(kcal), p: Number(p.toFixed(1)), f: Number(f.toFixed(1)), c: Number(c.toFixed(1)) };
+    }
+
+    function getRedWhiteCounts(sel) {
+      let red = 0, white = 0, dishes = 0;
+      Object.entries(sel || {}).forEach(([rid, cnt]) => {
+        if (cnt <= 0) return;
+        const r = RECIPES.find(x => x.id === rid);
+        if (!r) return;
+        dishes++;
+        if (INGREDIENTS[r.protein].meatType === 'red') red += cnt;
+        else white += cnt;
+      });
+      return { red, white, total: red + white, dishes };
+    }
+
+    function getFlexTotalMeals() {
+      return FLEX_MEAL_DEFS.reduce((s, d) => s + (state.flexSelection[d.id]?.count || 0), 0);
+    }
+
+    function syncVegAssignment(forceRandom = false) {
+      const selectedIds = Object.keys(state.meatSelection).filter(id => state.meatSelection[id] > 0);
+      const offset = forceRandom ? Math.floor(Math.random() * 3) : 0;
+      const next = {};
+      selectedIds.forEach((id, idx) => {
+        if (!forceRandom && Array.isArray(state.vegAssignment[id]) && state.vegAssignment[id].length === 2) {
+          next[id] = state.vegAssignment[id];
+        } else {
+          next[id] = [...VEG_PAIRS[(idx + offset) % 3]];
+        }
+      });
+      state.vegAssignment = next;
+    }
+
+    /* =========================================================================
+     * 5. 导航切换
+     * ========================================================================= */
+    const TAB_HEADERS = {
+      1: { title: '选菜与采购', sub: '盒饭+周末灵活餐 · 澳洲实品营养记账' },
+      2: { title: '分装与营养', sub: '1500:2520 米饭换算 · 同配比合并分装' },
+      3: { title: '备餐时间线', sub: '整体并行流水线 · 含半成品切片与倒计时' },
+      4: { title: '人员设定',   sub: '午晚餐克数、忌口与每日酸奶碗配比' },
+      5: { title: '历史记录',   sub: '累计消费统计 · 历史账单与复用' },
+    };
+
+    function rerenderCurrentTab() {
+      const n = state.activeTab || 1;
+      if (n === 1) renderTab1();
+      if (n === 2) renderTab2();
+      if (n === 3) renderTab3();
+      if (n === 4) renderTab4();
+      if (n === 5) renderTab5();
+    }
+
+    function switchTab(num) {
+      state.activeTab = num;
+      saveState(true);
+      for (let i = 1; i <= 5; i++) {
+        document.getElementById(`view-tab-${i}`).classList.toggle('hidden', i !== num);
+        const btn = document.getElementById(`nav-${i}`);
+        if (i === num) { btn.classList.add('text-avocado-600'); btn.classList.remove('text-stone-400'); }
+        else { btn.classList.add('text-stone-400'); btn.classList.remove('text-avocado-600'); }
+      }
+      document.getElementById('header-title').textContent = TAB_HEADERS[num].title;
+      document.getElementById('header-subtitle').textContent = TAB_HEADERS[num].sub;
+      rerenderCurrentTab();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* =========================================================================
+     * 6. TAB 1：选菜、空白餐（周末灵活餐）与采购
+     * ========================================================================= */
+    function setTargetMeals(val) {
+      state.targetMeals = Math.max(2, Math.min(40, Math.round(Number(val) || 18)));
+      saveState(); renderTargetMealButtons();
+    }
+
+    function renderTargetMealButtons() {
+      [14, 15, 18].forEach(n => {
+        const btn = document.getElementById(`tm-btn-${n}`);
+        if (!btn) return;
+        btn.className = state.targetMeals === n
+          ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-900 text-white active:scale-95'
+          : 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-warmbg text-stone-700 active:scale-95';
+      });
+      const inp = document.getElementById('tm-custom-input');
+      if (inp) inp.value = state.targetMeals;
+    }
+
+    function shuffleArr(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // 严格最多 4 种肉菜（2红 + 2白），红白 1:1 均匀分配
+    function recommendBalancedMeals() {
+      const total = state.targetMeals || 18;
+      let redTarget = Math.floor(total / 2);
+      let whiteTarget = total - redTarget;
+      if (total % 2 === 1 && Math.random() < 0.5) [redTarget, whiteTarget] = [whiteTarget, redTarget];
+
+      const redPool = shuffleArr(RECIPES.filter(r => INGREDIENTS[r.protein].meatType === 'red'));
+      const whitePool = shuffleArr(RECIPES.filter(r => INGREDIENTS[r.protein].meatType === 'white'));
+
+      const pickDistinct = (pool, k) => {
+        const picked = [], usedProt = new Set();
+        for (const r of pool) {
+          if (picked.length >= k) break;
+          if (!usedProt.has(r.protein)) { picked.push(r); usedProt.add(r.protein); }
+        }
+        for (const r of pool) {
+          if (picked.length >= k) break;
+          if (!picked.includes(r)) picked.push(r);
+        }
+        return picked;
+      };
+
+      const splitToDishes = (dishes, target) => {
+        const res = {};
+        if (dishes.length === 1 && target > 0) res[dishes[0].id] = target;
+        else if (dishes.length === 2 && target > 0) {
+          const a = Math.ceil(target / 2), b = target - a;
+          if (a > 0) res[dishes[0].id] = a;
+          if (b > 0) res[dishes[1].id] = b;
+        }
+        return res;
+      };
+
+      const redPicked = pickDistinct(redPool, Math.min(2, redTarget));
+      const whitePicked = pickDistinct(whitePool, Math.min(2, whiteTarget));
+
+      state.meatSelection = { ...splitToDishes(redPicked, redTarget), ...splitToDishes(whitePicked, whiteTarget) };
+      syncVegAssignment(true);
+      saveState(); renderTab1();
+      showToast(`✨ 已推荐 ${redPicked.length + whitePicked.length} 种盒饭肉菜（红 ${redTarget} : 白 ${whiteTarget}）`);
+    }
+
+    function clearSelection() {
+      state.meatSelection = {};
+      state.vegAssignment = {};
+      saveState(); renderTab1();
+    }
+
+    function adjustBreakfastDays(delta) {
+      state.breakfastDays = Math.max(0, Math.min(30, state.breakfastDays + delta));
+      saveState(); renderTab1();
+    }
+
+    function setCategoryFilter(cat) {
+      state.categoryFilter = cat;
+      renderCategoryPills(); renderRecipeList();
+    }
+
+    function adjustMeal(recipeId, delta) {
+      const cur = state.meatSelection[recipeId] || 0;
+      const next = Math.max(0, Math.min(28, cur + delta));
+      if (next === 0) delete state.meatSelection[recipeId];
+      else state.meatSelection[recipeId] = next;
+      syncVegAssignment(false);
+      saveState(); renderTab1();
+    }
+
+    function adjustFlexMeal(flexId, delta) {
+      const def = FLEX_MEAL_DEFS.find(x => x.id === flexId);
+      if (!def) return;
+      const cur = state.flexSelection[flexId] || { count: 0, portionsPerMeal: def.defaultPortions(state.members.length) };
+      const nextCount = Math.max(0, Math.min(20, (cur.count || 0) + delta));
+      state.flexSelection[flexId] = { count: nextCount, portionsPerMeal: cur.portionsPerMeal ?? def.defaultPortions(state.members.length) };
+      saveState(); renderTab1();
+    }
+
+    function adjustFlexPortions(flexId, delta) {
+      const def = FLEX_MEAL_DEFS.find(x => x.id === flexId);
+      if (!def || !def.semiId) return;
+      const cur = state.flexSelection[flexId] || { count: 0, portionsPerMeal: def.defaultPortions(state.members.length) };
+      const nextP = Math.max(1, Math.min(12, (cur.portionsPerMeal || 1) + delta));
+      state.flexSelection[flexId] = { ...cur, portionsPerMeal: nextP };
+      saveState(); renderTab1();
+    }
+
+    function autoFillFlexMeals() {
+      const rw = getRedWhiteCounts(state.meatSelection);
+      const totalSlots = state.breakfastDays * 2;
+      const gap = Math.max(0, totalSlots - rw.total);
+      if (gap === 0) { showToast('盒饭已填满全部正餐，无需空白餐'); return; }
+      const n = state.members.length;
+      // 智能均衡分配空白餐：优先烤肉、麻辣烫、方便面、火锅、白灼羊肉、外出就餐
+      const plan = { flex_bbq: 0, flex_malatang: 0, flex_hotpot: 0, flex_noodle: 0, flex_lamb: 0, flex_eatout: 0 };
+      const order = ['flex_bbq', 'flex_malatang', 'flex_noodle', 'flex_hotpot', 'flex_lamb', 'flex_eatout'];
+      for (let i = 0; i < gap; i++) {
+        plan[order[i % order.length]]++;
+      }
+      FLEX_MEAL_DEFS.forEach(d => {
+        const prevP = state.flexSelection[d.id]?.portionsPerMeal;
+        state.flexSelection[d.id] = {
+          count: plan[d.id] || 0,
+          portionsPerMeal: prevP ?? d.defaultPortions(n)
+        };
+      });
+      saveState(); renderTab1();
+      showToast(`✨ 已智能填满 ${gap} 顿空白餐！`);
+    }
+
+    function renderTab1() {
+      const rw = getRedWhiteCounts(state.meatSelection);
+      const totalSlots = state.breakfastDays * 2;
+      const gap = Math.max(0, totalSlots - rw.total);
+      const flexScheduled = getFlexTotalMeals();
+      const eaters = state.members.filter(m => m.bkEnabled);
+
+      document.getElementById('bk-days-val').textContent = `${state.breakfastDays}天`;
+      document.getElementById('bk-eaters-summary').textContent = eaters.length > 0
+        ? `${eaters.length}人吃酸奶碗（${eaters.map(m => m.name).join('、')}）`
+        : '当前无人开启早餐';
+
+      document.getElementById('slot-total-meals').textContent = `${totalSlots} 顿`;
+      document.getElementById('slot-bento-meals').textContent = `${rw.total} 顿`;
+      document.getElementById('slot-gap-meals').textContent = `${gap} 顿`;
+      document.getElementById('slot-flex-progress').textContent = gap > 0
+        ? `灵活餐已安排 ${flexScheduled} / ${gap} 顿${flexScheduled === gap ? ' ✅ 刚好排满' : (flexScheduled < gap ? ` (还差 ${gap - flexScheduled} 顿)` : ` (多出 ${flexScheduled - gap} 顿)`)}`
+        : `盒饭已覆盖全部 ${totalSlots} 顿正餐 ✅`;
+      document.getElementById('t1-members-summary').textContent = `${state.members.map(m => m.name).join('·')} ›`;
+
+      document.getElementById('t1-dishes-count').textContent = rw.dishes;
+      document.getElementById('t1-meals-count').textContent = rw.total;
+      document.getElementById('t1-boxes-count').textContent = rw.total * state.members.length;
+
+      const redPct = rw.total > 0 ? Math.round((rw.red / rw.total) * 100) : 50;
+      const whitePct = rw.total > 0 ? 100 - redPct : 50;
+      document.getElementById('t1-ratio-red').style.width = `${redPct}%`;
+      document.getElementById('t1-ratio-white').style.width = `${whitePct}%`;
+      const balanced = rw.total > 0 && Math.abs(rw.red - rw.white) <= 1;
+      document.getElementById('t1-ratio-text').innerHTML = rw.total === 0
+        ? '<span class="text-stone-400">尚未选菜</span><span class="text-stone-400">🔴 0 : ⚪ 0</span>'
+        : `<span class="text-stone-800">🔴 红肉 ${rw.red} 顿 : ⚪ 白肉 ${rw.white} 顿</span>
+           <span class="text-[10px] px-2 py-0.5 rounded-full ${balanced ? 'bg-avocado-100 text-avocado-700' : 'bg-amber-100 text-amber-800'}">${balanced ? '1:1 均衡' : '比例偏斜'} · ${rw.dishes}种</span>`;
+
+      renderTargetMealButtons();
+      renderCategoryPills();
+      renderRecipeList();
+      renderFlexMealList(gap, flexScheduled);
+
+      const shopSec = document.getElementById('t1-shop-section');
+      if (state.activeOrder) {
+        shopSec.classList.remove('hidden');
+        renderShoppingView();
+      } else {
+        shopSec.classList.add('hidden');
+      }
+    }
+
+    function renderFlexMealList(gap, flexScheduled) {
+      const banner = document.getElementById('flex-gap-banner');
+      if (gap > 0) {
+        banner.textContent = `还有 ${gap} 顿午晚饭未安排盒饭（${state.breakfastDays}天×2 − ${getRedWhiteCounts(state.meatSelection).total}顿），已排 ${flexScheduled} 顿`;
+      } else {
+        banner.textContent = `盒饭已覆盖全部正餐，以下灵活餐可按需额外加选`;
+      }
+
+      document.getElementById('flex-meal-list').innerHTML = FLEX_MEAL_DEFS.map(d => {
+        const sel = state.flexSelection[d.id] || { count: 0, portionsPerMeal: d.defaultPortions(state.members.length) };
+        const cnt = sel.count || 0;
+        const perMeal = sel.portionsPerMeal ?? d.defaultPortions(state.members.length);
+        const semiDef = d.semiId ? SEMI_DEFS[d.semiId] : null;
+        const semiStockG = d.semiId ? Math.round(state.semiInventory[d.semiId] || 0) : 0;
+        const totalNeedG = semiDef ? cnt * perMeal * semiDef.unitG : 0;
+
+        return `
+          <div class="rounded-xl p-2.5 border transition ${cnt > 0 ? 'bg-amber-50/55 border-amber-300' : 'bg-warmbg/70 border-stone-200/70'}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold text-stone-900 flex items-center gap-1.5">
+                  <span>${d.emoji}</span>
+                  <span class="truncate">${d.name}</span>
+                </div>
+                <div class="text-[10px] text-stone-500 mt-0.5">${d.desc}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="adjustFlexMeal('${d.id}', -1)" class="w-7 h-7 rounded-lg bg-white border border-stone-200 text-stone-700 font-bold active:scale-90">−</button>
+                <span class="w-8 text-center text-xs font-extrabold ${cnt > 0 ? 'text-coral-600' : 'text-stone-400'}">${cnt}顿</span>
+                <button onclick="adjustFlexMeal('${d.id}', 1)" class="w-7 h-7 rounded-lg bg-amber-500 text-white font-bold active:scale-90">+</button>
+              </div>
+            </div>
+            ${semiDef ? `
+              <div class="mt-2 pt-1.5 border-t border-stone-200/60 flex items-center justify-between gap-2 text-[10px]">
+                <div class="text-stone-600">
+                  每顿用 <strong class="text-stone-900">${perMeal}${d.unitLabel}</strong>
+                  ${cnt > 0 ? ` · 共需 <strong class="text-coral-600">${totalNeedG}g</strong>` : ''}
+                  · 现有库存 <strong class="text-avocado-700">${semiStockG}g</strong>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button onclick="adjustFlexPortions('${d.id}', -1)" class="px-1.5 py-0.5 rounded bg-white border border-stone-200 font-bold">−</button>
+                  <span class="font-bold text-stone-700">调份</span>
+                  <button onclick="adjustFlexPortions('${d.id}', 1)" class="px-1.5 py-0.5 rounded bg-white border border-stone-200 font-bold">+</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCategoryPills() {
+      const cats = [
+        { id: 'all', label: '全部 (15)' },
+        { id: 'beef', label: '🥩 牛肉' },
+        { id: 'chicken', label: '🍗 鸡肉' },
+        { id: 'tuna', label: '🐟 金枪鱼' },
+        { id: 'lamb', label: '🐑 羊肉' },
+        { id: 'shrimp', label: '🦐 虾仁' },
+      ];
+      document.getElementById('category-pills').innerHTML = cats.map(c => `
+        <button onclick="setCategoryFilter('${c.id}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition ${state.categoryFilter === c.id ? 'bg-avocado-600 text-white shadow-sm' : 'bg-white border border-stone-200 text-stone-600'}">
+          ${c.label}
+        </button>
+      `).join('');
+    }
+
+    function renderRecipeList() {
+      const list = RECIPES.filter(r => state.categoryFilter === 'all' || r.protein === state.categoryFilter);
+      document.getElementById('recipe-list').innerHTML = list.map(r => {
+        const count = state.meatSelection[r.id] || 0;
+        const p = INGREDIENTS[r.protein];
+        const isRed = p.meatType === 'red';
+        const rwTag = isRed
+          ? '<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-coral-50 text-coral-600 font-bold shrink-0">🔴 红肉</span>'
+          : '<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-avocado-50 text-avocado-700 font-bold shrink-0">⚪ 白肉</span>';
+        const seasNames = Object.keys(r.seasPerKg || {}).map(id => INGREDIENTS[id]?.name.split(' ')[0]).filter(Boolean);
+
+        return `
+          <div class="bg-white rounded-2xl p-3 border transition flex items-center justify-between gap-2.5 ${count > 0 ? 'border-avocado-500 ring-1 ring-avocado-500/20 shadow-sm' : 'border-stone-200/70 shadow-sm'}">
+            <div onclick="openRecipeModal('${r.id}')" class="min-w-0 flex-1 cursor-pointer active:opacity-70 transition">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-base leading-none">${r.emoji}</span>
+                <span class="text-xs font-bold text-stone-900">${r.name}</span>
+                ${rwTag}
+              </div>
+              <div class="text-[10px] text-stone-500 mt-1 flex items-center gap-1.5 flex-wrap">
+                <span class="px-1.5 py-0.5 rounded bg-warmbg text-stone-700 font-medium">${p.shortName}</span>
+                <span>· ${r.method}</span>
+              </div>
+              <div class="text-[10px] text-avocado-600 font-semibold mt-1 flex items-center gap-1">
+                <span class="truncate text-stone-400 font-normal">${seasNames.join('、')}</span>
+                <span class="shrink-0">看原料 ›</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="adjustMeal('${r.id}', -1)" class="w-8 h-8 rounded-xl bg-warmbg text-stone-700 font-bold active:scale-90">−</button>
+              <span class="w-5 text-center text-xs font-extrabold ${count > 0 ? 'text-avocado-600' : 'text-stone-400'}">${count}</span>
+              <button onclick="adjustMeal('${r.id}', 1)" class="w-8 h-8 rounded-xl bg-avocado-500 text-white font-bold active:scale-90">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* =========================================================================
+     * 7. 菜谱原料详情弹窗
+     * ========================================================================= */
+    function openRecipeModal(recipeId) {
+      viewingRecipeId = recipeId;
+      const r = RECIPES.find(x => x.id === recipeId);
+      if (!r) return;
+      const p = INGREDIENTS[r.protein];
+      const isRed = p.meatType === 'red';
+      const rate = getUnitPrice(p.id);
+
+      document.getElementById('rm-emoji').textContent = r.emoji;
+      document.getElementById('rm-name').textContent = r.name;
+      const badge = document.getElementById('rm-rw-badge');
+      badge.textContent = isRed ? '🔴 红肉' : '⚪ 白肉';
+      badge.className = isRed ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-coral-50 text-coral-600' : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-avocado-50 text-avocado-700';
+      document.getElementById('rm-method').textContent = `${r.method} · 估算熟重率 ${Math.round((p.yield || 1) * 100)}%`;
+      document.getElementById('rm-protein-price').textContent = `${fmtMoney(rate)} / ${p.unitLabel}`;
+      document.getElementById('rm-protein-name').textContent = `${p.name}${p.refNote ? `（${p.refNote}）` : ''}`;
+
+      const n = p.nutriPer100g;
+      document.getElementById('rm-protein-nut').innerHTML = `
+        <div class="bg-white rounded-xl py-1.5"><div class="text-[10px] text-stone-400">热量/100g</div><div class="text-xs font-extrabold text-avocado-600">${n.kcal}</div></div>
+        <div class="bg-white rounded-xl py-1.5"><div class="text-[10px] text-stone-400">蛋白</div><div class="text-xs font-bold text-stone-900">${n.protein}g</div></div>
+        <div class="bg-white rounded-xl py-1.5"><div class="text-[10px] text-stone-400">脂肪</div><div class="text-xs font-bold text-stone-900">${n.fat}g</div></div>
+        <div class="bg-white rounded-xl py-1.5"><div class="text-[10px] text-stone-400">碳水</div><div class="text-xs font-bold text-stone-900">${n.carb}g</div></div>
+      `;
+
+      const ingTags = [`<span class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-avocado-50 text-avocado-700 border border-avocado-200">${p.shortName}</span>`];
+      Object.entries(r.seasPerKg || {}).forEach(([sid, g]) => {
+        const s = INGREDIENTS[sid];
+        if (s) ingTags.push(`<span class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-warmbg text-stone-800">${s.name} (约${g}g/kg)</span>`);
+      });
+      document.getElementById('rm-ingredients').innerHTML = ingTags.join('');
+      document.getElementById('rm-desc').textContent = r.desc;
+      document.getElementById('rm-count').textContent = state.meatSelection[recipeId] || 0;
+
+      document.getElementById('modal-recipe').classList.remove('hidden');
+      requestAnimationFrame(() => {
+        const s = document.getElementById('sheet-recipe');
+        s.classList.remove('sheet-closed'); s.classList.add('sheet-open');
+      });
+    }
+
+    function adjustRecipeFromModal(delta) {
+      if (!viewingRecipeId) return;
+      adjustMeal(viewingRecipeId, delta);
+      document.getElementById('rm-count').textContent = state.meatSelection[viewingRecipeId] || 0;
+    }
+
+    function closeRecipeModal() {
+      const s = document.getElementById('sheet-recipe');
+      s.classList.remove('sheet-open'); s.classList.add('sheet-closed');
+      setTimeout(() => document.getElementById('modal-recipe').classList.add('hidden'), 260);
+    }
+
+    /* =========================================================================
+     * 8. 核心下单引擎（联动盒饭 + 周末灵活餐 + 3种半成品库存）
+     * ========================================================================= */
+    function buildOrderObject(existingOrderId = null) {
+      const selectedIds = Object.keys(state.meatSelection).filter(id => state.meatSelection[id] > 0);
+      syncVegAssignment(false);
+
+      const membersSnap = JSON.parse(JSON.stringify(state.members));
+      const rw = getRedWhiteCounts(state.meatSelection);
+      const totalBoxes = rw.total * membersSnap.length;
+
+      const needMap = {};
+      const addNeed = (id, g) => { if (g > 0) needMap[id] = (needMap[id] || 0) + g; };
+
+      let totalCookedRiceG = 0;
+      const portions = [];
+      const memberStats = {};
+      membersSnap.forEach(m => { memberStats[m.id] = { member: m, boxes: 0, kcal: 0, p: 0, c: 0, f: 0 }; });
+
+      // 1. 盒饭需求
+      let bentoBeefG = 0, bentoLambG = 0;
+      selectedIds.forEach(rid => {
+        const recipe = RECIPES.find(x => x.id === rid);
+        const prot = INGREDIENTS[recipe.protein];
+        const meals = state.meatSelection[rid];
+        const [v1Id, v2Id] = state.vegAssignment[rid] || VEG_PAIRS[0];
+        const v1 = INGREDIENTS[v1Id], v2 = INGREDIENTS[v2Id];
+
+        let dishMeatTotal = 0;
+        membersSnap.forEach(m => {
+          const boxes = meals;
+          const rawMeatG = m.meatG;
+          const cookedMeatG = Math.round(rawMeatG * (prot.yield || 1));
+          const v1G = Math.round(m.vegG / 2);
+          const v2G = m.vegG - v1G;
+          const riceCookedG = m.riceG;
+
+          dishMeatTotal += rawMeatG * boxes;
+          addNeed(v1.id, v1G * boxes);
+          addNeed(v2.id, v2G * boxes);
+          totalCookedRiceG += riceCookedG * boxes;
+
+          const rn = calcCookedRiceNut(riceCookedG);
+          const ex = recipe.extra || { kcal: 0, p: 0, f: 0, c: 0 };
+          const kcal = (prot.nutriPer100g.kcal * rawMeatG / 100) + (v1.nutriPer100g.kcal * v1G / 100) + (v2.nutriPer100g.kcal * v2G / 100) + rn.kcal + (ex.kcal || 0);
+          const p    = (prot.nutriPer100g.protein * rawMeatG / 100) + (v1.nutriPer100g.protein * v1G / 100) + (v2.nutriPer100g.protein * v2G / 100) + rn.p + (ex.p || 0);
+          const c    = (prot.nutriPer100g.carb * rawMeatG / 100) + (v1.nutriPer100g.carb * v1G / 100) + (v2.nutriPer100g.carb * v2G / 100) + rn.c + (ex.c || 0);
+          const f    = (prot.nutriPer100g.fat * rawMeatG / 100) + (v1.nutriPer100g.fat * v1G / 100) + (v2.nutriPer100g.fat * v2G / 100) + rn.f + (ex.f || 0);
+
+          portions.push({
+            key: `${rid}_${m.id}`,
+            recipeId: rid, recipeName: recipe.name, emoji: recipe.emoji,
+            isTuna: recipe.protein === 'tuna',
+            memberId: m.id, memberName: m.name,
+            boxes, rawMeatG, cookedMeatG, riceCookedG,
+            vegs: [{ id: v1.id, name: v1.shortName, g: v1G }, { id: v2.id, name: v2.shortName, g: v2G }],
+            kcal: Math.round(kcal), p: Number(p.toFixed(1)), c: Number(c.toFixed(1)), f: Number(f.toFixed(1))
+          });
+
+          const ms = memberStats[m.id];
+          ms.boxes += boxes; ms.kcal += kcal * boxes; ms.p += p * boxes; ms.c += c * boxes; ms.f += f * boxes;
+        });
+
+        if (recipe.protein === 'beef') bentoBeefG += dishMeatTotal;
+        if (recipe.protein === 'lamb') bentoLambG += dishMeatTotal;
+        addNeed(recipe.protein, dishMeatTotal);
+        const kg = dishMeatTotal / 1000;
+        Object.entries(recipe.seasPerKg || {}).forEach(([sid, amt]) => addNeed(sid, amt * kg));
+      });
+
+      // 2. 周末灵活餐与 3 种半成品库存联动
+      const semiNeeds = { semi_beef_roll: 0, semi_beef_bbq: 0, semi_lamb_pack: 0 };
+      const flexSummary = [];
+      let totalFlexMeals = 0;
+
+      FLEX_MEAL_DEFS.forEach(d => {
+        const sel = state.flexSelection[d.id];
+        const cnt = sel?.count || 0;
+        if (cnt <= 0) return;
+        totalFlexMeals += cnt;
+        const perMeal = sel.portionsPerMeal ?? d.defaultPortions(membersSnap.length);
+        let meatNeedG = 0;
+        if (d.semiId) {
+          const sd = SEMI_DEFS[d.semiId];
+          meatNeedG = cnt * perMeal * sd.unitG;
+          semiNeeds[d.semiId] += meatNeedG;
+        }
+        Object.entries(d.extraIng || {}).forEach(([ingId, amt]) => addNeed(ingId, amt * cnt));
+        flexSummary.push({ id: d.id, name: d.name, emoji: d.emoji, count: cnt, perMeal, unitLabel: d.unitLabel, meatNeedG });
+      });
+
+      // 计算每种半成品：已有库存、消耗库存、需新切补货量
+      const semiPrepPlan = {};
+      Object.values(SEMI_DEFS).forEach(sd => {
+        const needG = semiNeeds[sd.id] || 0;
+        const stockG = Math.round(state.semiInventory[sd.id] || 0);
+        const usedStockG = Math.min(stockG, needG);
+        const shortfallG = Math.max(0, needG - stockG);
+        const shortfallPacks = Math.ceil(shortfallG / sd.unitG);
+        const newCutG = shortfallPacks * sd.unitG;
+        semiPrepPlan[sd.id] = {
+          id: sd.id, name: sd.name, emoji: sd.emoji, rawId: sd.rawId,
+          unitG: sd.unitG, unitLabel: sd.unitLabel,
+          needG, stockG, usedStockG, newCutG, newCutPacks: shortfallPacks
+        };
+        if (newCutG > 0) addNeed(sd.rawId, newCutG);
+      });
+
+      // 3. 米饭（严格 1500:2520）
+      const totalRawRiceG = Math.ceil(totalCookedRiceG * (RICE_RAW_BASE / RICE_COOKED_BASE));
+      if (totalRawRiceG > 0) addNeed('rice', totalRawRiceG);
+
+      // 4. 每日酸奶碗早餐
+      if (state.breakfastDays > 0) {
+        membersSnap.forEach(m => {
+          if (!m.bkEnabled) return;
+          addNeed('chobani', (m.bkChobani || 0) * state.breakfastDays);
+          addNeed('blueberry', (m.bkBlueberry || 0) * state.breakfastDays);
+          addNeed('chia', (m.bkChia || 0) * state.breakfastDays);
+          addNeed('cocoa', (m.bkCocoa || 0) * state.breakfastDays);
+        });
+      }
+
+      // 5. 生成采购清单与拆解公式
+      const groceryItems = [];
+      let estimatedTotal = 0;
+      Object.entries(needMap).forEach(([ingId, rawAmt]) => {
+        const ing = INGREDIENTS[ingId];
+        if (!ing) return;
+        const needed = Math.ceil(rawAmt);
+        const stock = Math.round(state.inventory[ingId] || 0);
+        const sufficient = stock >= needed;
+        const deficit = Math.max(0, needed - stock);
+        const effPackG = getEffectivePackG(ing);
+        const suggestedPacks = (!sufficient && ing.unitType === 'pack') ? Math.ceil(deficit / effPackG) : 0;
+        const estBuyG = sufficient ? 0 : (ing.unitType === 'pack' ? suggestedPacks * effPackG : deficit);
+        const estPrice = sufficient ? 0 : calcEstimatedPrice(ingId, estBuyG);
+        estimatedTotal += estPrice;
+
+        // 牛肉与羊肉的明确拆解公式
+        let formulaText = '';
+        if (ingId === 'beef') {
+          const rP = semiPrepPlan.semi_beef_roll;
+          const bP = semiPrepPlan.semi_beef_bbq;
+          formulaText = `盒饭需 ${bentoBeefG}g + 新切牛肉卷补货 ${rP.newCutG}g (已有库存${rP.stockG}g) + 新切烤肉片补货 ${bP.newCutG}g (已有库存${bP.stockG}g) − 生牛肉库存 ${stock}g = 建议采购 ${deficit}g`;
+        } else if (ingId === 'lamb') {
+          const lP = semiPrepPlan.semi_lamb_pack;
+          formulaText = `盒饭需 ${bentoLambG}g + 新分装散装羊肉补货 ${lP.newCutG}g (已有库存${lP.stockG}g) − 生羊肉库存 ${stock}g = 建议采购 ${deficit}g`;
+        }
+
+        groceryItems.push({
+          ingId, name: ing.name, category: ing.category,
+          unitType: ing.unitType, packWeightG: ing.packWeightG, drainedWeightG: ing.drainedWeightG,
+          effPackG, unitLabel: ing.unitLabel,
+          needed, stock, deficit, sufficient, suggestedPacks,
+          estPrice: Number(estPrice.toFixed(2)),
+          formulaText
+        });
+      });
+
+      const memberSummaries = Object.values(memberStats).map(ms => ({
+        memberId: ms.member.id, memberName: ms.member.name, boxes: ms.boxes,
+        avgKcal: ms.boxes ? Math.round(ms.kcal / ms.boxes) : 0,
+        avgP: ms.boxes ? Number((ms.p / ms.boxes).toFixed(1)) : 0,
+        avgC: ms.boxes ? Number((ms.c / ms.boxes).toFixed(1)) : 0,
+        avgF: ms.boxes ? Number((ms.f / ms.boxes).toFixed(1)) : 0,
+        bkEnabled: ms.member.bkEnabled,
+        bkNut: calcBreakfastNutrition(ms.member)
+      }));
+
+      return {
+        id: existingOrderId || ('ORD-' + Date.now()),
+        createdAt: new Date().toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+        members: membersSnap,
+        meatSelection: { ...state.meatSelection },
+        vegAssignment: JSON.parse(JSON.stringify(state.vegAssignment)),
+        flexSelection: JSON.parse(JSON.stringify(state.flexSelection)),
+        flexSummary,
+        totalFlexMeals,
+        semiPrepPlan,
+        redMeals: rw.red, whiteMeals: rw.white,
+        breakfastDays: state.breakfastDays,
+        totalMeals: rw.total, totalBoxes,
+        totalCookedRiceG, totalRawRiceG,
+        estimatedTotal: Number(estimatedTotal.toFixed(2)),
+        actualTotal: 0,
+        groceryItems,
+        purchasedSnapshot: {},
+        portions,
+        memberSummaries,
+        stockCommitted: false
+      };
+    }
+
+    function placeOrder() {
+      const selectedIds = Object.keys(state.meatSelection).filter(id => state.meatSelection[id] > 0);
+      if (selectedIds.length === 0 && getFlexTotalMeals() === 0 && state.breakfastDays === 0) {
+        showToast('请先选择盒饭、灵活餐或早餐天数');
+        return;
+      }
+      const order = buildOrderObject();
+      state.activeOrder = order;
+      state.purchasedMap = {};
+      state.checkedPortions = {};
+      state.checkedSemi = {};
+      state.checkedTimeline = {};
+      state.portionFilter = 'all';
+
+      state.history.unshift(JSON.parse(JSON.stringify(order)));
+      if (state.history.length > 50) state.history = state.history.slice(0, 50);
+
+      saveState();
+      renderTab1();
+      setTimeout(() => {
+        document.getElementById('t1-shop-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+      showToast('🎉 已生成联动采购清单与预估花费！');
+    }
+
+    function reshuffleOrderVeggies() {
+      if (!state.activeOrder || state.activeOrder.stockCommitted) {
+        showToast('本轮已结算，如需重排请重新下单'); return;
+      }
+      syncVegAssignment(true);
+      const updated = buildOrderObject(state.activeOrder.id);
+      state.activeOrder = updated;
+      const hIdx = state.history.findIndex(h => h.id === updated.id);
+      if (hIdx >= 0) state.history[hIdx] = JSON.parse(JSON.stringify(updated));
+      saveState(); renderShoppingView();
+      showToast('🎲 已重排双素组合');
+    }
+
+    function renderShoppingView() {
+      const order = state.activeOrder;
+      if (!order) return;
+
+      const toBuy = order.groceryItems.filter(i => !i.sufficient);
+      const checkedItems = toBuy.filter(i => state.purchasedMap[i.ingId]?.checked);
+      const uncheckedItems = toBuy.filter(i => !state.purchasedMap[i.ingId]?.checked);
+      const pct = toBuy.length === 0 ? 100 : Math.round((checkedItems.length / toBuy.length) * 100);
+      const actualSum = checkedItems.reduce((s, i) => s + (Number(state.purchasedMap[i.ingId]?.paidPrice) || 0), 0);
+      const remEstSum = uncheckedItems.reduce((s, i) => s + (Number(i.estPrice) || 0), 0);
+
+      document.getElementById('shop-progress-pill').textContent = `${checkedItems.length}/${toBuy.length} 已买`;
+      document.getElementById('shop-actual-total').textContent = fmtMoney(actualSum);
+      document.getElementById('shop-rem-est').textContent = fmtMoney(remEstSum);
+      document.getElementById('grocery-progress-bar').style.width = `${pct}%`;
+      document.getElementById('grocery-rice-cue').innerHTML =
+        `🍚 米饭换算 (1500g生=2520g熟)：需熟米 <strong>${order.totalCookedRiceG}g</strong>，折合生米 <strong>${order.totalRawRiceG}g</strong>`;
+
+      // 结算后快捷划转提示条
+      const tb = document.getElementById('post-commit-transfer-banner');
+      const tbBtns = document.getElementById('post-commit-transfer-btns');
+      const remBeef = Math.round(state.inventory.beef || 0);
+      const remLamb = Math.round(state.inventory.lamb || 0);
+      if (order.stockCommitted && (remBeef >= 100 || remLamb >= 100)) {
+        tb.classList.remove('hidden');
+        let btnsHtml = '';
+        if (remBeef >= 100) {
+          btnsHtml += `<button onclick="transferRawToSemi('beef','semi_beef_roll',1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-amber-300 text-[11px] font-bold text-amber-900 active:scale-95">🥩 剩余牛肉(${remBeef}g) → +1份牛肉卷(100g)</button>`;
+        }
+        if (remBeef >= 500) {
+          btnsHtml += `<button onclick="transferRawToSemi('beef','semi_beef_bbq',1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-amber-300 text-[11px] font-bold text-amber-900 active:scale-95">🔥 剩余牛肉(${remBeef}g) → +1份烤肉片(500g)</button>`;
+        }
+        if (remLamb >= 100) {
+          btnsHtml += `<button onclick="transferRawToSemi('lamb','semi_lamb_pack',1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-amber-300 text-[11px] font-bold text-amber-900 active:scale-95">🐑 剩余羊肉(${remLamb}g) → +1包散装羊肉(100g)</button>`;
+        }
+        tbBtns.innerHTML = btnsHtml;
+      } else {
+        tb.classList.add('hidden');
+      }
+
+      // 双素预览
+      const selIds = Object.keys(order.meatSelection).filter(id => order.meatSelection[id] > 0);
+      document.getElementById('order-veg-preview').innerHTML = selIds.length === 0
+        ? '<div class="text-stone-400">本次未包含盒饭素菜</div>'
+        : selIds.map(id => {
+            const r = RECIPES.find(x => x.id === id);
+            const pair = (order.vegAssignment[id] || VEG_PAIRS[0]).map(vid => INGREDIENTS[vid]);
+            return `
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-stone-800 truncate">${r.emoji} ${r.name} (${order.meatSelection[id]}顿)</span>
+                <span class="shrink-0 text-[11px] font-semibold text-avocado-700 bg-avocado-50 px-2 py-0.5 rounded-md">${pair[0].shortName} + ${pair[1].shortName}</span>
+              </div>
+            `;
+          }).join('');
+
+      const groups = [
+        { title: '🥩 肉类主蛋白', cats: ['meat'], cls: 'bg-coral-50 text-coral-600' },
+        { title: '🥦 冷冻素菜（自动配齐3种）', cats: ['veg'], cls: 'bg-avocado-50 text-avocado-700' },
+        { title: `🥣 每日早餐酸奶碗 (${order.breakfastDays}天)`, cats: ['breakfast'], cls: 'bg-amber-50 text-amber-800' },
+        { title: '🧂 主食与调料/底料', cats: ['staple', 'seasoning'], cls: 'bg-stone-100 text-stone-700' },
+      ];
+
+      document.getElementById('grocery-sections').innerHTML = groups.map(g => {
+        const items = order.groceryItems.filter(i => g.cats.includes(i.category));
+        if (items.length === 0) return '';
+        items.sort((a, b) => {
+          const sa = a.sufficient ? 1 : (state.purchasedMap[a.ingId]?.checked ? 2 : 0);
+          const sb = b.sufficient ? 1 : (state.purchasedMap[b.ingId]?.checked ? 2 : 0);
+          return sa - sb;
+        });
+
+        const rows = items.map(item => {
+          const rec = state.purchasedMap[item.ingId];
+          const isChecked = !!rec?.checked;
+          const formulaHtml = item.formulaText
+            ? `<div class="mt-1 text-[10px] leading-relaxed text-avocado-700 bg-avocado-50/80 px-2 py-1 rounded-lg font-medium">${item.formulaText}</div>`
+            : '';
+
+          if (item.sufficient) {
+            return `
+              <div class="py-2.5 border-b border-stone-100 last:border-0 flex items-start gap-2.5">
+                <div class="w-5 h-5 mt-0.5 rounded-md bg-avocado-100 text-avocado-700 flex items-center justify-center text-[11px] font-bold shrink-0">✓</div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-stone-900">${item.name}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-avocado-100 text-avocado-700 shrink-0">库存充足</span>
+                  </div>
+                  <div class="text-[11px] text-stone-500 mt-0.5">总需 ${item.needed}g · <span class="text-avocado-600 font-semibold">库存 ${item.stock}g</span> · 预计剩 ${item.stock - item.needed}g</div>
+                  ${formulaHtml}
+                </div>
+              </div>
+            `;
+          }
+
+          const rightTag = isChecked
+            ? `<span class="text-[11px] font-extrabold text-avocado-700 bg-avocado-100 px-2 py-0.5 rounded-lg shrink-0">实付 ${fmtMoney(rec.paidPrice)}</span>`
+            : `<span class="text-[11px] font-extrabold text-coral-600 bg-coral-50 px-2 py-0.5 rounded-lg shrink-0">约 ${fmtMoney(item.estPrice)}</span>`;
+
+          const buyHint = item.unitType === 'pack'
+            ? `建议 ${item.suggestedPacks}${item.unitLabel} (${item.drainedWeightG ? `485g/罐≈${item.drainedWeightG}g净肉` : `${item.packWeightG}g/${item.unitLabel}`})`
+            : `散称缺口 ${item.deficit}g（按kg计价）`;
+
+          return `
+            <div onclick="openPurchaseModal('${item.ingId}')" class="py-2.5 border-b border-stone-100 last:border-0 flex items-start gap-2.5 cursor-pointer active:bg-stone-50 rounded-xl transition ${isChecked ? 'opacity-70' : ''}">
+              <div class="w-5 h-5 mt-0.5 rounded-md border-2 flex items-center justify-center shrink-0 ${isChecked ? 'bg-avocado-500 border-avocado-500 text-white' : 'border-stone-300 bg-white'}">
+                ${isChecked ? '<span class="text-[10px] font-bold">✓</span>' : ''}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-start justify-between gap-2">
+                  <span class="text-xs font-bold text-stone-900 ${isChecked ? 'line-through' : ''}">${item.name}</span>
+                  ${rightTag}
+                </div>
+                <div class="text-[11px] text-stone-500 mt-0.5">
+                  总需 ${item.needed}g ${item.stock > 0 ? `· <span class="text-avocado-600 font-semibold">扣库存 ${item.stock}g → 缺 ${item.deficit}g</span>` : ''}
+                </div>
+                ${formulaHtml}
+                <div class="text-[10px] mt-1 ${isChecked ? 'text-avocado-700 font-semibold' : 'text-stone-400'}">
+                  ${isChecked ? `实买 ${rec.boughtG}g · 实付 ${fmtMoney(rec.paidPrice)}（点此可修改）` : buyHint}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-stone-200/70">
+            <div class="flex items-center justify-between mb-1.5">
+              <h3 class="text-xs font-bold text-stone-900">${g.title}</h3>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${g.cls}">${items.length} 项</span>
+            </div>
+            <div>${rows}</div>
+          </div>
+        `;
+      }).join('');
+
+      const btn = document.getElementById('btn-commit-stock');
+      if (order.stockCommitted) {
+        btn.className = 'w-full py-3.5 rounded-2xl bg-avocado-100 text-avocado-700 font-bold text-sm';
+        btn.textContent = '✅ 已更新库存并归档账单（可在历史记录查看）';
+      } else {
+        btn.className = 'w-full py-3.5 rounded-2xl bg-avocado-500 text-white font-bold text-sm shadow-md active:scale-[0.98] transition';
+        btn.textContent = '✅ 完成本轮采购并更新库存与账单';
+      }
+    }
+
+    function openPurchaseModal(ingId) {
+      const item = state.activeOrder?.groceryItems.find(x => x.ingId === ingId);
+      const ing = INGREDIENTS[ingId];
+      if (!item || !ing) return;
+      purchasingIngId = ingId;
+      const existing = state.purchasedMap[ingId];
+      const rate = getUnitPrice(ingId);
+
+      document.getElementById('pm-title').textContent = ing.name;
+      document.getElementById('pm-sub').textContent = ing.unitType === 'pack'
+        ? (ing.drainedWeightG ? `固定包装：${ing.packWeightG}g/${ing.unitLabel}（沥水净肉 ${ing.drainedWeightG}g）` : `固定包装：${ing.packWeightG}g/${ing.unitLabel}`)
+        : '散称肉类：直接输入超市标签上的实际克数 (g)';
+
+      document.getElementById('pm-need-box').innerHTML = `
+        <div class="flex justify-between"><span>本次总需求</span><strong>${item.needed} g</strong></div>
+        <div class="flex justify-between"><span>现有库存抵扣</span><strong class="text-avocado-600">${item.stock} g</strong></div>
+        <div class="flex justify-between border-t border-stone-200/80 pt-1"><span>本次净缺口</span><strong class="text-coral-600">${item.deficit} g</strong></div>
+      `;
+
+      document.getElementById('pm-pack-unit-label').textContent = ing.unitLabel;
+      document.getElementById('pm-default-rate-tag').textContent = `默认 ${fmtMoney(rate)}/${ing.unitLabel}`;
+      document.getElementById('pm-sync-default-price').checked = false;
+
+      const modeSwitch = document.getElementById('pm-mode-switch');
+      if (ing.unitType === 'pack') {
+        modeSwitch.classList.remove('hidden');
+        const initMode = existing?.mode || 'pack';
+        const initPacks = existing?.packs ?? item.suggestedPacks ?? 1;
+        const initGrams = existing?.boughtG ?? (initPacks * item.effPackG);
+        document.getElementById('pm-pack-input').value = initPacks;
+        document.getElementById('pm-gram-input').value = initGrams;
+        document.getElementById('pm-gram-ref').textContent = `每${ing.unitLabel} = ${item.effPackG}g${ing.drainedWeightG ? `（总重${ing.packWeightG}g）` : ''}`;
+        setPurchaseMode(initMode, existing ? existing.paidPrice : null);
+      } else {
+        modeSwitch.classList.add('hidden');
+        const initGrams = existing?.boughtG ?? item.deficit;
+        document.getElementById('pm-gram-input').value = initGrams;
+        document.getElementById('pm-gram-ref').textContent = `当前默认单价 ${fmtMoney(rate)}/kg`;
+        setPurchaseMode('gram', existing ? existing.paidPrice : null);
+      }
+
+      document.getElementById('pm-btn-uncheck').classList.toggle('hidden', !existing?.checked);
+      const modal = document.getElementById('modal-purchase');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+
+    function setPurchaseMode(mode, presetPrice = null) {
+      purchaseMode = mode;
+      const tabPack = document.getElementById('pm-tab-pack');
+      const tabGram = document.getElementById('pm-tab-gram');
+      const areaPack = document.getElementById('pm-pack-area');
+      const areaGram = document.getElementById('pm-gram-area');
+
+      if (mode === 'pack') {
+        tabPack.className = 'py-2 rounded-lg text-xs font-bold bg-white text-stone-900 shadow-sm';
+        tabGram.className = 'py-2 rounded-lg text-xs font-bold text-stone-500';
+        areaPack.classList.remove('hidden'); areaGram.classList.add('hidden');
+      } else {
+        tabGram.className = 'py-2 rounded-lg text-xs font-bold bg-white text-stone-900 shadow-sm';
+        tabPack.className = 'py-2 rounded-lg text-xs font-bold text-stone-500';
+        areaGram.classList.remove('hidden'); areaPack.classList.add('hidden');
+      }
+      if (presetPrice !== null && presetPrice !== undefined) {
+        document.getElementById('pm-price-input').value = Number(presetPrice).toFixed(2);
+        updatePurchasePreview();
+      } else {
+        onPurchaseQtyChange();
+      }
+    }
+
+    function stepPurchasePack(delta) {
+      const inp = document.getElementById('pm-pack-input');
+      inp.value = Math.max(0, (Math.round(Number(inp.value) || 0)) + delta);
+      onPurchaseQtyChange();
+    }
+
+    function getCurrentPurchaseGrams() {
+      const ing = INGREDIENTS[purchasingIngId];
+      if (!ing) return 0;
+      if (purchaseMode === 'pack' && ing.unitType === 'pack') {
+        const packs = Math.max(0, Math.round(Number(document.getElementById('pm-pack-input').value) || 0));
+        return packs * getEffectivePackG(ing);
+      }
+      return Math.max(0, Math.round(Number(document.getElementById('pm-gram-input').value) || 0));
+    }
+
+    function onPurchaseQtyChange() {
+      const boughtG = getCurrentPurchaseGrams();
+      document.getElementById('pm-price-input').value = calcEstimatedPrice(purchasingIngId, boughtG).toFixed(2);
+      updatePurchasePreview();
+    }
+
+    function updatePurchasePreview() {
+      const item = state.activeOrder?.groceryItems.find(x => x.ingId === purchasingIngId);
+      const ing = INGREDIENTS[purchasingIngId];
+      if (!item || !ing) return;
+
+      const boughtG = getCurrentPurchaseGrams();
+      const paidPrice = Math.max(0, Number(document.getElementById('pm-price-input').value) || 0);
+
+      if (purchaseMode === 'pack' && ing.unitType === 'pack') {
+        const packs = Math.max(0, Math.round(Number(document.getElementById('pm-pack-input').value) || 0));
+        document.getElementById('pm-pack-calc').textContent = ing.drainedWeightG
+          ? `${packs} ${ing.unitLabel} × ${ing.packWeightG}g总重 ≈ ${boughtG}g 沥水净鱼肉`
+          : `${packs} ${ing.unitLabel} × ${ing.packWeightG}g = ${boughtG}g`;
+      }
+
+      let unitHint = '';
+      if (boughtG > 0) {
+        if (ing.unitType === 'loose_kg') unitHint = `本次折算单价：${fmtMoney(paidPrice / (boughtG / 1000))} / kg`;
+        else unitHint = `本次折算单价：${fmtMoney(paidPrice / (boughtG / getEffectivePackG(ing)))} / ${ing.unitLabel}`;
+      }
+      document.getElementById('pm-unit-price-hint').textContent = unitHint;
+
+      const diff = item.stock + boughtG - item.needed;
+      const leftover = Math.max(0, diff);
+      const el = document.getElementById('pm-leftover-preview');
+      if (diff < 0) {
+        el.className = 'text-xs font-semibold text-amber-800 bg-amber-50 px-3 py-2 rounded-xl mb-4';
+        el.textContent = `⚠️ 实买 ${boughtG}g（${fmtMoney(paidPrice)}），距需求差 ${Math.abs(diff)}g，用后结余 0g`;
+      } else {
+        el.className = 'text-xs font-semibold text-avocado-700 bg-avocado-50 px-3 py-2 rounded-xl mb-4';
+        el.textContent = `✅ 实买 ${boughtG}g（${fmtMoney(paidPrice)}），本轮用完后预计结余 ${leftover}g`;
+      }
+    }
+
+    function confirmPurchaseItem() {
+      const ing = INGREDIENTS[purchasingIngId];
+      if (!ing) return;
+      const boughtG = getCurrentPurchaseGrams();
+      const paidPrice = Number(Math.max(0, Number(document.getElementById('pm-price-input').value) || 0).toFixed(2));
+      const packs = Math.max(0, Math.round(Number(document.getElementById('pm-pack-input').value) || 0));
+
+      if (document.getElementById('pm-sync-default-price').checked && boughtG > 0) {
+        if (ing.unitType === 'loose_kg') state.customPrices[ing.id] = Number((paidPrice / (boughtG / 1000)).toFixed(2));
+        else state.customPrices[ing.id] = Number((paidPrice / (boughtG / getEffectivePackG(ing))).toFixed(2));
+      }
+
+      state.purchasedMap[purchasingIngId] = { checked: true, boughtG, paidPrice, mode: purchaseMode, packs };
+      saveState(); closePurchaseModal(); renderShoppingView();
+      showToast(`已记录：${boughtG}g · ${fmtMoney(paidPrice)}`);
+    }
+
+    function uncheckPurchaseItem() {
+      if (!purchasingIngId) return;
+      delete state.purchasedMap[purchasingIngId];
+      saveState(); closePurchaseModal(); renderShoppingView();
+    }
+
+    function closePurchaseModal() {
+      const m = document.getElementById('modal-purchase');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    function commitPurchaseToStock() {
+      const order = state.activeOrder;
+      if (!order) return;
+      if (order.stockCommitted) { showToast('本轮已完成结算与归档'); return; }
+      const uncheckedCount = order.groceryItems.filter(i => !i.sufficient && !state.purchasedMap[i.ingId]?.checked).length;
+
+      const doCommit = () => {
+        let actualTotal = 0;
+        const snapshot = {};
+        order.groceryItems.forEach(item => {
+          const oldStock = Math.round(state.inventory[item.ingId] || 0);
+          const rec = state.purchasedMap[item.ingId];
+          const actualBought = (rec && rec.checked) ? rec.boughtG : 0;
+          const paidPrice = (rec && rec.checked) ? (Number(rec.paidPrice) || 0) : 0;
+          actualTotal += paidPrice;
+          if (rec && rec.checked) {
+            snapshot[item.ingId] = { boughtG: actualBought, paidPrice: Number(paidPrice.toFixed(2)) };
+          }
+          const newStock = Math.max(0, oldStock + actualBought - item.needed);
+          if (newStock > 0) state.inventory[item.ingId] = newStock;
+          else delete state.inventory[item.ingId];
+        });
+
+        // 扣减本轮消耗的 3 种半成品库存（新切补货部分已算入当轮消耗）
+        Object.values(order.semiPrepPlan || {}).forEach(sp => {
+          const oldSemi = Math.round(state.semiInventory[sp.id] || 0);
+          state.semiInventory[sp.id] = Math.max(0, oldSemi - sp.usedStockG);
+        });
+
+        order.actualTotal = Number(actualTotal.toFixed(2));
+        order.purchasedSnapshot = snapshot;
+        order.stockCommitted = true;
+
+        const hIdx = state.history.findIndex(h => h.id === order.id);
+        if (hIdx >= 0) state.history[hIdx] = JSON.parse(JSON.stringify(order));
+        else state.history.unshift(JSON.parse(JSON.stringify(order)));
+
+        saveState(); updateInventoryBadge(); renderShoppingView(); closeDialog();
+        showToast(`✅ 库存已更新，实付 ${fmtMoney(order.actualTotal)} 已归档！`);
+      };
+
+      if (uncheckedCount > 0) {
+        openDialog('📦', '确认结算并归档账单？', `还有 ${uncheckedCount} 项待买食材未打钩（将按实买 0g、实付 $0.00 计算）。确认立即结算吗？`, [
+          { label: '先回去打钩', primary: false, action: closeDialog },
+          { label: '确认归档', primary: true, action: doCommit }
+        ]);
+      } else {
+        doCommit();
+      }
+    }
+
+    /* =========================================================================
+     * 9. TAB 2：分装与营养（同配比自动合并 + 半成品切片清点）
+     * ========================================================================= */
+    function buildPortionGroupKey(p) {
+      const vegSig = (p.vegs || []).map(v => `${v.id || v.name}:${v.g}`).sort().join('|');
+      return `${p.recipeId}__${p.rawMeatG}__${p.riceCookedG}__${vegSig}`;
+    }
+
+    function mergePortions(portions) {
+      const map = new Map();
+      (portions || []).forEach(p => {
+        const gKey = buildPortionGroupKey(p);
+        if (!map.has(gKey)) {
+          map.set(gKey, { ...p, groupKey: gKey, memberNames: [p.memberName], memberBoxes: [p.boxes], sourceKeys: [p.key], totalBoxes: p.boxes });
+        } else {
+          const g = map.get(gKey);
+          g.memberNames.push(p.memberName);
+          g.memberBoxes.push(p.boxes);
+          g.sourceKeys.push(p.key);
+          g.totalBoxes += p.boxes;
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    function mergeMemberSummaries(order) {
+      const memberMap = {};
+      (order.members || []).forEach(m => { memberMap[m.id] = m; });
+      const groups = new Map();
+      (order.memberSummaries || []).forEach(ms => {
+        const m = memberMap[ms.memberId];
+        const sig = m ? `${m.meatG}_${m.vegG}_${m.riceG}` : `${ms.avgKcal}_${ms.avgP}_${ms.avgC}_${ms.avgF}`;
+        if (!groups.has(sig)) {
+          groups.set(sig, { ...ms, memberNames: [ms.memberName], totalBoxes: ms.boxes });
+        } else {
+          const g = groups.get(sig);
+          g.memberNames.push(ms.memberName);
+          g.totalBoxes += ms.boxes;
+        }
+      });
+      return Array.from(groups.values());
+    }
+
+    function renderTab2() {
+      const empty = document.getElementById('t2-empty');
+      const body = document.getElementById('t2-body');
+      if (!state.activeOrder) { empty.classList.remove('hidden'); body.classList.add('hidden'); return; }
+      empty.classList.add('hidden'); body.classList.remove('hidden');
+
+      const order = state.activeOrder;
+      document.getElementById('t2-total-boxes-badge').textContent = `盒饭 ${order.totalBoxes} 盒`;
+      document.getElementById('t2-total-flex-badge').textContent = `灵活餐 ${order.totalFlexMeals || 0} 顿`;
+
+      const waterMl = Math.round(order.totalRawRiceG * 1.15);
+      document.getElementById('t2-rice-grid').innerHTML = `
+        <div class="bg-white/85 rounded-xl p-2"><div class="text-[10px] text-amber-700">总需熟米饭</div><div class="text-sm font-extrabold text-amber-950">${order.totalCookedRiceG}g</div></div>
+        <div class="bg-white/85 rounded-xl p-2"><div class="text-[10px] text-amber-700">需称取生米</div><div class="text-sm font-extrabold text-amber-950">${order.totalRawRiceG}g</div></div>
+        <div class="bg-white/85 rounded-xl p-2"><div class="text-[10px] text-amber-700">参考加水量</div><div class="text-sm font-extrabold text-amber-950">~${waterMl}ml</div></div>
+      `;
+
+      // 成员单盒平均营养（同配比自动合并）
+      const mergedSummaries = mergeMemberSummaries(order);
+      document.getElementById('t2-member-cards').innerHTML = mergedSummaries.map(ms => {
+        const pCal = ms.avgP * 4, cCal = ms.avgC * 4, fCal = ms.avgF * 9;
+        const tot = Math.max(1, pCal + cCal + fCal);
+        const pPct = Math.round(pCal / tot * 100), cPct = Math.round(cCal / tot * 100), fPct = Math.max(0, 100 - pPct - cPct);
+        const isMerged = ms.memberNames.length > 1;
+        return `
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-stone-200/70">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-sm font-bold text-stone-900">${ms.memberNames.join(' + ')}</span>
+                ${isMerged ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-avocado-50 text-avocado-700">同配比合并</span>` : ''}
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-warmbg text-stone-600">${ms.totalBoxes} 盒</span>
+              </div>
+              <div class="shrink-0"><span class="text-base font-extrabold text-avocado-600">${ms.avgKcal}</span> <span class="text-[10px] text-stone-400">kcal/盒</span></div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 mt-2.5 text-center">
+              <div class="bg-avocado-50 rounded-xl py-1.5"><div class="text-[10px] text-avocado-700">蛋白 ${pPct}%</div><div class="text-xs font-bold text-avocado-700">${ms.avgP}g</div></div>
+              <div class="bg-amber-50 rounded-xl py-1.5"><div class="text-[10px] text-amber-700">碳水 ${cPct}%</div><div class="text-xs font-bold text-amber-900">${ms.avgC}g</div></div>
+              <div class="bg-coral-50 rounded-xl py-1.5"><div class="text-[10px] text-coral-600">脂肪 ${fPct}%</div><div class="text-xs font-bold text-coral-600">${ms.avgF}g</div></div>
+            </div>
+            <div class="w-full h-2 rounded-full overflow-hidden flex mt-2.5 bg-stone-100">
+              <div style="width:${pPct}%" class="bg-avocado-500"></div>
+              <div style="width:${cPct}%" class="bg-amber-400"></div>
+              <div style="width:${fPct}%" class="bg-coral-500"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 盒饭称重分装明细表
+      const filters = [{ id: 'all', label: '全部（合并同配比）' }, ...order.members.map(m => ({ id: m.id, label: m.name }))];
+      document.getElementById('t2-filter-pills').innerHTML = filters.map(f => `
+        <button onclick="setPortionFilter('${f.id}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition ${state.portionFilter === f.id ? 'bg-avocado-600 text-white' : 'bg-white border border-stone-200 text-stone-600'}">${f.label}</button>
+      `).join('');
+
+      const doneBoxes = order.portions.reduce((s, p) => s + (state.checkedPortions[p.key] ? p.boxes : 0), 0);
+      document.getElementById('t2-pack-progress').textContent = `已分装 ${doneBoxes} / ${order.totalBoxes} 盒`;
+
+      const displayRows = state.portionFilter === 'all'
+        ? mergePortions(order.portions)
+        : order.portions.filter(p => p.memberId === state.portionFilter).map(p => ({ ...p, memberNames: [p.memberName], memberBoxes: [p.boxes], sourceKeys: [p.key], totalBoxes: p.boxes }));
+
+      document.getElementById('t2-portion-list').innerHTML = displayRows.map(p => {
+        const done = p.sourceKeys.every(k => !!state.checkedPortions[k]);
+        const isMerged = p.memberNames.length > 1;
+        const keysArg = p.sourceKeys.join(',');
+        return `
+          <div onclick="togglePortionKeys('${keysArg}')" class="bg-white rounded-2xl p-3.5 shadow-sm border cursor-pointer transition ${done ? 'border-avocado-200 opacity-55' : 'border-stone-200/70'}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-2 min-w-0">
+                <div class="w-5 h-5 mt-0.5 rounded-md border-2 flex items-center justify-center shrink-0 ${done ? 'bg-avocado-500 border-avocado-500 text-white' : 'border-stone-300'}">${done ? '<span class="text-[10px] font-bold">✓</span>' : ''}</div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-xs font-bold text-stone-900">${p.emoji} ${p.recipeName}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-warmbg text-stone-800 text-[10px] font-bold">${p.memberNames.join(' + ')}</span>
+                  </div>
+                  ${isMerged ? `<div class="mt-1"><span class="px-1.5 py-0.5 rounded bg-avocado-50 text-avocado-700 text-[10px] font-bold">同配比合并 · ${p.memberNames.length}人×${p.memberBoxes[0]}盒</span></div>` : ''}
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-xl bg-coral-50 text-coral-600 text-xs font-extrabold shrink-0">${p.totalBoxes} 盒</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 mt-2.5 bg-warmbg rounded-xl p-2 text-[11px]">
+              <div>
+                <div class="text-[10px] text-stone-400">${p.isTuna ? '沥水金枪鱼' : '每盒肉类'}</div>
+                <div class="font-bold text-stone-900">${p.rawMeatG}g${p.isTuna ? '' : '生'}</div>
+                <div class="text-[10px] text-avocado-700 font-semibold">${p.isTuna ? '免煮直装' : `≈${p.cookedMeatG}g熟`}</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-stone-400">熟米饭</div>
+                <div class="font-bold text-stone-900">${p.riceCookedG}g</div>
+                <div class="text-[10px] text-amber-700">≈${Math.round(p.riceCookedG * RICE_RAW_BASE / RICE_COOKED_BASE)}g生米</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-stone-400">2种素菜</div>
+                <div class="font-bold text-stone-900 leading-tight">${p.vegs[0].name} ${p.vegs[0].g}g</div>
+                <div class="font-bold text-stone-900 leading-tight">${p.vegs[1].name} ${p.vegs[1].g}g</div>
+              </div>
+            </div>
+            <div class="mt-2 flex items-center justify-between text-[11px] text-stone-500">
+              <span>单盒 <strong class="text-avocado-600">${p.kcal} kcal</strong></span>
+              <span>蛋 ${p.p}g · 碳 ${p.c}g · 脂 ${p.f}g</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 🧊 周末半成品分装清点区
+      const semiToCut = Object.values(order.semiPrepPlan || {}).filter(sp => sp.newCutG > 0);
+      const semiSec = document.getElementById('t2-semi-section');
+      if (semiToCut.length > 0) {
+        semiSec.classList.remove('hidden');
+        document.getElementById('t2-semi-list').innerHTML = semiToCut.map(sp => {
+          const done = !!state.checkedSemi[sp.id];
+          return `
+            <div onclick="toggleSemiCheck('${sp.id}')" class="bg-white rounded-2xl p-3.5 shadow-sm border cursor-pointer flex items-center justify-between gap-2 ${done ? 'border-avocado-200 opacity-55' : 'border-amber-200'}">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${done ? 'bg-avocado-500 border-avocado-500 text-white' : 'border-stone-300'}">${done ? '<span class="text-[10px] font-bold">✓</span>' : ''}</div>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-stone-900">${sp.emoji} ${sp.name.replace('库存', '')} 切分装袋</div>
+                  <div class="text-[11px] text-stone-500 mt-0.5">每${sp.unitLabel} ${sp.unitG}g · 已有库存 ${sp.stockG}g · 本次新切 ${sp.newCutG}g</div>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-xl bg-amber-50 text-amber-800 text-xs font-extrabold shrink-0">${sp.newCutPacks} ${sp.unitLabel}</span>
+            </div>
+          `;
+        }).join('');
+      } else {
+        semiSec.classList.add('hidden');
+      }
+
+      // 每日酸奶碗单份营养卡片
+      const bkEaters = order.members.filter(m => m.bkEnabled);
+      document.getElementById('t2-bk-section').classList.toggle('hidden', bkEaters.length === 0);
+      document.getElementById('t2-bk-cards').innerHTML = bkEaters.map(m => {
+        const n = calcBreakfastNutrition(m);
+        return `
+          <div class="bg-amber-50/75 rounded-2xl p-3 border border-amber-200/80 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="font-bold text-amber-950">${m.name} · 每日酸奶碗</div>
+              <div class="text-[10px] text-amber-800 mt-0.5">酸奶${m.bkChobani}g / 蓝莓${m.bkBlueberry}g / 奇亚籽${m.bkChia}g / 可可${m.bkCocoa}g</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-extrabold text-amber-950">${n.kcal} kcal</div>
+              <div class="text-[10px] text-amber-800">蛋${n.p}g 碳${n.c}g 脂${n.f}g</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setPortionFilter(f) { state.portionFilter = f; renderTab2(); }
+    function togglePortionKeys(keysStr) {
+      const keys = keysStr.split(',').filter(Boolean);
+      const allDone = keys.every(k => !!state.checkedPortions[k]);
+      keys.forEach(k => { state.checkedPortions[k] = !allDone; });
+      saveState(); renderTab2();
+    }
+    function toggleSemiCheck(id) { state.checkedSemi[id] = !state.checkedSemi[id]; saveState(); renderTab2(); }
+
+    /* =========================================================================
+     * 10. TAB 3：整体并行备餐时间线（含半成品切片分装 + 倒计时）
+     * ========================================================================= */
+    function fmtClock(m) { return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
+
+    function buildMasterTimeline(order) {
+      const selected = Object.keys(order.meatSelection)
+        .filter(id => order.meatSelection[id] > 0)
+        .map(id => RECIPES.find(r => r.id === id))
+        .filter(Boolean);
+
+      const stews    = selected.filter(r => r.methodType === 'stew');
+      const airfryer = selected.filter(r => r.methodType === 'airfryer');
+      const boils    = selected.filter(r => r.methodType === 'boil');
+      const pans     = selected.filter(r => r.methodType === 'pan');
+      const nocooks  = selected.filter(r => r.methodType === 'nocook');
+      const semiToCut = Object.values(order.semiPrepPlan || {}).filter(sp => sp.newCutG > 0);
+
+      const steps = [];
+      let cur = 0;
+
+      steps.push({
+        id: 'step_prep', range: `${fmtClock(cur)} - ${fmtClock(cur + 15)}`,
+        tag: '🔪 集中备料与煮饭', tagCls: 'bg-avocado-50 text-avocado-700',
+        title: `淘米下锅（${order.totalRawRiceG}g 生米）+ 盒饭肉类切配腌制`,
+        desc: `按 1500:2520 称取 ${order.totalRawRiceG}g 生米下锅（出熟米 ${order.totalCookedRiceG}g）。同步切配 ${selected.filter(r => r.methodType !== 'nocook').map(r => r.name).join('、') || '主菜'} 并抓匀腌料。`,
+        mins: 0
+      });
+      cur += 15;
+
+      if (stews.length > 0) {
+        const maxStew = Math.max(...stews.map(s => s.cookMins));
+        steps.push({
+          id: 'step_stew', range: `${fmtClock(cur)} - ${fmtClock(cur + 8)}`,
+          tag: '🍲 炖锅挂机', tagCls: 'bg-amber-50 text-amber-800',
+          title: `启动炖锅/慢卤：${stews.map(s => s.name).join('、')}`,
+          desc: `焯水去沫后入炖锅加卤料或咖喱块，小火慢炖约 ${maxStew} 分钟。挂机期间直接进入下一步。`,
+          mins: maxStew
+        });
+        cur += 8;
+      }
+
+      if (semiToCut.length > 0) {
+        const semiDesc = semiToCut.map(sp => `${sp.name.replace('库存', '')} ${sp.newCutPacks}${sp.unitLabel}(${sp.newCutG}g)`).join('；');
+        steps.push({
+          id: 'step_semi_cut', range: `${fmtClock(cur)} - ${fmtClock(cur + 12)}`,
+          tag: '🧊 半成品切片与分装', tagCls: 'bg-sky-50 text-sky-700',
+          title: '利用炖锅/煮饭挂机时间，完成周末肉类切片装袋',
+          desc: `趁肉微冻好切，完成：${semiDesc}。密封平铺放入冷冻室，周末直接取用。`,
+          mins: 0
+        });
+        cur += 12;
+      }
+
+      if (boils.length > 0) {
+        const maxBoil = Math.max(...boils.map(b => b.cookMins));
+        steps.push({
+          id: 'step_boil', range: `${fmtClock(cur)} - ${fmtClock(cur + maxBoil)}`,
+          tag: '♨️ 灶台水煮', tagCls: 'bg-sky-50 text-sky-700',
+          title: `水煮熟化：${boils.map(b => b.name).join('、')}`,
+          desc: `冷水下锅撇沫后小火煮 ${maxBoil} 分钟捞出晾凉切片，期间并行操作空气炸锅。`,
+          mins: maxBoil
+        });
+        cur += Math.min(12, maxBoil);
+      }
+
+      airfryer.forEach((r, idx) => {
+        steps.push({
+          id: `step_af_${r.id}`, range: `${fmtClock(cur)} - ${fmtClock(cur + r.cookMins)}`,
+          tag: `💨 空炸批次 ${idx + 1}`, tagCls: 'bg-coral-50 text-coral-600',
+          title: `${r.emoji} ${r.name}（${r.cookMins} 分钟）`,
+          desc: r.desc,
+          mins: r.cookMins
+        });
+        cur += r.cookMins;
+      });
+
+      if (pans.length > 0) {
+        const panMins = pans.reduce((s, r) => s + r.cookMins, 0);
+        steps.push({
+          id: 'step_pan', range: `${fmtClock(cur)} - ${fmtClock(cur + panMins)}`,
+          tag: '🍳 平底锅快手', tagCls: 'bg-rose-50 text-rose-700',
+          title: `快炒/干煎：${pans.map(r => r.name).join('、')}`,
+          desc: `依次快速完成平底锅煎炒（共约 ${panMins} 分钟），出锅平铺散热。`,
+          mins: panMins
+        });
+        cur += panMins;
+      }
+
+      steps.push({
+        id: 'step_veg_tuna', range: `${fmtClock(cur)} - ${fmtClock(cur + 10)}`,
+        tag: '🥗 素菜与免开火拌料', tagCls: 'bg-avocado-50 text-avocado-700',
+        title: `${nocooks.length ? '拆罐拌金枪鱼 + ' : ''}3种冷冻素菜集中调味`,
+        desc: `${nocooks.length ? `Aldi Portview 485g 金枪鱼彻底沥干拌酱（${nocooks.map(n => n.name).join('、')}）；` : ''}将 Aldi 冷冻西蓝花与四季豆加少量油盐蒜粉拌匀；拆开 Coles 地中海烤蔬菜备用。`,
+        mins: 0
+      });
+      cur += 10;
+
+      steps.push({
+        id: 'step_pack', range: `${fmtClock(cur)} - ${fmtClock(cur + 15)}`,
+        tag: '⚖️ 称重流水线分装', tagCls: 'bg-purple-50 text-purple-700',
+        title: `对照「分装营养」表装盒（共 ${order.totalBoxes} 盒）`,
+        desc: `米饭打散、卤肉切片。按同配比合并表高效称重入盒，晾凉密封，近3天冷藏、其余冷冻。`,
+        mins: 0
+      });
+      cur += 15;
+
+      return { steps, totalMins: cur };
+    }
+
+    function renderTab3() {
+      const empty = document.getElementById('t3-empty');
+      const body = document.getElementById('t3-body');
+      if (!state.activeOrder || (state.activeOrder.totalMeals === 0 && Object.values(state.activeOrder.semiPrepPlan || {}).every(x => x.newCutG === 0))) {
+        empty.classList.remove('hidden'); body.classList.add('hidden'); return;
+      }
+      empty.classList.add('hidden'); body.classList.remove('hidden');
+
+      const { steps, totalMins } = buildMasterTimeline(state.activeOrder);
+      const done = steps.filter(s => state.checkedTimeline[s.id]).length;
+      const pct = steps.length ? Math.round(done / steps.length * 100) : 0;
+
+      document.getElementById('t3-est-time').textContent = `预计总耗时约 ${totalMins} 分钟 · 共 ${steps.length} 个并行阶段`;
+      document.getElementById('t3-pct').textContent = `${pct}%`;
+      document.getElementById('t3-bar').style.width = `${pct}%`;
+
+      document.getElementById('t3-timeline-nodes').innerHTML = steps.map(s => {
+        const isDone = !!state.checkedTimeline[s.id];
+        let timerHtml = '';
+        if (s.mins > 0) {
+          const t = timers[s.id] || { rem: s.mins * 60, total: s.mins * 60, running: false };
+          const mm = String(Math.floor(t.rem / 60)).padStart(2, '0');
+          const ss = String(t.rem % 60).padStart(2, '0');
+          timerHtml = `
+            <div class="mt-2.5 pt-2.5 border-t border-stone-100 flex items-center justify-between">
+              <span id="tm-${s.id}" class="font-mono text-sm font-bold ${t.running ? 'text-coral-600' : 'text-stone-800'}">⏱️ ${mm}:${ss}</span>
+              <div class="flex gap-1.5">
+                <button onclick="toggleTimer('${s.id}', ${s.mins})" class="px-3 py-1 rounded-lg text-[11px] font-bold ${t.running ? 'bg-amber-100 text-amber-800' : 'bg-avocado-500 text-white'}">${t.running ? '暂停' : '开始'}</button>
+                <button onclick="resetTimer('${s.id}', ${s.mins})" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-stone-100 text-stone-600">重置</button>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="relative pl-5">
+            <div class="absolute -left-[9px] top-4 w-4 h-4 rounded-full border-2 flex items-center justify-center text-[9px] z-10 ${isDone ? 'bg-avocado-500 border-avocado-500 text-white' : 'bg-white border-avocado-500'}">${isDone ? '✓' : ''}</div>
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border ${isDone ? 'border-avocado-200 opacity-60' : 'border-stone-200/70'}">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-mono text-[11px] font-bold bg-warmbg px-2 py-0.5 rounded-md">${s.range}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${s.tagCls}">${s.tag}</span>
+                </div>
+                <button onclick="toggleTimeline('${s.id}')" class="w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${isDone ? 'bg-avocado-500 border-avocado-500 text-white' : 'border-stone-300'}">${isDone ? '<span class="text-[10px] font-bold">✓</span>' : ''}</button>
+              </div>
+              <h3 class="text-xs font-bold text-stone-900 mt-2 ${isDone ? 'line-through' : ''}">${s.title}</h3>
+              <p class="text-[11px] text-stone-600 mt-1 leading-relaxed">${s.desc}</p>
+              ${timerHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleTimeline(id) { state.checkedTimeline[id] = !state.checkedTimeline[id]; saveState(); renderTab3(); }
+
+    function playChime() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new Ctx();
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(520, ctx.currentTime + 0.45);
+        gain.gain.setValueAtTime(0.25, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.5);
+      } catch (e) {}
+    }
+
+    function toggleTimer(id, mins) {
+      if (!timers[id]) timers[id] = { rem: mins * 60, total: mins * 60, running: false, handle: null };
+      const t = timers[id];
+      if (t.running) { clearInterval(t.handle); t.running = false; }
+      else {
+        if (t.rem <= 0) t.rem = t.total;
+        t.running = true;
+        t.handle = setInterval(() => {
+          t.rem--;
+          const el = document.getElementById(`tm-${id}`);
+          if (el) el.textContent = `⏱️ ${String(Math.floor(t.rem / 60)).padStart(2, '0')}:${String(t.rem % 60).padStart(2, '0')}`;
+          if (t.rem <= 0) { clearInterval(t.handle); t.running = false; playChime(); showToast('⏰ 倒计时结束！'); renderTab3(); }
+        }, 1000);
+      }
+      renderTab3();
+    }
+
+    function resetTimer(id, mins) {
+      if (timers[id]) clearInterval(timers[id].handle);
+      timers[id] = { rem: mins * 60, total: mins * 60, running: false, handle: null };
+      renderTab3();
+    }
+
+    /* =========================================================================
+     * 11. TAB 4：人员设定
+     * ========================================================================= */
+    function renderTab4() {
+      document.getElementById('t4-members-list').innerHTML = state.members.map(m => {
+        const bkNut = calcBreakfastNutrition(m);
+        return `
+          <div onclick="openMemberModal('${m.id}')" class="bg-white rounded-2xl p-3.5 shadow-sm border border-stone-200/70 cursor-pointer active:scale-[0.99] transition">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-full bg-avocado-50 text-avocado-700 font-bold text-xs flex items-center justify-center">${m.name.slice(0, 1)}</span>
+                <div>
+                  <span class="text-sm font-bold text-stone-900">${m.name}</span>
+                  ${m.avoid ? `<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 font-semibold">忌口：${m.avoid}</span>` : ''}
+                </div>
+              </div>
+              <span class="text-xs font-bold text-avocado-600">编辑 ›</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 mt-3 text-center bg-warmbg rounded-xl p-2 text-xs">
+              <div><div class="text-[10px] text-stone-400">生肉/沥水</div><div class="font-bold text-stone-900">${m.meatG}g</div></div>
+              <div><div class="text-[10px] text-stone-400">蔬菜(双素)</div><div class="font-bold text-stone-900">${m.vegG}g</div></div>
+              <div><div class="text-[10px] text-stone-400">熟米饭</div><div class="font-bold text-stone-900">${m.riceG}g</div></div>
+            </div>
+            <div class="mt-2.5 pt-2 border-t border-stone-100 flex items-center justify-between text-[11px]">
+              ${m.bkEnabled ? `
+                <span class="text-amber-800 font-semibold">🥣 早餐：酸奶${m.bkChobani}g / 蓝莓${m.bkBlueberry}g / 奇亚籽${m.bkChia}g / 可可${m.bkCocoa}g</span>
+                <span class="shrink-0 ml-2 font-bold text-amber-700">${bkNut.kcal}kcal</span>
+              ` : `<span class="text-stone-400">🥣 早餐酸奶碗：已关闭</span><span class="text-avocado-600 font-semibold">点击开启</span>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openMemberModal(id) {
+      editingMemberId = id;
+      const m = id ? state.members.find(x => x.id === id) : { name: '', avoid: '', meatG: 120, vegG: 150, riceG: 150, bkEnabled: true, bkChobani: 200, bkCocoa: 5, bkChia: 10, bkBlueberry: 30 };
+      document.getElementById('mm-title').textContent = id ? '编辑成员' : '新增成员';
+      document.getElementById('mm-name').value = m.name;
+      document.getElementById('mm-avoid').value = m.avoid || '';
+      document.getElementById('mm-meat').value = m.meatG;
+      document.getElementById('mm-veg').value = m.vegG;
+      document.getElementById('mm-rice').value = m.riceG;
+      document.getElementById('mm-bk-on').checked = !!m.bkEnabled;
+      document.getElementById('mm-chobani').value = m.bkChobani || 200;
+      document.getElementById('mm-blueberry').value = m.bkBlueberry || 30;
+      document.getElementById('mm-chia').value = m.bkChia || 10;
+      document.getElementById('mm-cocoa').value = m.bkCocoa || 5;
+
+      document.getElementById('mm-btn-delete').classList.toggle('hidden', !id || state.members.length <= 1);
+      toggleMemberBkFields();
+      const modal = document.getElementById('modal-member');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+
+    function closeMemberModal() {
+      const m = document.getElementById('modal-member');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    function toggleMemberBkFields() {
+      const on = document.getElementById('mm-bk-on').checked;
+      document.getElementById('mm-bk-fields').classList.toggle('hidden', !on);
+      if (on) updateBkPreview();
+    }
+
+    function updateBkPreview() {
+      const nut = calcBreakfastNutrition({
+        bkEnabled: true,
+        bkChobani: Number(document.getElementById('mm-chobani').value) || 0,
+        bkBlueberry: Number(document.getElementById('mm-blueberry').value) || 0,
+        bkChia: Number(document.getElementById('mm-chia').value) || 0,
+        bkCocoa: Number(document.getElementById('mm-cocoa').value) || 0,
+      });
+      document.getElementById('mm-bk-preview').innerHTML = `单碗营养：<strong>${nut.kcal} kcal</strong> · 蛋 <strong>${nut.p}g</strong> · 碳 ${nut.c}g · 脂 ${nut.f}g`;
+    }
+
+    function saveMemberForm() {
+      const bkOn = document.getElementById('mm-bk-on').checked;
+      const obj = {
+        id: editingMemberId || ('m_' + Date.now()),
+        name: document.getElementById('mm-name').value.trim() || '新成员',
+        avoid: document.getElementById('mm-avoid').value.trim(),
+        meatG: Math.max(0, Math.round(Number(document.getElementById('mm-meat').value) || 0)),
+        vegG:  Math.max(0, Math.round(Number(document.getElementById('mm-veg').value) || 0)),
+        riceG: Math.max(0, Math.round(Number(document.getElementById('mm-rice').value) || 0)),
+        bkEnabled: bkOn,
+        bkChobani:   bkOn ? Math.max(0, Math.round(Number(document.getElementById('mm-chobani').value) || 0)) : 0,
+        bkBlueberry: bkOn ? Math.max(0, Math.round(Number(document.getElementById('mm-blueberry').value) || 0)) : 0,
+        bkChia:      bkOn ? Math.max(0, Math.round(Number(document.getElementById('mm-chia').value) || 0)) : 0,
+        bkCocoa:     bkOn ? Math.max(0, Math.round(Number(document.getElementById('mm-cocoa').value) || 0)) : 0,
+      };
+      if (editingMemberId) {
+        const idx = state.members.findIndex(x => x.id === editingMemberId);
+        if (idx >= 0) state.members[idx] = obj;
+      } else { state.members.push(obj); }
+      saveState(); closeMemberModal(); renderTab4(); showToast('已保存成员设定');
+    }
+
+    function deleteEditingMember() {
+      if (state.members.length <= 1) return;
+      state.members = state.members.filter(x => x.id !== editingMemberId);
+      saveState(); closeMemberModal(); renderTab4(); showToast('已删除成员');
+    }
+
+    /* =========================================================================
+     * 12. TAB 5：历史记录与消费统计
+     * ========================================================================= */
+    function renderTab5() {
+      const committed = state.history.filter(h => h.stockCommitted);
+      const totalSpent = committed.reduce((s, h) => s + (Number(h.actualTotal) || 0), 0);
+      const avgSpent = committed.length > 0 ? totalSpent / committed.length : 0;
+
+      document.getElementById('t5-stat-total').textContent = fmtMoney(totalSpent);
+      document.getElementById('t5-stat-count').textContent = `${state.history.length} 次`;
+      document.getElementById('t5-stat-avg').textContent = fmtMoney(avgSpent);
+
+      const empty = document.getElementById('t5-empty');
+      const list = document.getElementById('t5-history-list');
+      if (state.history.length === 0) { empty.classList.remove('hidden'); list.innerHTML = ''; return; }
+      empty.classList.add('hidden');
+
+      list.innerHTML = state.history.map((h, idx) => {
+        const flexStr = (h.flexSummary || []).map(f => `${f.emoji}${f.name.split('（')[0]}×${f.count}`).join('、');
+        const perBox = h.totalBoxes > 0 ? ((h.stockCommitted ? h.actualTotal : h.estimatedTotal) / h.totalBoxes) : 0;
+        const costTag = h.stockCommitted
+          ? `<span class="text-xs font-extrabold text-avocado-700 bg-avocado-50 px-2.5 py-1 rounded-xl">实付 ${fmtMoney(h.actualTotal)}</span>`
+          : `<span class="text-[11px] font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-xl">预估 ${fmtMoney(h.estimatedTotal)}</span>`;
+
+        return `
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-stone-200/70 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-stone-900">📅 ${h.createdAt}</span>
+              ${costTag}
+            </div>
+            <div class="text-[11px] text-stone-600 space-y-1 leading-relaxed">
+              <div>🍱 盒饭 ${h.totalBoxes}盒 (均摊 ${fmtMoney(perBox)}/盒) · 🥣 早餐 ${h.breakfastDays}天</div>
+              ${flexStr ? `<div class="truncate">🔥 灵活餐：${flexStr}</div>` : ''}
+            </div>
+            <div class="pt-2 border-t border-stone-100 flex items-center gap-2">
+              <button onclick="openHistoryModal(${idx})" class="flex-1 py-2 rounded-xl bg-warmbg text-stone-800 text-xs font-bold active:scale-95">账单与详情</button>
+              <button onclick="reuseHistory(${idx})" class="flex-1 py-2 rounded-xl bg-avocado-50 text-avocado-700 text-xs font-bold active:scale-95">🔄 复用菜单</button>
+              <button onclick="deleteHistory(${idx})" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold active:scale-95">删除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openHistoryModal(idx) {
+      const h = state.history[idx];
+      if (!h) return;
+
+      document.getElementById('hm-title').textContent = `历史账单 · ${h.totalBoxes}盒`;
+      document.getElementById('hm-sub').textContent = `${h.createdAt} · 灵活餐 ${h.totalFlexMeals || 0} 顿 · ${h.stockCommitted ? `实付 ${fmtMoney(h.actualTotal)}` : `预估 ${fmtMoney(h.estimatedTotal)}`}`;
+
+      const catSums = { meat: 0, veg: 0, breakfast: 0, seasoning: 0 };
+      const snap = h.purchasedSnapshot || {};
+      (h.groceryItems || []).forEach(it => {
+        const paid = snap[it.ingId] ? (Number(snap[it.ingId].paidPrice) || 0) : 0;
+        if (it.category === 'meat') catSums.meat += paid;
+        else if (it.category === 'veg') catSums.veg += paid;
+        else if (it.category === 'breakfast') catSums.breakfast += paid;
+        else catSums.seasoning += paid;
+      });
+      const perBoxEst = h.totalBoxes > 0 ? ((h.stockCommitted ? h.actualTotal : h.estimatedTotal) / h.totalBoxes) : 0;
+
+      const billRows = (h.groceryItems || []).map(it => {
+        const rec = snap[it.ingId];
+        const boughtG = rec ? rec.boughtG : 0;
+        const paid = rec ? rec.paidPrice : 0;
+        return `
+          <div class="bg-white rounded-xl p-2.5 border border-stone-100 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="font-bold text-stone-900 truncate">${it.name}</div>
+              <div class="text-[10px] text-stone-400">需求 ${it.needed}g · 实买 ${boughtG}g</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <span class="text-[11px] font-bold text-stone-500">$</span>
+              <input type="number" step="0.01" min="0" value="${Number(paid).toFixed(2)}" onchange="updateHistoryItemPrice(${idx}, '${it.ingId}', this.value)" class="w-16 text-right text-xs font-extrabold bg-warmbg border border-stone-200 rounded-lg px-1.5 py-1" />
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const flexHtml = (h.flexSummary || []).map(f => `
+        <div class="bg-white rounded-xl p-2.5 border border-stone-100 flex justify-between text-xs">
+          <span class="font-bold text-stone-800">${f.emoji} ${f.name}</span>
+          <span class="text-amber-800 font-bold">${f.count}顿${f.meatNeedG ? ` (${f.meatNeedG}g)` : ''}</span>
+        </div>
+      `).join('');
+
+      const portHtml = mergePortions(h.portions || []).map(p => {
+        const isMerged = p.memberNames.length > 1;
+        return `
+          <div class="bg-white rounded-xl p-2.5 border border-stone-100 text-[11px]">
+            <div class="flex justify-between items-center gap-2 font-bold text-stone-900">
+              <span class="truncate">${p.emoji} ${p.recipeName} · ${p.memberNames.join(' + ')}${isMerged ? ` (${p.memberNames.length}人合并)` : ''}</span>
+              <span class="text-coral-600 shrink-0">${p.totalBoxes}盒 · ${p.kcal}kcal</span>
+            </div>
+            <div class="text-stone-500 mt-1">每盒：肉 ${p.rawMeatG}g · 熟米 ${p.riceCookedG}g · ${p.vegs[0].name} ${p.vegs[0].g}g + ${p.vegs[1].name} ${p.vegs[1].g}g</div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('hm-body').innerHTML = `
+        <div class="bg-white rounded-2xl p-3.5 border border-stone-200/70 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-stone-900">💰 分类花费小计</span>
+            <span class="text-xs font-extrabold text-avocado-600">均摊约 ${fmtMoney(perBoxEst)}/盒</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-warmbg rounded-xl p-2 flex justify-between"><span class="text-stone-500">🥩 肉类</span><strong>${fmtMoney(catSums.meat)}</strong></div>
+            <div class="bg-warmbg rounded-xl p-2 flex justify-between"><span class="text-stone-500">🥦 素菜</span><strong>${fmtMoney(catSums.veg)}</strong></div>
+            <div class="bg-warmbg rounded-xl p-2 flex justify-between"><span class="text-stone-500">🥣 早餐</span><strong>${fmtMoney(catSums.breakfast)}</strong></div>
+            <div class="bg-warmbg rounded-xl p-2 flex justify-between"><span class="text-stone-500">🧂 主食调料</span><strong>${fmtMoney(catSums.seasoning)}</strong></div>
+          </div>
+        </div>
+        ${flexHtml ? `<div><h4 class="text-xs font-bold text-stone-500 mb-1.5">🔥 当次周末灵活餐明细</h4><div class="space-y-1.5">${flexHtml}</div></div>` : ''}
+        <div>
+          <h4 class="text-xs font-bold text-stone-500 mb-1.5">🧾 逐项实付明细（可直接修改金额补录）</h4>
+          <div class="space-y-1.5">${billRows}</div>
+        </div>
+        <div>
+          <h4 class="text-xs font-bold text-stone-500 mb-1.5">🍱 当次分装快照（同配比合并）</h4>
+          <div class="space-y-1.5">${portHtml || '<div class="text-xs text-stone-400">无盒饭分装</div>'}</div>
+        </div>
+      `;
+      document.getElementById('modal-history').classList.remove('hidden');
+    }
+
+    function updateHistoryItemPrice(histIdx, ingId, val) {
+      const h = state.history[histIdx];
+      if (!h) return;
+      if (!h.purchasedSnapshot) h.purchasedSnapshot = {};
+      const num = Number(Math.max(0, Number(val) || 0).toFixed(2));
+      const oldRec = h.purchasedSnapshot[ingId] || { boughtG: 0, paidPrice: 0 };
+      h.purchasedSnapshot[ingId] = { boughtG: oldRec.boughtG, paidPrice: num };
+      h.actualTotal = Number(Object.values(h.purchasedSnapshot).reduce((s, x) => s + (Number(x.paidPrice) || 0), 0).toFixed(2));
+      h.stockCommitted = true;
+      saveState(); renderTab5(); openHistoryModal(histIdx);
+      showToast('已更新该项历史金额');
+    }
+
+    function closeHistoryModal() { document.getElementById('modal-history').classList.add('hidden'); }
+
+    function reuseHistory(idx) {
+      const h = state.history[idx];
+      if (!h) return;
+      state.meatSelection = { ...h.meatSelection };
+      state.vegAssignment = JSON.parse(JSON.stringify(h.vegAssignment || {}));
+      if (h.flexSelection) state.flexSelection = JSON.parse(JSON.stringify(h.flexSelection));
+      state.breakfastDays = h.breakfastDays ?? 14;
+      syncVegAssignment(false);
+      saveState(); switchTab(1);
+      showToast('🔄 已复用该历史菜单与灵活餐');
+    }
+
+    function deleteHistory(idx) {
+      openDialog('🗑️', '删除此条历史记录？', '删除后无法恢复，不影响当前库存。', [
+        { label: '取消', primary: false, action: closeDialog },
+        { label: '确认删除', primary: true, action: () => {
+          state.history.splice(idx, 1); saveState(); renderTab5(); closeDialog();
+          showToast('已删除历史记录');
+        }}
+      ]);
+    }
+
+    /* =========================================================================
+     * 13. 📦 库存与单价管理（含 3 种周末半成品库存与一键划转）
+     * ========================================================================= */
+    function openInventoryModal() {
+      document.getElementById('modal-inventory').classList.remove('hidden');
+      renderInventoryList();
+      requestAnimationFrame(() => {
+        const s = document.getElementById('sheet-inventory');
+        s.classList.remove('sheet-closed'); s.classList.add('sheet-open');
+      });
+    }
+
+    function closeInventoryModal() {
+      const s = document.getElementById('sheet-inventory');
+      s.classList.remove('sheet-open'); s.classList.add('sheet-closed');
+      setTimeout(() => document.getElementById('modal-inventory').classList.add('hidden'), 260);
+    }
+
+    function transferRawToSemi(rawId, semiId, packs) {
+      const sd = SEMI_DEFS[semiId];
+      if (!sd) return;
+      const needG = packs * sd.unitG;
+      const curRaw = Math.round(state.inventory[rawId] || 0);
+      if (curRaw < needG) {
+        showToast(`生肉库存不足 ${needG}g（当前仅剩 ${curRaw}g）`);
+        return;
+      }
+      const nextRaw = curRaw - needG;
+      if (nextRaw > 0) state.inventory[rawId] = nextRaw;
+      else delete state.inventory[rawId];
+      state.semiInventory[semiId] = Math.round(state.semiInventory[semiId] || 0) + needG;
+      saveState();
+      updateInventoryBadge();
+      if (!document.getElementById('modal-inventory').classList.contains('hidden')) renderInventoryList();
+      if (state.activeTab === 1) renderTab1();
+      showToast(`✅ 已划转 ${needG}g 至 ${sd.name}（+${packs}${sd.unitLabel}）`);
+    }
+
+    function setSemiStockByPacks(semiId, packsVal) {
+      const sd = SEMI_DEFS[semiId];
+      const packs = Math.max(0, Math.round(Number(packsVal) || 0));
+      state.semiInventory[semiId] = packs * sd.unitG;
+      saveState(); updateInventoryBadge(); renderInventoryList();
+      if (state.activeTab === 1) renderTab1();
+    }
+
+    function setSemiStockByGrams(semiId, gramsVal) {
+      state.semiInventory[semiId] = Math.max(0, Math.round(Number(gramsVal) || 0));
+      saveState(); updateInventoryBadge(); renderInventoryList();
+      if (state.activeTab === 1) renderTab1();
+    }
+
+    function renderInventoryList() {
+      const onlyNonZero = document.getElementById('inv-only-nonzero').checked;
+      const rawBeef = Math.round(state.inventory.beef || 0);
+      const rawLamb = Math.round(state.inventory.lamb || 0);
+
+      // 区块 1：🧊 周末/半成品分装库存（3 种）
+      let html = `
+        <div class="bg-sky-50/70 rounded-2xl p-3.5 border border-sky-200/80 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-sky-950">🧊 周末/半成品分装库存</span>
+            <span class="text-[10px] font-bold text-sky-700">支持份数/克数双编辑</span>
+          </div>
+          ${Object.values(SEMI_DEFS).map(sd => {
+            const g = Math.round(state.semiInventory[sd.id] || 0);
+            const packs = Math.floor(g / sd.unitG);
+            return `
+              <div class="bg-white rounded-xl p-2.5 border border-sky-100 space-y-2">
+                <div>
+                  <div class="text-xs font-bold text-stone-900">${sd.emoji} ${sd.name}</div>
+                  <div class="text-[10px] text-stone-400">${sd.desc}</div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="bg-warmbg rounded-lg px-2 py-1 flex items-center justify-between">
+                    <span class="text-[10px] text-stone-500">${sd.unitLabel}数(${sd.unitG}g)</span>
+                    <input type="number" min="0" value="${packs}" onchange="setSemiStockByPacks('${sd.id}', this.value)" class="w-14 text-right text-xs font-extrabold bg-white border border-stone-200 rounded px-1.5 py-0.5" />
+                  </div>
+                  <div class="bg-warmbg rounded-lg px-2 py-1 flex items-center justify-between">
+                    <span class="text-[10px] text-stone-500">总克数(g)</span>
+                    <input type="number" min="0" step="50" value="${g}" onchange="setSemiStockByGrams('${sd.id}', this.value)" class="w-16 text-right text-xs font-extrabold bg-white border border-stone-200 rounded px-1.5 py-0.5" />
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+
+          <!-- 生肉快捷划转工具 -->
+          <div class="pt-2 border-t border-sky-200/70 space-y-1.5">
+            <div class="text-[10px] font-bold text-sky-900">⚡ 生肉库存一键划转（当前生牛肉 ${rawBeef}g · 生羊肉 ${rawLamb}g）</div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="transferRawToSemi('beef','semi_beef_roll',1)" class="px-2 py-1 rounded-lg bg-white border border-sky-200 text-[10px] font-bold text-sky-900 active:scale-95">生牛肉 → +1份牛肉卷(100g)</button>
+              <button onclick="transferRawToSemi('beef','semi_beef_bbq',1)" class="px-2 py-1 rounded-lg bg-white border border-sky-200 text-[10px] font-bold text-sky-900 active:scale-95">生牛肉 → +1份烤肉片(500g)</button>
+              <button onclick="transferRawToSemi('lamb','semi_lamb_pack',1)" class="px-2 py-1 rounded-lg bg-white border border-sky-200 text-[10px] font-bold text-sky-900 active:scale-95">生羊肉 → +1包散装羊肉(100g)</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // 区块 2：常规食材库存与默认单价
+      const catGroups = [
+        { key: 'meat', title: '🥩 肉类主蛋白（生鲜）' },
+        { key: 'veg', title: '🥦 专属素菜 (3种)' },
+        { key: 'breakfast', title: '🥣 每日早餐酸奶碗' },
+        { key: 'staple', title: '🍚 主食' },
+        { key: 'seasoning', title: '🧂 常用调料与底料' },
+      ];
+
+      catGroups.forEach(g => {
+        const items = Object.values(INGREDIENTS).filter(i => i.category === g.key && (!onlyNonZero || (state.inventory[i.id] || 0) > 0));
+        if (items.length === 0) return;
+        html += `<div class="text-[11px] font-bold text-stone-500 px-1 pt-1">${g.title}</div>`;
+        html += items.map(i => {
+          const stock = Math.round(state.inventory[i.id] || 0);
+          const price = getUnitPrice(i.id);
+          const specText = i.unitType === 'loose_kg'
+            ? (i.refNote || '散称按 kg 定价')
+            : (i.drainedWeightG ? `${i.packWeightG}g/${i.unitLabel} (沥水净${i.drainedWeightG}g)` : `${i.packWeightG}g/${i.unitLabel}`);
+          return `
+            <div class="bg-white rounded-2xl p-3 border border-stone-200/70 space-y-2">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-stone-900">${i.name}</div>
+                <div class="text-[10px] text-stone-400 mt-0.5">${specText}</div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="bg-warmbg rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-1">
+                  <span class="text-[10px] text-stone-500 shrink-0">库存(g)</span>
+                  <input type="number" min="0" value="${stock}" onchange="setInvStock('${i.id}', this.value)" class="w-16 text-right text-xs font-extrabold bg-white border border-stone-200 rounded-lg px-1.5 py-0.5" />
+                </div>
+                <div class="bg-amber-50/70 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-1">
+                  <span class="text-[10px] text-amber-800 shrink-0">$/${i.unitLabel}</span>
+                  <input type="number" min="0" step="0.01" value="${price.toFixed(2)}" onchange="setDefaultPrice('${i.id}', this.value)" class="w-16 text-right text-xs font-extrabold bg-white border border-amber-200 rounded-lg px-1.5 py-0.5 text-amber-950" />
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      });
+
+      document.getElementById('inventory-list').innerHTML = html;
+    }
+
+    function setInvStock(id, val) {
+      const next = Math.max(0, Math.round(Number(val) || 0));
+      if (next === 0) delete state.inventory[id]; else state.inventory[id] = next;
+      saveState(); updateInventoryBadge();
+    }
+
+    function setDefaultPrice(id, val) {
+      state.customPrices[id] = Number(Math.max(0, Number(val) || 0).toFixed(2));
+      saveState(); showToast('已更新默认单价');
+    }
+
+    function confirmResetDefaultPrices() {
+      openDialog('💵', '恢复出厂默认单价？', '所有自定义单价将恢复为澳洲超市参考价，不影响历史账单。', [
+        { label: '取消', primary: false, action: closeDialog },
+        { label: '确认恢复', primary: true, action: () => {
+          state.customPrices = {}; saveState(); renderInventoryList(); closeDialog();
+          showToast('已恢复全部默认单价');
+        }}
+      ]);
+    }
+
+    function confirmResetInventory() {
+      openDialog('🧹', '一键清零全部库存？', '包括生鲜食材库存和 3 种半成品分装库存都将归 0。', [
+        { label: '取消', primary: false, action: closeDialog },
+        { label: '确认清零', primary: true, action: () => {
+          state.inventory = {};
+          state.semiInventory = { semi_beef_roll: 0, semi_beef_bbq: 0, semi_lamb_pack: 0 };
+          saveState(); updateInventoryBadge(); renderInventoryList(); closeDialog();
+          if (state.activeTab === 1) renderTab1();
+          showToast('已清零全部库存');
+        }}
+      ]);
+    }
+
+    function updateInventoryBadge() {
+      const cnt1 = Object.values(state.inventory).filter(v => v > 0).length;
+      const cnt2 = Object.values(state.semiInventory || {}).filter(v => v > 0).length;
+      const tot = cnt1 + cnt2;
+      const b = document.getElementById('inventory-badge');
+      b.textContent = tot;
+      b.classList.toggle('hidden', tot === 0);
+    }
+
+    /* =========================================================================
+     * 14. 通用弹窗与 Toast
+     * ========================================================================= */
+    function openDialog(icon, title, msg, actions) {
+      document.getElementById('dlg-icon').textContent = icon;
+      document.getElementById('dlg-title').textContent = title;
+      document.getElementById('dlg-msg').textContent = msg;
+      const el = document.getElementById('dlg-actions');
+      el.innerHTML = '';
+      actions.forEach(a => {
+        const btn = document.createElement('button');
+        btn.className = a.primary
+          ? 'flex-1 py-2.5 rounded-xl bg-avocado-500 text-white text-xs font-bold active:scale-95'
+          : 'flex-1 py-2.5 rounded-xl bg-stone-100 text-stone-600 text-xs font-bold active:scale-95';
+        btn.textContent = a.label;
+        btn.onclick = a.action;
+        el.appendChild(btn);
+      });
+      const d = document.getElementById('custom-dialog');
+      d.classList.remove('hidden'); d.classList.add('flex');
+    }
+
+    function closeDialog() {
+      const d = document.getElementById('custom-dialog');
+      d.classList.add('hidden'); d.classList.remove('flex');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.add('hidden'), 2500);
+    }
+
+    /* =========================================================================
+     * 15. 启动初始化
+     * ========================================================================= */
+    window.onload = function () {
+      loadState();
+      updateInventoryBadge();
+      updateSyncBadgeUI();
+      switchTab(state.activeTab || 1);
+    };
+  </script>
+</body>
+</html>
