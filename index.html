@@ -68,6 +68,11 @@
     .subbar {
       padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
+    .date-edit-btn {
+      border: 1px dashed var(--primary-bd); background: rgba(255,255,255,0.75); color: var(--text);
+      border-radius: 9px; padding: 3px 8px; font-size: 13px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 4px; text-align: left;
+    }
     .tabs {
       padding: 0 12px 9px;
       display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
@@ -387,13 +392,29 @@
       };
 
       // =====================================================================
-      // 2. HELPERS & ERROR RECOVERY
+      // 2. HELPERS & ERROR RECOVERY (100% TIMEZONE-SAFE DATE MATH)
       // =====================================================================
       const $ = id => document.getElementById(id);
       const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
       const fmt1 = n => Number(Number(n || 0).toFixed(1)).toString();
-      const todayISO = (off = 0) => { const d = new Date(); d.setDate(d.getDate() + off); return d.toISOString().slice(0, 10); };
-      const diffDays = (a, b) => Math.max(1, Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000) + 1);
+      const fmtDateParts = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const todayISO = (off = 0) => {
+        const now = new Date();
+        const dt = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + off));
+        return fmtDateParts(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+      };
+      const addDaysISO = (iso, delta) => {
+        const base = (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)) ? iso : todayISO(0);
+        const [y, m, d] = base.split('-').map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d + delta));
+        return fmtDateParts(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+      };
+      const diffDays = (a, b) => {
+        if (!a || !b) return 1;
+        const [y1, m1, d1] = a.split('-').map(Number);
+        const [y2, m2, d2] = b.split('-').map(Number);
+        return Math.max(1, Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000) + 1);
+      };
       const fmtRange = (a, b) => {
         const p = (a || '').split('-'), q = (b || '').split('-');
         return (p.length === 3 && q.length === 3) ? `${+p[1]}月${+p[2]}日 – ${+q[1]}月${+q[2]}日` : '未设日期';
@@ -479,6 +500,7 @@
           archived: false,
           archivedAt: null,
           snapshot: null,
+          deducted: null,
           sel: { ...sel },
           vegMap: JSON.parse(JSON.stringify(vegMap)),
           flex: {
@@ -642,6 +664,7 @@
             archived: !!c.archived,
             archivedAt: c.archivedAt || null,
             snapshot,
+            deducted: c.deducted || null,
             sel, vegMap, bought,
             flex: {
               flex_bbq: Number(of.flex_bbq || 0),
@@ -1017,12 +1040,14 @@
             subwrap.style.display = 'block';
             subbar.innerHTML = `
               <div class="flex" style="flex:1;min-width:0">
-                <b style="font-size:13px">📅 ${fmtRange(c.start, c.end)} (${c.days}天)</b>
+                ${c.archived
+                  ? `<b style="font-size:13px">📅 ${fmtRange(c.start, c.end)} (${c.days}天)</b>`
+                  : `<button type="button" class="date-edit-btn" onclick="APP.openModal('edit_date','${c.id}')">📅 ${fmtRange(c.start, c.end)} (${c.days}天) ✏️</button>`}
                 <span class="tag ${c.archived ? 'w' : (st.allDone ? 'g' : '')}">${c.archived ? '🔒 已归档·只读' : (st.allDone ? '✓ 全部就绪' : '进行中')}</span>
               </div>
               <div class="flex">
                 ${c.archived
-                  ? `<button type="button" class="btn xs soft" onclick="APP.cloneCycle('${c.id}')">📋 复用新建</button>`
+                  ? `<button type="button" class="btn xs ghost" onclick="APP.openModal('unarchive','${c.id}')">↩️ 反归档</button><button type="button" class="btn xs soft" onclick="APP.cloneCycle('${c.id}')">📋 复用新建</button>`
                   : `<button type="button" class="btn xs ${st.allDone ? '' : 'soft'}" onclick="APP.tryArchive('${c.id}')">📦 归档</button>`}
               </div>`;
 
@@ -1079,7 +1104,7 @@
               <div class="flex">
                 <button type="button" class="btn xs ghost" onclick="APP.openCycle('${c.id}')">进入 ›</button>
                 ${c.archived
-                  ? `<button type="button" class="btn xs soft" onclick="APP.cloneCycle('${c.id}')">📋 复用新建</button>`
+                  ? `<button type="button" class="btn xs ghost" onclick="APP.openModal('unarchive','${c.id}')">↩️ 反归档</button><button type="button" class="btn xs soft" onclick="APP.cloneCycle('${c.id}')">📋 复用新建</button>`
                   : `<button type="button" class="btn xs ${st.allDone ? '' : 'soft'}" onclick="APP.tryArchive('${c.id}')">📦 归档</button>`}
                 <button type="button" class="btn xs red" onclick="APP.deleteCycle('${c.id}')">🗑️</button>
               </div>
@@ -1402,7 +1427,7 @@
       }
 
       // =====================================================================
-      // 7. MODALS (NEW, BUY, ARCHIVE WARNING, RECIPE, INVENTORY, PERSONNEL, SYNC)
+      // 7. MODALS (NEW, EDIT_DATE, UNARCHIVE, BUY, ARCHIVE WARNING, REC, INV, MEM, SYNC)
       // =====================================================================
       function getShopRowOrFallback(c, d, itemId) {
         const hit = d.allRows.find(x => x.id === itemId);
@@ -1543,6 +1568,43 @@
               <div><div class="sm">结束日期</div><input id="ns-b" type="date" class="inp mt4" value="${todayISO(13)}"></div>
             </div>
             <button type="button" class="btn full mt8" onclick="APP.createNewCycle()">创建并进入选菜 →</button>`;
+        } else if (ui.modal === 'edit_date') {
+          const c = state.cycles.find(x => x.id === ui.mdata);
+          title = '📅 调整备餐日期';
+          body = c ? `
+            <div class="flex mb6">
+              <button type="button" class="chip ${c.days === 7 ? 'on' : ''}" onclick="APP.setEditDays(7, this)">7天</button>
+              <button type="button" class="chip ${c.days === 14 ? 'on' : ''}" onclick="APP.setEditDays(14, this)">14天</button>
+              <button type="button" class="chip ${c.days === 21 ? 'on' : ''}" onclick="APP.setEditDays(21, this)">21天</button>
+            </div>
+            <div class="g2">
+              <div><div class="sm">开始日期</div><input id="ed-a" type="date" class="inp mt4" value="${esc(c.start)}"></div>
+              <div><div class="sm">结束日期</div><input id="ed-b" type="date" class="inp mt4" value="${esc(c.end)}"></div>
+            </div>
+            <label class="flex sm mt8" style="cursor:pointer;color:var(--text)">
+              <input id="ed-yog" type="checkbox" checked>
+              同步调整每日酸奶碗早餐天数
+            </label>
+            <div class="g2 mt8">
+              <button type="button" class="btn ghost" onclick="APP.closeModal()">取消</button>
+              <button type="button" class="btn" onclick="APP.saveEditDate('${c.id}')">保存日期</button>
+            </div>` : '';
+        } else if (ui.modal === 'unarchive') {
+          const c = state.cycles.find(x => x.id === ui.mdata);
+          title = '↩️ 确认反归档';
+          body = c ? `
+            <div class="card amber">
+              <div class="b" style="color:#b45309">确定要将「${fmtRange(c.start, c.end)} (${c.days}天)」恢复为进行中吗？</div>
+              <div class="sm mt4" style="color:#78350f">反归档后将解除只读锁定、清除归档快照，可重新编辑日期、选菜、采购、分装与时间线。</div>
+            </div>
+            <label class="flex sm mt8" style="cursor:pointer;color:var(--text)">
+              <input id="ua-restore" type="checkbox" checked>
+              同时回退归档时扣减的库存（推荐，避免再次归档重复扣减）
+            </label>
+            <div class="g2 mt8">
+              <button type="button" class="btn ghost" onclick="APP.closeModal()">取消</button>
+              <button type="button" class="btn amber" onclick="APP.executeUnarchive('${c.id}')">↩️ 确认反归档</button>
+            </div>` : '';
         } else if (ui.modal === 'buy') {
           title = '🛒 采购登记';
           body = renderBuyModalBody();
@@ -1758,12 +1820,35 @@
         closeModal() { ui.modal = null; ui.buyDraft = null; renderModal(); },
         toggleEnough() { ui.showEnough = !ui.showEnough; render(); },
 
-        // New Cycle & Smart Archive
+        // New Cycle, Edit Dates, Smart Archive & Unarchive
         setNewDays(days, btnEl) {
           const a = $('ns-a').value || todayISO(0);
-          const d = new Date(a + 'T00:00:00'); d.setDate(d.getDate() + days - 1);
-          $('ns-b').value = d.toISOString().slice(0, 10);
+          $('ns-a').value = a;
+          $('ns-b').value = addDaysISO(a, days - 1);
           if (btnEl && btnEl.parentElement) btnEl.parentElement.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b === btnEl));
+        },
+        setEditDays(days, btnEl) {
+          const a = $('ed-a').value || todayISO(0);
+          $('ed-a').value = a;
+          $('ed-b').value = addDaysISO(a, days - 1);
+          if (btnEl && btnEl.parentElement) btnEl.parentElement.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b === btnEl));
+        },
+        saveEditDate(id) {
+          const c = state.cycles.find(x => x.id === id);
+          if (!c || c.archived) return;
+          const a = $('ed-a').value, b = $('ed-b').value;
+          if (!a || !b || b < a) return showToast('请选择有效的起止日期', 'err');
+          const newDays = diffDays(a, b);
+          c.start = a;
+          c.end = b;
+          c.days = newDays;
+          const syncYog = $('ed-yog');
+          if (syncYog && syncYog.checked) c.yogurtDays = newDays;
+          ui.modal = null;
+          saveState();
+          renderModal();
+          render();
+          showToast(`✅ 已更新为 ${fmtRange(a, b)} (${newDays}天)`, 'ok');
         },
         createNewCycle() {
           const a = $('ns-a').value, b = $('ns-b').value;
@@ -1784,17 +1869,60 @@
           const c = state.cycles.find(x => x.id === id);
           if (!c || c.archived) return;
           const d = calcCycle(c);
-          d.allRows.forEach(r => { if (r.need > 0) state.stock[r.id] = Math.max(0, Math.round((state.stock[r.id] || 0) - r.need)); });
-          d.semiPlan.forEach(x => { if (x.req > 0) state.semiStock[x.id] = Math.max(0, (state.semiStock[x.id] || 0) - x.req); });
+          const dedStock = {}, dedSemi = {};
+          d.allRows.forEach(r => {
+            if (r.need > 0) {
+              const cur = state.stock[r.id] || 0;
+              dedStock[r.id] = Math.min(cur, Math.round(r.need));
+              state.stock[r.id] = Math.max(0, Math.round(cur - r.need));
+            }
+          });
+          d.semiPlan.forEach(x => {
+            if (x.req > 0) {
+              const cur = state.semiStock[x.id] || 0;
+              dedSemi[x.id] = Math.min(cur, x.req);
+              state.semiStock[x.id] = Math.max(0, cur - x.req);
+            }
+          });
           c.archived = true;
           c.archivedAt = new Date().toISOString();
           c.spend = d.boughtPaid > 0 ? d.boughtPaid : d.estCost;
+          c.deducted = { stock: dedStock, semiStock: dedSemi };
           c.snapshot = {
             personnel: JSON.parse(JSON.stringify(state.personnel)),
             prices: JSON.parse(JSON.stringify(state.prices)),
           };
           ui.modal = null; saveState(); renderModal(); render();
           showToast(wasAllDone ? '✅ 已归档并自动扣减本期消耗库存' : '📦 已确认归档并扣减库存', 'ok');
+        },
+        executeUnarchive(id) {
+          const c = state.cycles.find(x => x.id === id);
+          if (!c || !c.archived) return;
+          const restoreEl = $('ua-restore');
+          const shouldRestore = !restoreEl || restoreEl.checked;
+          if (shouldRestore) {
+            if (c.deducted) {
+              Object.keys(c.deducted.stock || {}).forEach(k => {
+                if (ITEMS[k]) state.stock[k] = Math.round((state.stock[k] || 0) + Number(c.deducted.stock[k] || 0));
+              });
+              Object.keys(c.deducted.semiStock || {}).forEach(k => {
+                if (SEMI_ITEMS[k]) state.semiStock[k] = Math.round((state.semiStock[k] || 0) + Number(c.deducted.semiStock[k] || 0));
+              });
+            } else {
+              const d = calcCycle(c);
+              d.allRows.forEach(r => { if (r.need > 0) state.stock[r.id] = Math.round((state.stock[r.id] || 0) + r.need); });
+              d.semiPlan.forEach(x => { if (x.req > 0) state.semiStock[x.id] = Math.round((state.semiStock[x.id] || 0) + x.req); });
+            }
+          }
+          c.archived = false;
+          c.archivedAt = null;
+          c.snapshot = null;
+          c.deducted = null;
+          ui.modal = null;
+          saveState();
+          renderModal();
+          render();
+          showToast(shouldRestore ? '↩️ 已反归档并回退库存' : '↩️ 已反归档为进行中', 'ok');
         },
         cloneCycle(id) {
           const o = state.cycles.find(x => x.id === id); if (!o) return;
