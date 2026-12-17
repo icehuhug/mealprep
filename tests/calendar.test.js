@@ -324,10 +324,10 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       APP.toggleVegBatch(0);
       assert.equal(T.state.stock.veg_beans, 0);
 
-      // Archive from 0 stock -> chicken_thigh goes to -2160, rice goes to -4950
+      // Archive from 0 stock -> chicken_thigh goes to -2160, rice goes to -3960
       APP.executeArchive(c.id, false);
       assert.equal(T.state.stock.chicken_thigh, -2160);
-      assert.equal(T.state.stock.rice, -4950);
+      assert.equal(T.state.stock.rice, -3960);
 
       // Calendar check-off from 0 stock: breakfast yogurt (-600 for 3 members), flex_hotpot (-3 rolls), missing box (-1)
       T.state.calendar['2026-03-02'].lunch = { kind: 'flex', id: 'flex_hotpot', done: false, deducted: null };

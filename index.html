@@ -362,7 +362,7 @@
       const LAST_SYNC_KEY = 'meal_prep_last_sync';
       const AUTH_KEYS     = { token: TOKEN_KEY, id: GIST_KEY, last: LAST_SYNC_KEY };
       const GH_SECRET_RE  = /(ghp_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9_]{20,})/;
-      const RICE_RATIO    = 2520 / 1500; // 1500g raw -> 2520g cooked
+      const RICE_RATIO    = 2520 / 1200; // 1200g raw -> 2520g cooked (2.1x)
       const STORES        = ['Costco', 'Aldi', 'Coles & 亚超'];
       const VEG_KEYS      = ['veg_med', 'veg_broccoli', 'veg_beans'];
       const VEG_SHORT     = { veg_med: '地中海烤蔬', veg_broccoli: '西蓝花', veg_beans: '四季豆' };
@@ -2421,7 +2421,7 @@
             <div class="g3">
               <div class="stat"><b>${d.totBox}</b><span class="sm">总盒饭数</span></div>
               <div class="stat"><b>${d.rawRice}g</b><span class="sm">生米(${d.ricePots}锅)</span></div>
-              <div class="stat"><b>${d.cookedRice}g</b><span class="sm">熟米(1500:2520)</span></div>
+              <div class="stat"><b>${d.cookedRice}g</b><span class="sm">熟米(1200:2520)</span></div>
             </div>
             ${!ro && (d.selectedRecipes.length > 0 || vs.batches.length > 0) ? `
               <button type="button" class="btn xs ${st.packDone ? 'ghost' : ''} full mt8" onclick="APP.toggleAllPack()">

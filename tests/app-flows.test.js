@@ -257,7 +257,7 @@ describe('APP UI & workflow flows', () => {
       APP.executeArchive(c.id, false);
       assert.equal(c.archived, true);
       assert.equal(T.state.stock.beef, 6000 - 5340);
-      assert.equal(T.state.stock.rice, 5000 - 4950);
+      assert.equal(T.state.stock.rice, 5000 - 3960);
       assert.equal(T.state.semiStock.semi_bbq_beef, 1); // preserved until eaten on Calendar!
       assert.equal(T.state.boxStock.beef_braised, 5);
       assert.equal(T.state.boxStock.chicken_taco, 6);
@@ -453,17 +453,17 @@ describe('APP UI & workflow flows', () => {
         });
       };
 
-      // Cook 2 rice pots (5040g cooked rice) and finish beef_teriyaki (needs 1848g rice, 960g beans) + beef_braised (needs 2310g rice, 1200g broc) + shrimp_pepper (needs 1386g rice, 720g broc)
+      // Cook rice pots r1 (1500g -> 3150g) + r3 (960g -> 2016g) = 5166g cooked rice, and finish beef_teriyaki (needs 1848g rice, 960g beans) + beef_braised (needs 2310g rice, 1200g broc) + shrimp_pepper (needs 1386g rice, 720g broc)
       c.stepsDone.r1 = true;
-      c.stepsDone.r2 = true;
+      c.stepsDone.r3 = true;
       finishCookDish('beef_teriyaki');
       finishCookDish('beef_braised');
       finishCookDish('shrimp_pepper');
 
       // Initially 0 veg seasoned -> nothing ready; vegTip recommends a batch that immediately unlocks a dish (四季豆 #1 1kg unlocks beef_teriyaki 960g, or 西蓝花 #4 1kg unlocks shrimp_pepper 720g)
       let d = T.calcCycle(c);
-      assert.equal(d.packStatus.cookedRiceDoneG, 5040);
-      assert.equal(d.packStatus.remCookedRiceG, 5040);
+      assert.equal(d.packStatus.cookedRiceDoneG, 5166);
+      assert.equal(d.packStatus.remCookedRiceG, 5166);
       assert.deepEqual(plain(d.packStatus.readyIds), []);
       assert.ok(d.packStatus.vegTip);
       assert.ok(d.packStatus.vegTip.unlockNames.length >= 1);
@@ -479,26 +479,26 @@ describe('APP UI & workflow flows', () => {
       assert.equal(d.packStatus.vegTip.vegKey, 'veg_broccoli');
       assert.ok(d.packStatus.vegTip.unlockNames.includes('椒盐干煎虾'));
 
-      // Pack beef_teriyaki -> deducts 1848g rice (5040 -> 3192g) and 960g beans (1000 -> 40g)
+      // Pack beef_teriyaki -> deducts 1848g rice (5166 -> 3318g) and 960g beans (1000 -> 40g)
       APP.toggleDishPack('beef_teriyaki');
       d = T.calcCycle(c);
       assert.equal(d.packStatus.packedRiceG, 1848);
-      assert.equal(d.packStatus.remCookedRiceG, 3192);
+      assert.equal(d.packStatus.remCookedRiceG, 3318);
       assert.equal(d.packStatus.remVegG.veg_beans, 40);
       assert.deepEqual(plain(d.packStatus.readyIds), []);
 
-      // Season 2 broccoli batches (indices 3 and 4, 1kg each = 2000g) -> both beef_braised (2310g rice, 1200g broc) and shrimp_pepper (1386g rice, 720g broc) are individually ready with 3192g rice & 2000g broc
+      // Season 2 broccoli batches (indices 3 and 4, 1kg each = 2000g) -> both beef_braised (2310g rice, 1200g broc) and shrimp_pepper (1386g rice, 720g broc) are individually ready with 3318g rice & 2000g broc
       const brocIndices = d.vegS.batches.map((b, i) => (!b.isBean ? i : -1)).filter(i => i >= 0);
       APP.toggleVegBatch(brocIndices[0]);
       APP.toggleVegBatch(brocIndices[1]);
       d = T.calcCycle(c);
       assert.deepEqual(plain(d.packStatus.readyIds), ['beef_braised', 'shrimp_pepper']);
 
-      // Pack beef_braised -> remaining rice drops to 3192 - 2310 = 882g (< 1386g needed by shrimp_pepper!), remaining broc = 2000 - 1200 = 800g (>= 720g)
+      // Pack beef_braised -> remaining rice drops to 3318 - 2310 = 1008g (< 1386g needed by shrimp_pepper!), remaining broc = 2000 - 1200 = 800g (>= 720g)
       // So shrimp_pepper loses highlight because rice pool is no longer enough!
       APP.toggleDishPack('beef_braised');
       d = T.calcCycle(c);
-      assert.equal(d.packStatus.remCookedRiceG, 882);
+      assert.equal(d.packStatus.remCookedRiceG, 1008);
       assert.equal(d.packStatus.remVegG.veg_broccoli, 800);
       assert.deepEqual(plain(d.packStatus.readyIds), []);
       const shrimp = d.selectedRecipes.find(r => r.id === 'shrimp_pepper');
@@ -506,11 +506,11 @@ describe('APP UI & workflow flows', () => {
       assert.equal(shrimp.vegReady, true);
       assert.match(shrimp.packMissing.join(' '), /缺熟米/);
 
-      // Cook rice pot 3 (+2520g -> rem = 3402g >= 1386g) -> shrimp_pepper becomes ready & highlighted again!
-      c.stepsDone.r3 = true;
+      // Cook rice pot 2 (+3150g -> rem = 4158g >= 1386g) -> shrimp_pepper becomes ready & highlighted again!
+      c.stepsDone.r2 = true;
       T.render();
       d = T.calcCycle(c);
-      assert.equal(d.packStatus.remCookedRiceG, 3402);
+      assert.equal(d.packStatus.remCookedRiceG, 4158);
       assert.deepEqual(plain(d.packStatus.readyIds), ['shrimp_pepper']);
       assert.equal(document.querySelectorAll('.shop-row-btn.ready').length, 1);
     } finally { app.close(); }
@@ -530,22 +530,22 @@ describe('APP UI & workflow flows', () => {
       const c = T.state.cycles[0];
       APP.openCycle(c.id);
 
-      // Check rice pot 1 (1500g raw) -> stock 5500 -> 4000, baseStock remains 5500, archiveNeed = 4950 - 1500 = 3450
+      // Check rice pot 1 (1500g raw) -> stock 5500 -> 4000, baseStock remains 5500, archiveNeed = 3960 - 1500 = 2460
       APP.setTab('cook');
       APP.toggleCookStep('r1');
       assert.equal(T.state.stock.rice, 4000);
       let riceRow = T.calcCycle(c).allRows.find(r => r.id === 'rice');
       assert.equal(riceRow.baseStock, 5500);
-      assert.equal(riceRow.archiveNeed, 3450);
+      assert.equal(riceRow.archiveNeed, 2460);
 
       // Uncheck rice pot 1 -> restores 1500g back to 5500
       APP.toggleCookStep('r1');
       assert.equal(T.state.stock.rice, 5500);
       assert.equal(c.riceDeducted.r1, undefined);
 
-      // Re-check all 4 rice pots (1500 + 1500 + 1500 + 450 = 4950g) -> stock 5500 -> 550
-      ['r1', 'r2', 'r3', 'r4'].forEach(id => APP.toggleCookStep(id));
-      assert.equal(T.state.stock.rice, 550);
+      // Re-check all 3 rice pots (1500 + 1500 + 960 = 3960g) -> stock 5500 -> 1540
+      ['r1', 'r2', 'r3'].forEach(id => APP.toggleCookStep(id));
+      assert.equal(T.state.stock.rice, 1540);
 
       // Check veg batch 0 (四季豆 #1, 1000g) -> veg_beans 3000 -> 2000; uncheck -> back to 3000
       APP.setTab('pack');
@@ -561,7 +561,7 @@ describe('APP UI & workflow flows', () => {
 
       // Archiving does NOT double-deduct rice, veg_beans, or veg_broccoli!
       APP.executeArchive(c.id, false);
-      assert.equal(T.state.stock.rice, 550);
+      assert.equal(T.state.stock.rice, 1540);
       assert.equal(T.state.stock.veg_beans, 600);
       assert.equal(T.state.stock.veg_broccoli, 640);
       assert.equal(c.deducted.stock.rice, undefined);
