@@ -1,0 +1,264 @@
+'use strict';
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadApp, plain } = require('./harness');
+const F = require('./fixtures');
+
+describe('calcCycle & getTabStatus engine', () => {
+  it('computes 14-day default cycle (oven teriyaki, braised beef, flex meals, semi-stock, cookPlan)', async () => {
+    const app = await loadApp({
+      today: '2026-03-02',
+      storage: { meal_prep_pwa_v14: F.state() },
+    });
+    try {
+      const { T } = app;
+      const c = T.state.cycles[0];
+      const d = T.calcCycle(c);
+
+      assert.equal(d.redM, 9);
+      assert.equal(d.whiteM, 9);
+      assert.equal(d.boxMealsTotal, 18);
+      assert.equal(d.flexMealsTotal, 10);
+      assert.equal(d.totalPlannedMeals, 28);
+      assert.equal(d.cycleTargetTotal, 28);
+      assert.equal(d.gap, 0);
+      assert.equal(d.totBox, 54);
+      assert.equal(d.rawRice, 4950);
+      assert.equal(d.cookedRice, 8316);
+      assert.equal(d.ricePots, 4);
+      assert.equal(d.estCost, 425.84);
+
+      // Portion groups merge 女A & 女B
+      const braised = d.selectedRecipes.find(r => r.id === 'beef_braised');
+      assert.equal(braised.groupDetails.length, 2);
+      assert.deepEqual(plain(braised.groupDetails[0].names), ['女A', '女B']);
+      assert.equal(braised.groupDetails[0].boxes, 10);
+      assert.equal(braised.groupDetails[0].kcal, 514);
+      assert.equal(braised.groupDetails[0].p, 35);
+      assert.equal(braised.groupDetails[0].vegTxt, '地中海烤蔬75g+西蓝花75g');
+      assert.equal(braised.groupDetails[0].cookedMeat, null);
+      assert.equal(braised.groupDetails[1].kcal, 707);
+      assert.equal(braised.groupDetails[1].vegTxt, '地中海烤蔬90g+西蓝花90g');
+
+      // Semi-finished stock top-up adds to beef need
+      assert.deepEqual(plain(d.semiPlan), [
+        { id: 'semi_bbq_beef', name: '烤肉牛肉片 (500g/份)', unit: '份', req: 2, have: 1, baseHave: 1, pendingSemi: 0, add: 1, addG: 500 },
+        { id: 'semi_beef_roll', name: '牛肉卷 (100g/份)', unit: '份', req: 18, have: 2, baseHave: 2, pendingSemi: 0, add: 16, addG: 1600 },
+      ]);
+      const beefRow = d.allRows.find(r => r.id === 'beef');
+      assert.equal(beefRow.need, 5340);
+      assert.equal(beefRow.archiveNeed, 5340);
+      assert.equal(beefRow.baseStock, 300);
+      assert.equal(beefRow.shortfall, 5040);
+      assert.equal(beefRow.est, 120.91);
+      assert.match(beefRow.formula, /盒饭3240g \+ 半成品补货2100g − 原库存300g = 建议买5040g/);
+
+      // Teriyaki 1.5kg benchmark scaling
+      assert.deepEqual(plain(d.bt), {
+        g: 1440, mMl: 29, mT: '1.9', stT: '1.4', oT: '1.4', gMin: 125, gMax: 144,
+      });
+
+      // Frozen veg seasoning
+      assert.equal(d.vegS.diyKg, 5.76);
+      assert.equal(d.vegS.eBean, 2.4);
+      assert.equal(d.vegS.eBroc, 3.36);
+      assert.equal(d.vegS.bn, 7);
+      assert.equal(d.vegS.oilTotalG, 81);
+      assert.equal(d.vegS.totalDryG, 102.5);
+
+      // Cook plan lists rice, 4 meat dishes, semi_beef slicing, and veg jump card
+      assert.deepEqual(
+        plain(d.cookPlan.map(x => `${x.id}:${x.steps.length}`)),
+        ['rice:4', 'beef_braised:4', 'beef_teriyaki:4', 'chicken_taco:7', 'shrimp_pepper:3', 'semi_beef:1', 'veg:0']
+      );
+      const tacoCard = d.cookPlan.find(x => x.id === 'chicken_taco');
+      assert.equal(tacoCard.steps[0].kind, 'raw');
+      assert.equal(tacoCard.steps[tacoCard.steps.length - 1].kind, 'weigh');
+
+      // Store classification: yogurt & curry_block belong to Costco
+      assert.equal(T.ITEMS.yogurt.store, 'Costco');
+      assert.equal(T.ITEMS.curry_block.store, 'Costco');
+    } finally { app.close(); }
+  });
+
+  it('computes 7-day cycle with air-fryer teriyaki, 1-veg/3-veg splits, no-cook, and lamb semi-stock', async () => {
+    const app = await loadApp({
+      today: '2026-03-16',
+      storage: { meal_prep_pwa_v14: F.state({ cycles: [F.airCycle()] }) },
+    });
+    try {
+      const d = app.T.calcCycle(app.T.state.cycles[0]);
+      assert.equal(d.totBox, 30);
+      assert.equal(d.rawRice, 2750);
+      assert.equal(d.ricePots, 2);
+      assert.equal(d.estCost, 235.88);
+
+      // 3-veg split on chicken_curry
+      const curry = d.selectedRecipes.find(r => r.id === 'chicken_curry');
+      assert.equal(curry.groupDetails[0].vegTxt, '地中海烤蔬50g+西蓝花50g+四季豆50g');
+      assert.equal(curry.groupDetails[1].vegTxt, '地中海烤蔬60g+西蓝花60g+四季豆60g');
+
+      // Air-fryer teriyaki has 2 air-fryer batches + prep + glaze + weigh = 5 steps
+      assert.deepEqual(
+        plain(d.cookPlan.map(x => `${x.id}:${x.steps.length}`)),
+        ['rice:2', 'beef_teriyaki:5', 'lamb_cumin:4', 'chicken_curry:3', 'tuna_kewpie:3', 'tuna_gochujang:3', 'semi_beef:1', 'veg:0']
+      );
+    } finally { app.close(); }
+  });
+
+  it('scales teriyaki ratios, airfryer batches, archiveNeed, and per-box cooked weights accurately', async () => {
+    // Unequal member meat ratios: 女A 100g, 男A 200g; 5 meals -> planned chicken = 1500g (10 boxes)
+    const st = F.state({
+      personnel: [
+        { id: 'm1', name: '女A', cookedRice: 126, meat: 100, veg: 150, eatYogurt: false, yogurt: F.YOG },
+        { id: 'm2', name: '男A', cookedRice: 210, meat: 200, veg: 180, eatYogurt: false, yogurt: F.YOG },
+      ],
+      stock: { ...F.state().stock, chicken_thigh: 400, beef: 100 }, // remaining after deducting cookRaw
+      cycles: [F.cycle({
+        sel: { chicken_taco: 5, beef_teriyaki: 4 },
+        flex: { flex_bbq: 0, flex_hotpot: 0, flex_noodle: 0, flex_lamb: 0, flex_eatout: 0 },
+        bought: { chicken_thigh: { qty: 2100, cost: 27, mode: 'base' } },
+        cookRaw: {
+          chicken_taco: { used: 2100, deducted: 2100 },
+          beef_teriyaki: { used: 1500, deducted: 1500 },
+        },
+        cookWeight: {
+          chicken_taco: 1500, // 女A: 1500 * 100/1500 = 100g/box; 男A: 1500 * 200/1500 = 200g/box
+        },
+      })],
+    });
+    const app = await loadApp({ today: '2026-03-02', storage: { meal_prep_pwa_v14: st } });
+    try {
+      const d = app.T.calcCycle(app.T.state.cycles[0]);
+      const taco = d.selectedRecipes.find(r => r.id === 'chicken_taco');
+      assert.equal(taco.rMeatG, 1500);
+      assert.equal(taco.actualMeatG, 2100);
+      assert.equal(taco.cookedMeatG, 1500);
+      assert.equal(taco.yieldPct, 71);
+      assert.equal(taco.groupDetails[0].cookedMeat, 100);
+      assert.equal(taco.groupDetails[0].actualRawMeat, 140); // 100 * (2100/1500)
+      assert.equal(taco.groupDetails[1].cookedMeat, 200);
+      assert.equal(taco.groupDetails[1].actualRawMeat, 280); // 200 * (2100/1500)
+
+      // Air-fryer batches for 2100g chicken = 5 batches (500*4 + 100) + prep + weigh = 7 steps
+      const tacoCard = d.cookPlan.find(x => x.id === 'chicken_taco');
+      assert.equal(tacoCard.steps.length, 7);
+
+      // Teriyaki scaled to actual 1500g benchmark -> exact 30ml marinade, 130-150ml glaze
+      assert.equal(d.bt.g, 1500);
+      assert.equal(d.bt.mMl, 30);
+      assert.equal(d.bt.gMin, 130);
+      assert.equal(d.bt.gMax, 150);
+
+      // baseStock = curStock(400) + cookDeducted(2100) - boughtQty(2100) = 400; archiveNeed = 0 (already cooked!)
+      const chickenRow = d.allRows.find(r => r.id === 'chicken_thigh');
+      assert.equal(chickenRow.baseStock, 400);
+      assert.equal(chickenRow.cookDeducted, 2100);
+      assert.equal(chickenRow.archiveNeed, 0);
+    } finally { app.close(); }
+  });
+
+  it('handles vegOffsetKg scaling and vegUmami toggle', async () => {
+    const c = F.cycle({ vegOffsetKg: -1.0, vegUmami: false });
+    const app = await loadApp({
+      today: '2026-03-02',
+      storage: { meal_prep_pwa_v14: F.state({ cycles: [c] }) },
+    });
+    try {
+      const d = app.T.calcCycle(app.T.state.cycles[0]);
+      assert.equal(d.vegS.diyKg, 4.76);
+      assert.equal(d.vegS.umami, false);
+      assert.equal(d.vegS.totalDryG, +(4.76 * 13.8).toFixed(1));
+      assert.equal(+(d.vegS.eBean + d.vegS.eBroc).toFixed(2), 4.76);
+    } finally { app.close(); }
+  });
+
+  it('uses snapshot personnel and prices for archived cycles', async () => {
+    const archived = F.cycle({
+      archived: true,
+      snapshot: {
+        personnel: [{ id: 'm1', name: '快照一人', cookedRice: 168, meat: 100, veg: 100, eatYogurt: false, yogurt: F.YOG }],
+        prices: { ...F.PRICES, beef: 10.0 },
+      },
+    });
+    const app = await loadApp({
+      today: '2026-03-02',
+      storage: { meal_prep_pwa_v14: F.state({ cycles: [archived] }) },
+    });
+    try {
+      const d = app.T.calcCycle(app.T.state.cycles[0]);
+      assert.equal(d.mem.length, 1);
+      assert.equal(d.mem[0].name, '快照一人');
+      assert.equal(d.totBox, 18);
+      assert.equal(d.allRows.find(r => r.id === 'beef').up, 10.0);
+    } finally { app.close(); }
+  });
+
+  it('getTabStatus accurately reports incomplete, over-planned, and all-done states', async () => {
+    const app = await loadApp({
+      today: '2026-03-02',
+      storage: { meal_prep_pwa_v14: F.state() },
+    });
+    try {
+      const { T } = app;
+      const c = T.state.cycles[0];
+      const d = T.calcCycle(c);
+      const st0 = T.getTabStatus(c, d);
+      assert.equal(st0.menuDone, true);
+      assert.equal(st0.shopDone, false);
+      assert.equal(st0.cookDone, false);
+      assert.equal(st0.packDone, false);
+      assert.equal(st0.allDone, false);
+
+      // Mark everything done (shop, cook steps + cookRaw + cookWeight + cookSemiBeef, pack)
+      d.needToBuyList.forEach(i => { c.bought[i.id] = { qty: i.shortfall, cost: i.est, mode: 'base' }; });
+      d.cookSteps.forEach(s => {
+        if (s.kind === 'raw') c.cookRaw[s.rid] = { used: 1000, deducted: 0 };
+        else if (s.kind === 'weigh') c.cookWeight[s.rid] = 800;
+        else if (s.kind === 'semi_beef') c.cookSemiBeef = { rawG: 2100, deducted: 0, rolls: 16, bbq: 1 };
+        else c.stepsDone[s.id] = true;
+      });
+      d.selectedRecipes.forEach(r => { c.packed[r.id] = true; });
+      d.vegS.batches.forEach((_, idx) => { c.vegBatchesDone[idx] = true; });
+
+      const st1 = T.getTabStatus(c, T.calcCycle(c));
+      assert.equal(st1.cookDone, true);
+      assert.equal(st1.allDone, true);
+
+      // Over-planned menu
+      c.flex.flex_eatout += 2;
+      const st2 = T.getTabStatus(c, T.calcCycle(c));
+      assert.equal(st2.menuDone, false);
+      assert.match(st2.menuReason, /超排 2 顿/);
+    } finally { app.close(); }
+  });
+
+  it('computes consumedCost from actual usage (excluding overbought stock) and homeMeals excluding eatout', async () => {
+    // 1 member, 10 meals of beef_pepper (meat 500g/meal = 5000g needed, 0 veg/rice/yogurt for clean math), plus 2 eatout meals
+    const st = F.state({
+      personnel: [{ id: 'm1', name: 'A', cookedRice: 0, meat: 500, veg: 0, eatYogurt: false, yogurt: F.YOG }],
+      stock: { ...F.state().stock, beef: 8000 },
+      cycles: [F.cycle({
+        sel: { beef_pepper: 10 },
+        flex: { flex_bbq: 0, flex_hotpot: 0, flex_noodle: 0, flex_lamb: 0, flex_eatout: 2 },
+        bought: { beef: { qty: 8000, cost: 160, mode: 'base' } }, // $20/kg = $0.02/g
+      })],
+    });
+    const app = await loadApp({ today: '2026-03-02', storage: { meal_prep_pwa_v14: st } });
+    try {
+      const c = app.T.state.cycles[0];
+      const d1 = app.T.calcCycle(c);
+      // Only 5000g consumed (not 8000g bought) -> $100.00; homeMeals = 10 (excludes 2 eatout) -> $10.00/meal
+      assert.equal(d1.boughtPaid, 160);
+      assert.equal(d1.consumedCost, 100);
+      assert.equal(d1.homeMeals, 10);
+      assert.equal(d1.avgHomeMeal, 10);
+
+      // If user cooks 5500g actual raw beef on Cook tab -> consumedCost updates to $110.00 ($11.00/meal)
+      c.cookRaw.beef_pepper = { used: 5500, deducted: 5500 };
+      const d2 = app.T.calcCycle(c);
+      assert.equal(d2.consumedCost, 110);
+      assert.equal(d2.avgHomeMeal, 11);
+    } finally { app.close(); }
+  });
+});

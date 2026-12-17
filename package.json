@@ -1,0 +1,12 @@
+{
+  "name": "mealprep",
+  "private": true,
+  "description": "两周备菜助手 (single-file PWA). Dev tooling only; the app itself has no build step.",
+  "scripts": {
+    "test": "node --test tests/",
+    "test:update": "node --test --test-update-snapshots tests/"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}
