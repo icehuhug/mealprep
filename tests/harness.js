@@ -26,7 +26,7 @@ const EXPOSE = [
   'createCycleObj', 'buildDefaultState', 'mapOldItem', 'normPerson', 'loadState', 'saveState',
   'getDishVegs', 'curCycle',
   // engine
-  'split1kg', 'calcYogurtMacros', 'isCookStepDone', 'calcCycle', 'getTabStatus',
+  'macrosOf', 'sumMacros', 'split1kg', 'calcYogurtMacros', 'calcFlexMacrosForMember', 'calcDayNutrition', 'isCookStepDone', 'calcCycle', 'getTabStatus',
   // calendar
   'autoCheckCutoffISO', 'getPendingCalConsumption', 'getBoxStockSummary', 'getDefaultFlexSlots', 'needsFlexSlotPick', 'generateCalendarForCycle',
   'consumeCalendarSlot', 'restoreCalendarSlot', 'autoCheckPastMeals', 'validateCalendarDraft',

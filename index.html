@@ -282,6 +282,31 @@
     .flex-day-box {
       background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 6px 7px;
     }
+    .cal-nutr {
+      margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border);
+    }
+    .cal-nutr-tbl {
+      width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 5px;
+      background: #fbfaf6; border-radius: 9px; overflow: hidden; border: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+    .cal-nutr-tbl th, .cal-nutr-tbl td {
+      padding: 5px 4px; text-align: right; border-bottom: 1px dashed var(--border); white-space: nowrap;
+    }
+    .cal-nutr-tbl th:first-child, .cal-nutr-tbl td:first-child {
+      text-align: left; padding-left: 7px; font-weight: 700; max-width: 82px;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .cal-nutr-tbl th:last-child, .cal-nutr-tbl td:last-child { padding-right: 7px; }
+    .cal-nutr-tbl th { background: #f3f7f4; color: var(--primary); font-weight: 800; font-size: 10.5px; }
+    .cal-nutr-tbl tr:last-child td { border-bottom: none; }
+    .cal-nutr-tbl td.kcal { color: var(--primary); font-weight: 800; }
+    .cal-nutr-tbl td.na-warn { color: var(--amber); font-weight: 800; }
+    .cal-nutr-tbl td.na-high { color: var(--red); font-weight: 800; }
+    .cal-nutr-sub td {
+      background: #ffffff; color: var(--muted); font-size: 10.5px; padding-top: 3px; padding-bottom: 3px;
+    }
+    .cal-nutr-sub td:first-child { font-weight: 600; padding-left: 11px; max-width: 108px; }
 
     /* Global Modal Mask (Direct child of body) */
     #modal-mask {
@@ -371,27 +396,27 @@
       const CAL_DEFERRED  = new Set([...YOG_KEYS, 'noodles', 'hotpot_base']);
 
       const ITEMS = {
-        beef:           { name:'Costco Kirkland Top Sirloin Rump 牛肉', store:'Costco', packSize:1000, packUnit:'kg', unit:'g', isWeighed:true, price:23.99, kcal:143, p:21.5, c:0, f:6.0, cat:'肉类海鲜' },
-        chicken_thigh:  { name:'Costco Steggles 去骨带皮鸡腿肉 Maryland', store:'Costco', packSize:1000, packUnit:'kg', unit:'g', isWeighed:true, price:12.99, kcal:195, p:18.0, c:0, f:13.5, cat:'肉类海鲜' },
-        lamb:           { name:'去骨羊后腿肉', store:'Costco', packSize:1000, packUnit:'kg', unit:'g', isWeighed:true, price:20.00, kcal:165, p:20.5, c:0, f:9.0, cat:'肉类海鲜' },
-        shrimp:         { name:'去壳大虾仁', store:'Costco', packSize:1000, packUnit:'kg', unit:'g', isWeighed:true, price:35.00, kcal:85, p:20.0, c:0.5, f:0.5, cat:'肉类海鲜' },
-        tuna:           { name:'Aldi Portview 泉水金枪鱼 (485g/罐)', store:'Aldi', packSize:485, packUnit:'罐', unit:'g', isWeighed:false, price:3.69, kcal:108, p:24.0, c:0, f:1.0, cat:'肉类海鲜' },
-        veg_med:        { name:'Coles Kitchen 烤地中海蔬菜 (750g/袋)', store:'Coles & 亚超', packSize:750, packUnit:'袋', unit:'g', isWeighed:false, price:7.00, kcal:68, p:1.8, c:7.5, f:3.2, cat:'蔬菜主食' },
-        veg_broccoli:   { name:'Aldi 冷冻西蓝花·自制调味版 (500g/袋)', store:'Aldi', packSize:500, packUnit:'袋', unit:'g', isWeighed:false, price:2.49, kcal:34, p:2.8, c:6.0, f:0.4, cat:'蔬菜主食' },
-        veg_beans:      { name:'Aldi 冷冻四季豆·自制调味版 (1000g/袋)', store:'Aldi', packSize:1000, packUnit:'袋', unit:'g', isWeighed:false, price:3.09, kcal:31, p:1.8, c:7.0, f:0.2, cat:'蔬菜主食' },
-        rice:           { name:'大米生米 (5kg/袋)', store:'Coles & 亚超', packSize:5000, packUnit:'袋', unit:'g', isWeighed:false, price:20.00, kcal:355, p:7.0, c:79.0, f:0.6, cat:'蔬菜主食' },
-        yogurt:         { name:'Chobani Natural Light 酸奶 (2kg/桶)', store:'Costco', packSize:2000, packUnit:'桶', unit:'g', isWeighed:false, price:16.00, kcal:56, p:9.3, c:4.0, f:0.2, cat:'酸奶碗材料' },
-        oats:           { name:'燕麦片 Rolled Oats (1kg/袋)', store:'Aldi', packSize:1000, packUnit:'袋', unit:'g', isWeighed:false, price:2.00, kcal:379, p:13.2, c:67.7, f:6.5, cat:'酸奶碗材料' },
-        blueberry:      { name:'Kirkland 冷冻蓝莓 (2kg/袋)', store:'Costco', packSize:2000, packUnit:'袋', unit:'g', isWeighed:false, price:20.69, kcal:51, p:0.7, c:12.2, f:0.3, cat:'酸奶碗材料' },
-        chia:           { name:'The Seed Co. 有机黑奇亚籽 (1.6kg/罐)', store:'Costco', packSize:1600, packUnit:'罐', unit:'g', isWeighed:false, price:15.29, kcal:486, p:16.5, c:42.1, f:30.7, cat:'酸奶碗材料' },
-        cocoa:          { name:'Woolworths 可可粉 (375g/袋)', store:'Coles & 亚超', packSize:375, packUnit:'袋', unit:'g', isWeighed:false, price:7.50, kcal:228, p:19.6, c:57.9, f:13.7, cat:'酸奶碗材料' },
-        taco_mix:       { name:'Taco 调味粉 (30g/包)', store:'Coles & 亚超', packSize:30, packUnit:'包', unit:'g', isWeighed:false, price:2.00, kcal:300, p:8.0, c:58.0, f:4.0, cat:'调料与灵活餐' },
-        teriyaki_sauce: { name:'Costco Daisho 日式烤肉酱 (1.15L/瓶)', store:'Costco', packSize:1150, packUnit:'瓶', unit:'ml', isWeighed:false, price:12.99, kcal:155, p:4.5, c:31.0, f:1.2, cat:'调料与灵活餐' },
-        curry_block:    { name:'S&B Golden Curry 中辛咖喱块 (1kg/盒)', store:'Costco', packSize:1000, packUnit:'盒', unit:'g', isWeighed:false, price:16.39, kcal:475, p:6.5, c:48.0, f:28.5, cat:'调料与灵活餐' },
-        gochujang:      { name:'韩式辣酱 (500g/盒)', store:'Coles & 亚超', packSize:500, packUnit:'盒', unit:'g', isWeighed:false, price:6.50, kcal:215, p:4.5, c:44.0, f:1.5, cat:'调料与灵活餐' },
-        kewpie_half:    { name:'Kewpie Half 丘比半脂蛋黄酱 (300g/瓶)', store:'Coles & 亚超', packSize:300, packUnit:'瓶', unit:'g', isWeighed:false, price:6.00, kcal:330, p:1.8, c:5.5, f:33.5, cat:'调料与灵活餐' },
-        noodles:        { name:'方便面 (按包计)', store:'Coles & 亚超', packSize:1, packUnit:'包', unit:'包', isWeighed:false, price:1.20, kcal:380, p:8.0, c:56.0, f:14.0, cat:'调料与灵活餐' },
-        hotpot_base:    { name:'火锅/麻辣烫底料 (500g/袋)', store:'Coles & 亚超', packSize:500, packUnit:'袋', unit:'g', isWeighed:false, price:5.50, kcal:450, p:5.0, c:12.0, f:42.0, cat:'调料与灵活餐' },
+        beef:           { name:'Costco Kirkland Top Sirloin Rump 牛肉', store:'Costco', packSize:1000, packUnit:'kg', unit:'g', isWeighed:true, price:23.99, kcal:143, p:21.5, c:0, f:6.0, na:55, cat:'肉类海鲜' },
+        chicken_thigh:  { name:'Costco Steggles 去骨带皮鸡腿肉 Maryland', store:'Costco', packSize:1000, packUnit:'kg', unit:'g', isWeighed:true, price:12.99, kcal:195, p:18.0, c:0, f:13.5, na:82, cat:'肉类海鲜' },
+        lamb:           { name:'去骨羊后腿肉', store:'Costco', packSize:1000, packUnit:'kg', unit:'g', isWeighed:true, price:20.00, kcal:165, p:20.5, c:0, f:9.0, na:65, cat:'肉类海鲜' },
+        shrimp:         { name:'去壳大虾仁', store:'Costco', packSize:1000, packUnit:'kg', unit:'g', isWeighed:true, price:35.00, kcal:85, p:20.0, c:0.5, f:0.5, na:180, cat:'肉类海鲜' },
+        tuna:           { name:'Aldi Portview 泉水金枪鱼 (485g/罐)', store:'Aldi', packSize:485, packUnit:'罐', unit:'g', isWeighed:false, price:3.69, kcal:108, p:24.0, c:0, f:1.0, na:260, cat:'肉类海鲜' },
+        veg_med:        { name:'Coles Kitchen 烤地中海蔬菜 (750g/袋)', store:'Coles & 亚超', packSize:750, packUnit:'袋', unit:'g', isWeighed:false, price:7.00, kcal:68, p:1.8, c:7.5, f:3.2, na:164, cat:'蔬菜主食' },
+        veg_broccoli:   { name:'Aldi 冷冻西蓝花·自制调味版 (500g/袋)', store:'Aldi', packSize:500, packUnit:'袋', unit:'g', isWeighed:false, price:2.49, kcal:34, p:2.8, c:6.0, f:0.4, na:275, cat:'蔬菜主食' },
+        veg_beans:      { name:'Aldi 冷冻四季豆·自制调味版 (1000g/袋)', store:'Aldi', packSize:1000, packUnit:'袋', unit:'g', isWeighed:false, price:3.09, kcal:31, p:1.8, c:7.0, f:0.2, na:251, cat:'蔬菜主食' },
+        rice:           { name:'大米生米 (5kg/袋)', store:'Coles & 亚超', packSize:5000, packUnit:'袋', unit:'g', isWeighed:false, price:20.00, kcal:355, p:7.0, c:79.0, f:0.6, na:5, cat:'蔬菜主食' },
+        yogurt:         { name:'Chobani Natural Light 酸奶 (2kg/桶)', store:'Costco', packSize:2000, packUnit:'桶', unit:'g', isWeighed:false, price:16.00, kcal:56, p:9.3, c:4.0, f:0.2, na:32, cat:'酸奶碗材料' },
+        oats:           { name:'燕麦片 Rolled Oats (1kg/袋)', store:'Aldi', packSize:1000, packUnit:'袋', unit:'g', isWeighed:false, price:2.00, kcal:379, p:13.2, c:67.7, f:6.5, na:2, cat:'酸奶碗材料' },
+        blueberry:      { name:'Kirkland 冷冻蓝莓 (2kg/袋)', store:'Costco', packSize:2000, packUnit:'袋', unit:'g', isWeighed:false, price:20.69, kcal:51, p:0.7, c:12.2, f:0.3, na:1, cat:'酸奶碗材料' },
+        chia:           { name:'The Seed Co. 有机黑奇亚籽 (1.6kg/罐)', store:'Costco', packSize:1600, packUnit:'罐', unit:'g', isWeighed:false, price:15.29, kcal:486, p:16.5, c:42.1, f:30.7, na:0, cat:'酸奶碗材料' },
+        cocoa:          { name:'Woolworths 可可粉 (375g/袋)', store:'Coles & 亚超', packSize:375, packUnit:'袋', unit:'g', isWeighed:false, price:7.50, kcal:228, p:19.6, c:57.9, f:13.7, na:21, cat:'酸奶碗材料' },
+        taco_mix:       { name:'Taco 调味粉 (30g/包)', store:'Coles & 亚超', packSize:30, packUnit:'包', unit:'g', isWeighed:false, price:2.00, kcal:300, p:8.0, c:58.0, f:4.0, na:6000, cat:'调料与灵活餐' },
+        teriyaki_sauce: { name:'Costco Daisho 日式烤肉酱 (1.15L/瓶)', store:'Costco', packSize:1150, packUnit:'瓶', unit:'ml', isWeighed:false, price:12.99, kcal:155, p:4.5, c:31.0, f:1.2, na:2700, cat:'调料与灵活餐' },
+        curry_block:    { name:'S&B Golden Curry 中辛咖喱块 (1kg/盒)', store:'Costco', packSize:1000, packUnit:'盒', unit:'g', isWeighed:false, price:16.39, kcal:475, p:6.5, c:48.0, f:28.5, na:4450, cat:'调料与灵活餐' },
+        gochujang:      { name:'韩式辣酱 (500g/盒)', store:'Coles & 亚超', packSize:500, packUnit:'盒', unit:'g', isWeighed:false, price:6.50, kcal:215, p:4.5, c:44.0, f:1.5, na:2400, cat:'调料与灵活餐' },
+        kewpie_half:    { name:'Kewpie Half 丘比半脂蛋黄酱 (300g/瓶)', store:'Coles & 亚超', packSize:300, packUnit:'瓶', unit:'g', isWeighed:false, price:6.00, kcal:330, p:1.8, c:5.5, f:33.5, na:1000, cat:'调料与灵活餐' },
+        noodles:        { name:'方便面 (按包计)', store:'Coles & 亚超', packSize:1, packUnit:'包', unit:'包', isWeighed:false, price:1.20, kcal:380, p:8.0, c:56.0, f:14.0, na:1600, cat:'调料与灵活餐' },
+        hotpot_base:    { name:'火锅/麻辣烫底料 (500g/袋)', store:'Coles & 亚超', packSize:500, packUnit:'袋', unit:'g', isWeighed:false, price:5.50, kcal:450, p:5.0, c:12.0, f:42.0, na:3200, cat:'调料与灵活餐' },
       };
 
       const SEMI_ITEMS = {
@@ -404,28 +429,28 @@
         // 7 Red Meat
         { id:'beef_bibimbap', emoji:'🥩', name:'韩式拌饭牛肉', type:'red', meat:'beef', method:'stove', mins:12, flip:0, short:'灶台快炒', sauce:{ gochujang:12 }, defVeg:['veg_broccoli','veg_beans'], desc:'瘦牛肉切丝，加韩式辣酱大火快炒断生，微甜微辣下饭。' },
         { id:'beef_curry',    emoji:'🍛', name:'咖喱牛肉', type:'red', meat:'beef', method:'stove', mins:25, flip:0, short:'灶台慢炖', sauce:{ curry_block:18 }, defVeg:['veg_med','veg_broccoli'], desc:'牛肉焯水后加S&B中辛咖喱块小火慢炖至浓稠。' },
-        { id:'beef_braised',  emoji:'🍲', name:'卤牛肉', type:'red', meat:'beef', method:'pressure', mins:50, flip:0, short:'高压锅·50分(前置30分焯水)', sauce:{}, defVeg:['veg_med','veg_broccoli'], desc:'先冷水下锅灶台焯水30分钟去血水，等全部米饭煮完后进高压锅压50分钟。' },
+        { id:'beef_braised',  emoji:'🍲', name:'卤牛肉', type:'red', meat:'beef', method:'pressure', mins:50, flip:0, short:'高压锅·50分(前置30分焯水)', sauce:{}, extraNa:420, defVeg:['veg_med','veg_broccoli'], desc:'先冷水下锅灶台焯水30分钟去血水，等全部米饭煮完后进高压锅压50分钟。' },
         { id:'beef_teriyaki', emoji:'🍖', name:'照烧牛肉粒', type:'red', meat:'beef', method:'teriyaki', mins:9, flip:4, short:'防焦黑微调版·烤箱220°C/空炸200°C', sauce:{}, saucePerMeat:{ teriyaki_sauce: 170 / 1500 }, defVeg:['veg_med','veg_beans'], desc:'1.5kg基准：30ml Daisho酱+淀粉+油腌15分→先高温烤至八九分熟→趁热淋130–150ml Daisho酱拌匀（不复烤防焦黑）。' },
-        { id:'beef_pepper',   emoji:'🥩', name:'黑椒蒜香牛肉粒', type:'red', meat:'beef', method:'airfryer', mins:18, flip:9, short:'空炸·18分(9分翻面)', sauce:{}, defVeg:['veg_med','veg_beans'], desc:'牛肉粒加黑胡椒、蒜粉、少许油拌匀，空炸18分钟，第9分钟翻面。' },
-        { id:'lamb_boiled',   emoji:'🐑', name:'白灼羊后腿肉', type:'red', meat:'lamb', method:'stove', mins:15, flip:0, short:'灶台水煮', sauce:{}, defVeg:['veg_broccoli','veg_beans'], desc:'姜葱料酒冷水下锅水煮去膻，切片原汁原味低脂高蛋白。' },
-        { id:'lamb_cumin',    emoji:'🍢', name:'孜然烤羊肉', type:'red', meat:'lamb', method:'airfryer', mins:18, flip:9, short:'空炸·18分(9分翻面)', sauce:{}, defVeg:['veg_med','veg_beans'], desc:'羊肉切块拌孜然粉、辣椒面与少许油，空炸18分钟，第9分钟翻面。' },
+        { id:'beef_pepper',   emoji:'🥩', name:'黑椒蒜香牛肉粒', type:'red', meat:'beef', method:'airfryer', mins:18, flip:9, short:'空炸·18分(9分翻面)', sauce:{}, extraNa:220, defVeg:['veg_med','veg_beans'], desc:'牛肉粒加黑胡椒、蒜粉、少许油拌匀，空炸18分钟，第9分钟翻面。' },
+        { id:'lamb_boiled',   emoji:'🐑', name:'白灼羊后腿肉', type:'red', meat:'lamb', method:'stove', mins:15, flip:0, short:'灶台水煮', sauce:{}, extraNa:50, defVeg:['veg_broccoli','veg_beans'], desc:'姜葱料酒冷水下锅水煮去膻，切片原汁原味低脂高蛋白。' },
+        { id:'lamb_cumin',    emoji:'🍢', name:'孜然烤羊肉', type:'red', meat:'lamb', method:'airfryer', mins:18, flip:9, short:'空炸·18分(9分翻面)', sauce:{}, extraNa:240, defVeg:['veg_med','veg_beans'], desc:'羊肉切块拌孜然粉、辣椒面与少许油，空炸18分钟，第9分钟翻面。' },
         // 8 White Meat / Seafood
         { id:'chicken_taco',     emoji:'🍗', name:'Taco粉炸鸡', type:'white', meat:'chicken_thigh', method:'airfryer', mins:19, flip:10, short:'空炸·19分(10分翻面)', sauce:{ taco_mix: 30/9 }, defVeg:['veg_broccoli','veg_beans'], desc:'鸡腿肉裹Taco调味粉（约9盒用1包30g），空炸19分钟，第10分钟翻面。' },
         { id:'chicken_curry',    emoji:'🍛', name:'咖喱鸡肉', type:'white', meat:'chicken_thigh', method:'stove', mins:20, flip:0, short:'灶台炖煮', sauce:{ curry_block:18 }, defVeg:['veg_med','veg_broccoli'], desc:'鸡腿肉切块炒香后加S&B咖喱块炖煮至软嫩入味。' },
         { id:'chicken_teriyaki', emoji:'🍗', name:'照烧鸡排', type:'white', meat:'chicken_thigh', method:'airfryer', mins:19, flip:10, short:'空炸·19分(10分翻面)', sauce:{ teriyaki_sauce:15 }, defVeg:['veg_broccoli','veg_beans'], desc:'鸡腿排用Daisho酱腌制，空炸19分钟，第10分钟翻面。' },
-        { id:'chicken_garlic',   emoji:'🍗', name:'香煎蒜香鸡腿肉', type:'white', meat:'chicken_thigh', method:'stove', mins:14, flip:0, short:'平底锅香煎', sauce:{}, defVeg:['veg_med','veg_broccoli'], desc:'平底锅少油煎至两面金黄，撒蒜粉与黑胡椒出锅。' },
+        { id:'chicken_garlic',   emoji:'🍗', name:'香煎蒜香鸡腿肉', type:'white', meat:'chicken_thigh', method:'stove', mins:14, flip:0, short:'平底锅香煎', sauce:{}, extraNa:220, defVeg:['veg_med','veg_broccoli'], desc:'平底锅少油煎至两面金黄，撒蒜粉与黑胡椒出锅。' },
         { id:'tuna_kewpie',      emoji:'🐟', name:'Kewpie Half 金枪鱼拌饭', type:'white', meat:'tuna', method:'nocook', mins:5, flip:0, short:'免开火·吃前挤酱', badge:'吃前挤酱', sauce:{ kewpie_half:15 }, defVeg:['veg_broccoli','veg_beans'], desc:'泉水金枪鱼沥干直接装盒。⚠️ 切勿提前拌酱冷冻，吃前复热后再挤15g Kewpie Half！' },
         { id:'tuna_gochujang',   emoji:'🐟', name:'韩式辣酱金枪鱼拌饭', type:'white', meat:'tuna', method:'nocook', mins:5, flip:0, short:'免开火拌匀', sauce:{ gochujang:12 }, defVeg:['veg_broccoli','veg_beans'], desc:'泉水金枪鱼沥干拌韩式辣酱直接装盒，快手零油烟。' },
-        { id:'shrimp_pepper',    emoji:'🦐', name:'椒盐干煎虾', type:'white', meat:'shrimp', method:'stove', mins:10, flip:0, short:'平底锅干煎', sauce:{}, defVeg:['veg_med','veg_broccoli'], desc:'大虾仁擦干水分，平底锅大火干煎变色撒椒盐即可。' },
-        { id:'shrimp_garlic',    emoji:'🦐', name:'蒜蓉黄油虾', type:'white', meat:'shrimp', method:'stove', mins:10, flip:0, short:'平底锅快煎', sauce:{}, defVeg:['veg_med','veg_beans'], desc:'少许黄油爆香蒜末，放入大虾仁快煎变红即可出锅。' },
+        { id:'shrimp_pepper',    emoji:'🦐', name:'椒盐干煎虾', type:'white', meat:'shrimp', method:'stove', mins:10, flip:0, short:'平底锅干煎', sauce:{}, extraNa:300, defVeg:['veg_med','veg_broccoli'], desc:'大虾仁擦干水分，平底锅大火干煎变色撒椒盐即可。' },
+        { id:'shrimp_garlic',    emoji:'🦐', name:'蒜蓉黄油虾', type:'white', meat:'shrimp', method:'stove', mins:10, flip:0, short:'平底锅快煎', sauce:{}, extraNa:200, defVeg:['veg_med','veg_beans'], desc:'少许黄油爆香蒜末，放入大虾仁快煎变红即可出锅。' },
       ];
       const RECIPE_BY_ID = Object.fromEntries(RECIPES.map(r => [r.id, r]));
 
       const FLEX_TYPES = [
-        { id:'flex_bbq',    name:'🔥 烤肉 (500g牛肉/次全家共用)', desc:'全家共享 1 份(500g)烤肉牛肉片', semi:'semi_bbq_beef', perP:false, extra:{} },
+        { id:'flex_bbq',    name:'🔥 烤肉 (500g牛肉/次全家共用)', desc:'全家共享 1 份(500g)烤肉牛肉片', semi:'semi_bbq_beef', perP:false, extra:{}, extraNa:350 },
         { id:'flex_hotpot', name:'🍲 麻辣烫 / 火锅', desc:'每人 1 份牛肉卷(100g) + 45g 火锅/麻辣烫底料', semi:'semi_beef_roll', perP:true, extra:{ hotpot_base: 45 } },
         { id:'flex_noodle', name:'🍜 方便面加肉', desc:'每人 1 包方便面 + 1 份牛肉卷(100g)', semi:'semi_beef_roll', perP:true, extra:{ noodles: 1 } },
-        { id:'flex_lamb',   name:'🐑 白灼羊肉', desc:'每人 1 包白灼羊肉(100g)', semi:'semi_boiled_lamb', perP:true, extra:{} },
+        { id:'flex_lamb',   name:'🐑 白灼羊肉', desc:'每人 1 包白灼羊肉(100g)', semi:'semi_boiled_lamb', perP:true, extra:{}, extraNa:50 },
         { id:'flex_eatout', name:'🍽️ 外出就餐', desc:'不计原料与采购', semi:null, perP:false, extra:{} },
       ];
       const FLEX_BY_ID = Object.fromEntries(FLEX_TYPES.map(f => [f.id, f]));
@@ -451,6 +476,7 @@
         calEdit: null,
         archCalDraft: null,
         expandedCook: {},
+        expandedCalNutr: {},
         showEnough: false,
         showPastCal: false,
         timer: { running: false, sec: 0, label: '', iv: null }
@@ -847,13 +873,155 @@
           g: vi === vegs.length - 1 ? totalG - perV * (vegs.length - 1) : perV,
         }));
       }
+      const ZERO_MACROS = Object.freeze({ kcal: 0, p: 0, c: 0, f: 0, na: 0 });
       function macrosOf(id, g) {
         const it = ITEMS[id];
-        return { kcal: it.kcal * g / 100, p: it.p * g / 100, c: it.c * g / 100, f: it.f * g / 100 };
+        if (!it || !g) return { kcal: 0, p: 0, c: 0, f: 0, na: 0 };
+        const mult = it.unit === '包' ? g : g / 100;
+        return {
+          kcal: it.kcal * mult,
+          p: it.p * mult,
+          c: it.c * mult,
+          f: it.f * mult,
+          na: (it.na || 0) * mult,
+        };
       }
       function sumMacros(parts) {
-        const t = parts.reduce((a, b) => ({ kcal: a.kcal + b.kcal, p: a.p + b.p, c: a.c + b.c, f: a.f + b.f }), { kcal: 0, p: 0, c: 0, f: 0 });
-        return { kcal: Math.round(t.kcal), p: Math.round(t.p), c: Math.round(t.c), f: Math.round(t.f) };
+        const t = parts.reduce((a, b) => ({
+          kcal: a.kcal + (b.kcal || 0),
+          p: a.p + (b.p || 0),
+          c: a.c + (b.c || 0),
+          f: a.f + (b.f || 0),
+          na: a.na + (b.na || 0),
+        }), { kcal: 0, p: 0, c: 0, f: 0, na: 0 });
+        return {
+          kcal: Math.round(t.kcal),
+          p: Math.round(t.p),
+          c: Math.round(t.c),
+          f: Math.round(t.f),
+          na: Math.round(t.na),
+        };
+      }
+      function calcBoxPartsForPortion(r, portion, vegs, rawScale = 1, vegUmami = true) {
+        const vegParts = splitVeg(Number(portion.veg || 0), vegs);
+        const effMeat = Number(portion.meat || 0) * rawScale;
+        const rawRice = Number(portion.cookedRice || 0) / RICE_RATIO;
+        const parts = [
+          macrosOf(r.meat, effMeat),
+          macrosOf('rice', rawRice),
+          ...vegParts.map(vp => {
+            const m = macrosOf(vp.id, vp.g);
+            if (!vegUmami && (vp.id === 'veg_broccoli' || vp.id === 'veg_beans')) {
+              m.na = Math.max(0, m.na - 25 * vp.g / 100);
+            }
+            return m;
+          }),
+        ];
+        Object.keys(r.sauce || {}).forEach(sk => { if (r.sauce[sk] > 0) parts.push(macrosOf(sk, r.sauce[sk])); });
+        Object.keys(r.saucePerMeat || {}).forEach(sk => { parts.push(macrosOf(sk, effMeat * r.saucePerMeat[sk])); });
+        if (r.extraNa && effMeat > 0) {
+          parts.push({ kcal: 0, p: 0, c: 0, f: 0, na: r.extraNa * (effMeat / 120) });
+        }
+        return { vegParts, effMeat, parts };
+      }
+      function getCycleRecipeContext(cyc, rid) {
+        const r = RECIPE_BY_ID[rid];
+        if (!r) return null;
+        const vegs = cyc ? getDishVegs(cyc, r) : r.defVeg.slice();
+        const vegUmami = (cyc && cyc.vegUmami !== undefined) ? !!cyc.vegUmami : true;
+        let rawScale = 1;
+        if (cyc && cyc.cookRaw && cyc.cookRaw[rid]) {
+          const cnt = Number((cyc.sel && cyc.sel[rid]) || 0);
+          const mem = membersFor(cyc);
+          const plannedMeatG = Math.round(mem.reduce((s, m) => s + Number(m.meat || 0) * cnt, 0));
+          const actualMeatG = Number(cyc.cookRaw[rid].used || 0);
+          if (plannedMeatG > 0 && actualMeatG > 0) rawScale = actualMeatG / plannedMeatG;
+        }
+        return { r, vegs, vegUmami, rawScale };
+      }
+      function calcFlexMacrosForMember(flexId, memCount) {
+        const f = FLEX_BY_ID[flexId];
+        if (!f) return { mac: { ...ZERO_MACROS }, unknown: false, partial: false };
+        if (flexId === 'flex_eatout') {
+          return { mac: { ...ZERO_MACROS }, unknown: true, partial: false };
+        }
+        const n = Math.max(1, Number(memCount || 1));
+        const parts = [];
+        if (f.semi && SEMI_ITEMS[f.semi]) {
+          const sp = SEMI_ITEMS[f.semi];
+          const meatG = f.perP ? sp.rawGramsPerUnit : (sp.rawGramsPerUnit / n);
+          parts.push(macrosOf(sp.rawItem, meatG));
+        }
+        Object.keys(f.extra || {}).forEach(ek => {
+          const qty = f.perP ? f.extra[ek] : (f.extra[ek] / n);
+          if (qty > 0) parts.push(macrosOf(ek, qty));
+        });
+        if (f.extraNa) parts.push({ kcal: 0, p: 0, c: 0, f: 0, na: f.extraNa });
+        return { mac: sumMacros(parts), unknown: false, partial: true };
+      }
+      function calcDayNutrition(day) {
+        const cyc = (day && day.cycleId && state && state.cycles)
+          ? state.cycles.find(x => x.id === day.cycleId) || null
+          : null;
+        const snapPersonnel = (cyc && cyc.archived && cyc.snapshot && Array.isArray(cyc.snapshot.personnel))
+          ? cyc.snapshot.personnel
+          : null;
+        const activeMem = (state && Array.isArray(state.personnel) && state.personnel.length)
+          ? state.personnel
+          : (snapPersonnel || []);
+        const memCount = Math.max(1, activeMem.length);
+        const bfMap = (day && day.breakfast) || {};
+        const mainSlots = ['lunch', 'dinner'];
+
+        let eatoutCount = 0;
+        let hasFlex = false;
+        const ctxCache = {};
+        mainSlots.forEach(sk => {
+          const e = day && day[sk];
+          if (!e) return;
+          if (e.kind === 'flex') {
+            if (e.id === 'flex_eatout') eatoutCount++;
+            else if (FLEX_BY_ID[e.id]) hasFlex = true;
+          } else if (e.kind === 'box' && RECIPE_BY_ID[e.id] && !ctxCache[e.id]) {
+            ctxCache[e.id] = getCycleRecipeContext(cyc, e.id);
+          }
+        });
+
+        let hasAnyMeal = false;
+        const members = activeMem.map(m => {
+          const snapM = snapPersonnel ? snapPersonnel.find(x => x.id === m.id) : null;
+          const boxPortion = snapM || m;
+
+          const bfEntry = bfMap[m.id] || null;
+          const bfMeal = bfEntry
+            ? { kind: 'yogurt', label: '酸奶碗', mac: calcYogurtMacros(m.yogurt || DEF_YOGURT), unknown: false }
+            : { kind: 'none', label: '不吃', mac: { ...ZERO_MACROS }, unknown: false };
+          if (bfEntry) hasAnyMeal = true;
+
+          const evalMain = sk => {
+            const e = day && day[sk];
+            if (!e) return { kind: 'none', label: '未安排', mac: { ...ZERO_MACROS }, unknown: false };
+            hasAnyMeal = true;
+            if (e.kind === 'box' && ctxCache[e.id]) {
+              const ctx = ctxCache[e.id];
+              const { parts } = calcBoxPartsForPortion(ctx.r, boxPortion, ctx.vegs, ctx.rawScale, ctx.vegUmami);
+              return { kind: 'box', label: ctx.r.name, mac: sumMacros(parts), unknown: false };
+            }
+            if (e.kind === 'flex' && FLEX_BY_ID[e.id]) {
+              const f = FLEX_BY_ID[e.id];
+              const res = calcFlexMacrosForMember(e.id, memCount);
+              return { kind: 'flex', label: f.name.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '').replace(/\s*\(.*?\)/, ''), mac: res.mac, unknown: res.unknown };
+            }
+            return { kind: 'none', label: '未安排', mac: { ...ZERO_MACROS }, unknown: false };
+          };
+
+          const lunch = evalMain('lunch');
+          const dinner = evalMain('dinner');
+          const total = sumMacros([bfMeal.mac, lunch.mac, dinner.mac]);
+          return { id: m.id, name: m.name, total, meals: { breakfast: bfMeal, lunch, dinner } };
+        });
+
+        return { members, eatoutCount, hasFlex, hasAnyMeal };
       }
       function airfrySteps({ idPrefix, totalG, mins, flip, titleFn, desc }) {
         const g = Math.max(0, Math.round(totalG || 0));
@@ -959,12 +1127,9 @@
           }
           if (r.id === 'beef_teriyaki') btRawG = actualMeatG;
 
+          const vegUmami = c.vegUmami !== undefined ? !!c.vegUmami : true;
           const groupDetails = portionGroups.map(pg => {
-            const vegParts = splitVeg(pg.veg, vegs);
-            const effMeat = pg.meat * rawScale;
-            const parts = [macrosOf(r.meat, effMeat), macrosOf('rice', pg.rawRice), ...vegParts.map(vp => macrosOf(vp.id, vp.g))];
-            Object.keys(r.sauce || {}).forEach(sk => { if (r.sauce[sk] > 0) parts.push(macrosOf(sk, r.sauce[sk])); });
-            Object.keys(r.saucePerMeat || {}).forEach(sk => { parts.push(macrosOf(sk, effMeat * r.saucePerMeat[sk])); });
+            const { vegParts, effMeat, parts } = calcBoxPartsForPortion(r, pg, vegs, rawScale, vegUmami);
             return {
               ...pg, boxes: cnt * pg.count,
               actualRawMeat: Math.round(effMeat),
@@ -1899,6 +2064,67 @@
         return list;
       }
 
+      function renderDayNutritionHtml(iso, day, allowDetail = true) {
+        const nutr = calcDayNutrition(day);
+        if (!nutr.members.length) return '';
+        const expanded = allowDetail && !!(ui.expandedCalNutr && ui.expandedCalNutr[iso]);
+        const naClass = na => na >= 2300 ? 'na-high' : (na > 2000 ? 'na-warn' : '');
+        const notes = [];
+        if (nutr.eatoutCount > 0) notes.push(`不含${nutr.eatoutCount}顿外出`);
+        if (nutr.hasFlex) notes.push('含自由餐估算');
+
+        const rowsHtml = nutr.members.map(m => {
+          const t = m.total;
+          const mainRow = `<tr>
+            <td>${esc(m.name)}</td>
+            <td class="kcal">${t.kcal}kcal</td>
+            <td>${t.p}g</td>
+            <td>${t.f}g</td>
+            <td>${t.c}g</td>
+            <td class="${naClass(t.na)}">${t.na}mg</td>
+          </tr>`;
+          if (!expanded) return mainRow;
+          const mealRows = [
+            ['早', m.meals.breakfast],
+            ['午', m.meals.lunch],
+            ['晚', m.meals.dinner],
+          ].map(([lbl, ml]) => {
+            if (ml.unknown) {
+              return `<tr class="cal-nutr-sub"><td>${lbl}·${esc(ml.label)}</td><td colspan="5" style="text-align:right;color:var(--amber)">外出就餐未计入</td></tr>`;
+            }
+            if (ml.kind === 'none') {
+              return `<tr class="cal-nutr-sub"><td>${lbl}·${esc(ml.label)}</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>`;
+            }
+            const mc = ml.mac;
+            return `<tr class="cal-nutr-sub">
+              <td>${lbl}·${esc(ml.label)}</td>
+              <td>${mc.kcal}kcal</td>
+              <td>${mc.p}g</td>
+              <td>${mc.f}g</td>
+              <td>${mc.c}g</td>
+              <td>${mc.na}mg</td>
+            </tr>`;
+          }).join('');
+          return mainRow + mealRows;
+        }).join('');
+
+        return `<div class="cal-nutr">
+          <div class="row">
+            <div class="flex" style="gap:5px">
+              <span class="sm b" style="color:var(--primary)">📊 预计每日摄入</span>
+              ${notes.length ? `<span class="tag a" style="font-size:10px;padding:1px 6px">${notes.join(' · ')}</span>` : ''}
+            </div>
+            ${allowDetail ? `<button type="button" class="btn xs ghost" style="padding:2px 7px;font-size:11px" onclick="APP.toggleCalNutrDetail('${iso}')">${expanded ? '收起明细 ▾' : '分餐明细 ▸'}</button>` : ''}
+          </div>
+          <table class="cal-nutr-tbl">
+            <thead>
+              <tr><th>成员</th><th>卡路里</th><th>蛋白</th><th>脂肪</th><th>碳水</th><th>钠</th></tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>`;
+      }
+
       function renderCalendar() {
         const today = todayISO(0);
         const boxSum = getBoxStockSummary();
@@ -1945,6 +2171,7 @@
               </div>
               ${slotRow('lunch', '午')}
               ${slotRow('dinner', '晚')}
+              ${renderDayNutritionHtml(iso, day, false)}
             </div>`;
           };
 
@@ -2025,6 +2252,7 @@
                 <button type="button" class="btn xs ghost" onclick="APP.openCalMealModal('${iso}','${sk}')">✏️</button>
               </div>`;
             }).join('')}
+            ${renderDayNutritionHtml(iso, day, true)}
           </div>`;
         };
 
@@ -2528,7 +2756,7 @@
                 ${weightBar}
                 ${r.groupDetails.map(g => `<div class="sm mt4" style="color:var(--text)">
                   <b>${esc(g.names.join('、'))} (×${g.count} · ${g.boxes}盒)</b>：${g.cookedMeat != null ? `<b style="color:var(--amber)">熟肉${g.cookedMeat}g</b> (生${g.actualRawMeat}g)` : `生肉${g.actualRawMeat}g`} · 熟米${g.cookedRice}g · ${g.vegTxt}<br/>
-                  <span style="color:var(--primary)">单盒 ${g.kcal}kcal · 蛋白${g.p}g · 碳水${g.c}g · 脂肪${g.f}g</span>
+                  <span style="color:var(--primary)">单盒 ${g.kcal}kcal · 蛋白${g.p}g · 脂肪${g.f}g · 碳水${g.c}g · 钠${g.na}mg</span>
                 </div>`).join('')}
                 ${r.badge ? '<div class="mt6"><span class="tag a">⚠️ 吃前微波复热后再挤 Kewpie Half，切勿提前拌入冷冻</span></div>' : ''}
               </div>
@@ -2546,7 +2774,7 @@
             ${!ro ? '<button type="button" class="btn xs ghost" onclick="APP.openModal(\'mem\')">👥 去人员修改</button>' : ''}
           </div>
           ${d.yGroups.length ? d.yGroups.map(g => `<div class="card">
-            <div class="row"><b>${esc(g.names.join(' + '))}</b><span class="tag">${g.mac.kcal}kcal · 蛋白${g.mac.p}g · 碳水${g.mac.c}g · 脂肪${g.mac.f}g</span></div>
+            <div class="row"><b>${esc(g.names.join(' + '))}</b><span class="tag">${g.mac.kcal}kcal · 蛋白${g.mac.p}g · 脂肪${g.mac.f}g · 碳水${g.mac.c}g · 钠${g.mac.na}mg</span></div>
             <div class="sm mt4">酸奶${g.y.yogurt}g · 燕麦${g.y.oats}g · 奇亚籽${g.y.chia}g · 冻蓝莓${g.y.blueberry}g · 可可粉${g.y.cocoa}g</div>
           </div>`).join('') : '<div class="card mu">当前无人开启酸奶碗</div>'}`;
       }
@@ -3104,7 +3332,7 @@
                       <button type="button" class="chip ${m.eatYogurt ? 'on' : ''}" onclick="APP.toggleMemYogurt(${i})">${m.eatYogurt ? '✓ 吃酸奶碗' : '不吃'}</button>
                     </div>
                     ${m.eatYogurt ? `
-                      <div class="sm mt4" style="color:var(--primary)">单碗 ${mac.kcal}kcal · 蛋白${mac.p}g · 碳水${mac.c}g · 脂肪${mac.f}g</div>
+                      <div class="sm mt4" style="color:var(--primary)">单碗 ${mac.kcal}kcal · 蛋白${mac.p}g · 脂肪${mac.f}g · 碳水${mac.c}g · 钠${mac.na}mg</div>
                       <div class="g3 mt6">
                         ${yFields.map(([yk, yl]) => `<div><span class="sm">${yl}(g)</span><input type="number" inputmode="decimal" class="inp sm-i" value="${y[yk]}" onchange="APP.setMemYog(${i},'${yk}',this.value)"></div>`).join('')}
                       </div>
@@ -3909,6 +4137,11 @@
         },
 
         // Calendar Actions (Daily Check-off, Per-Member Breakfast, Single-Meal Edit, Future-Only Batch Edit)
+        toggleCalNutrDetail(iso) {
+          if (!ui.expandedCalNutr) ui.expandedCalNutr = {};
+          ui.expandedCalNutr[iso] = !ui.expandedCalNutr[iso];
+          render();
+        },
         toggleCalBreakfast(iso, mid) {
           const day = state.calendar && state.calendar[iso];
           const entry = day && day.breakfast && day.breakfast[mid];

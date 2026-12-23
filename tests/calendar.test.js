@@ -606,4 +606,189 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       assert.equal(T.state.calendar['2026-03-05'].lunch.id, 'chicken_taco');
     } finally { app.close(); }
   });
+
+  it('computes and renders per-person daily estimated nutrition (kcal, protein, fat, carbs, sodium) with meal breakdown', async () => {
+    const app = await loadApp({
+      today: '2026-03-01',
+      storage: {
+        meal_prep_pwa_v14: F.state({
+          boxStock: { beef_braised: 2, chicken_taco: 2 },
+          calendar: {
+            '2026-03-02': {
+              cycleId: 'c_fix',
+              breakfast: {
+                m1: { kind: 'yogurt', memberId: 'm1', name: '女A', done: false, deducted: null },
+                // m2 skips breakfast -> lower daily total than m1!
+                m3: { kind: 'yogurt', memberId: 'm3', name: '男A', done: false, deducted: null },
+              },
+              lunch: { kind: 'box', id: 'beef_braised', done: false, deducted: null },
+              dinner: { kind: 'box', id: 'chicken_taco', done: false, deducted: null },
+            },
+          },
+        }),
+      },
+    });
+    try {
+      const { APP, T, document } = app;
+      const day = T.state.calendar['2026-03-02'];
+      const nutr = T.calcDayNutrition(day);
+
+      assert.equal(nutr.members.length, 3);
+      assert.equal(nutr.eatoutCount, 0);
+      assert.equal(nutr.hasFlex, false);
+
+      const [m1, m2, m3] = nutr.members;
+      // Breakfast yogurt: 301 kcal, 25g P, 6g F, 39g C, 66mg Na
+      assert.deepEqual(plain(m1.meals.breakfast.mac), { kcal: 301, p: 25, c: 39, f: 6, na: 66 });
+      assert.deepEqual(plain(m2.meals.breakfast.mac), { kcal: 0, p: 0, c: 0, f: 0, na: 0 });
+      // Lunch beef_braised (女A/女B): matches engine.test.js (461 kcal, 33g P) + sodium > 0
+      assert.equal(m1.meals.lunch.mac.kcal, 461);
+      assert.equal(m1.meals.lunch.mac.p, 33);
+      assert.equal(m3.meals.lunch.mac.kcal, 618);
+      assert.ok(m1.meals.lunch.mac.na > 500);
+
+      // Total equals exact sum of breakfast + lunch + dinner
+      assert.equal(m1.total.kcal, m1.meals.breakfast.mac.kcal + m1.meals.lunch.mac.kcal + m1.meals.dinner.mac.kcal);
+      assert.equal(m1.total.p, m1.meals.breakfast.mac.p + m1.meals.lunch.mac.p + m1.meals.dinner.mac.p);
+      assert.equal(m1.total.f, m1.meals.breakfast.mac.f + m1.meals.lunch.mac.f + m1.meals.dinner.mac.f);
+      assert.equal(m1.total.c, m1.meals.breakfast.mac.c + m1.meals.lunch.mac.c + m1.meals.dinner.mac.c);
+      assert.equal(m1.total.na, m1.meals.breakfast.mac.na + m1.meals.lunch.mac.na + m1.meals.dinner.mac.na);
+
+      // m2 skipped breakfast so m1 - m2 === yogurt bowl exactly
+      assert.equal(m1.total.kcal - m2.total.kcal, 301);
+      assert.equal(m1.total.na - m2.total.na, 66);
+      // m3 eats more rice & veg so higher kcal/carbs/sodium than m1
+      assert.ok(m3.total.kcal > m1.total.kcal);
+      assert.ok(m3.total.c > m1.total.c);
+      assert.ok(m3.total.na > m1.total.na);
+
+      // Rendered calendar card shows nutrition table with all 5 nutrients & all 3 members
+      const card = document.getElementById('cal-day-2026-03-02');
+      assert.ok(card);
+      const txt = card.textContent;
+      assert.match(txt, /预计每日摄入/);
+      assert.match(txt, /卡路里/);
+      assert.match(txt, /蛋白/);
+      assert.match(txt, /脂肪/);
+      assert.match(txt, /碳水/);
+      assert.match(txt, /钠/);
+      assert.match(txt, new RegExp(`${m1.total.kcal}kcal`));
+      assert.match(txt, new RegExp(`${m1.total.na}mg`));
+      assert.equal(card.querySelectorAll('.cal-nutr-sub').length, 0);
+
+      // Expanding meal breakdown shows 早/午/晚 rows for all 3 members (9 rows)
+      APP.toggleCalNutrDetail('2026-03-02');
+      const cardExp = document.getElementById('cal-day-2026-03-02');
+      assert.equal(cardExp.querySelectorAll('.cal-nutr-sub').length, 9);
+      assert.match(cardExp.textContent, /早·酸奶碗/);
+      assert.match(cardExp.textContent, /早·不吃/);
+      assert.match(cardExp.textContent, /午·卤牛肉/);
+      assert.match(cardExp.textContent, /晚·Taco粉炸鸡/);
+
+      // Collapsing hides breakdown again
+      APP.toggleCalNutrDetail('2026-03-02');
+      assert.equal(document.getElementById('cal-day-2026-03-02').querySelectorAll('.cal-nutr-sub').length, 0);
+    } finally { app.close(); }
+  });
+
+  it('handles flex meals (noodles per-pack, hotpot high-sodium warning, bbq split, eatout notice) & live batch-edit updates', async () => {
+    const app = await loadApp({
+      today: '2026-03-01',
+      storage: {
+        meal_prep_pwa_v14: F.state({
+          calendar: {
+            '2026-03-07': {
+              cycleId: 'c_fix',
+              breakfast: {},
+              lunch: { kind: 'flex', id: 'flex_hotpot', done: false, deducted: null },
+              dinner: { kind: 'flex', id: 'flex_noodle', done: false, deducted: null },
+            },
+            '2026-03-08': {
+              cycleId: 'c_fix',
+              breakfast: { m1: { kind: 'yogurt', memberId: 'm1', name: '女A', done: false, deducted: null } },
+              lunch: { kind: 'flex', id: 'flex_bbq', done: false, deducted: null },
+              dinner: { kind: 'flex', id: 'flex_eatout', done: false, deducted: null },
+            },
+          },
+        }),
+      },
+    });
+    try {
+      const { APP, T, document } = app;
+
+      // Noodles uses per-pack nutrition (380 kcal, 1600mg Na) + 100g beef roll (143 kcal, 55mg Na) = 523 kcal, 1655mg Na
+      const noodleMac = T.calcFlexMacrosForMember('flex_noodle', 3).mac;
+      assert.deepEqual(plain(noodleMac), { kcal: 523, p: 30, c: 56, f: 20, na: 1655 });
+
+      // Hotpot + Noodle day exceeds 2300mg Na -> flagged with .na-high!
+      const satNutr = T.calcDayNutrition(T.state.calendar['2026-03-07']);
+      assert.equal(satNutr.hasFlex, true);
+      assert.equal(satNutr.eatoutCount, 0);
+      assert.ok(satNutr.members[0].total.na >= 3000);
+      const satCard = document.getElementById('cal-day-2026-03-07');
+      assert.ok(satCard.querySelectorAll('td.na-high').length === 3);
+
+      // BBQ splits 500g beef across 3 members; eatout is excluded and flagged with 不含1顿外出
+      const sunNutr = T.calcDayNutrition(T.state.calendar['2026-03-08']);
+      assert.equal(sunNutr.eatoutCount, 1);
+      assert.equal(sunNutr.hasFlex, true);
+      assert.equal(sunNutr.members[0].meals.dinner.unknown, true);
+      const bbqMac = T.calcFlexMacrosForMember('flex_bbq', 3).mac;
+      assert.equal(bbqMac.kcal, 238); // 500/3 * 143 / 100 = 238.33
+      assert.equal(sunNutr.members[0].total.kcal, 301 + 238); // yogurt + bbq (eatout excluded)
+      assert.equal(sunNutr.members[1].total.kcal, 238); // no yogurt + bbq
+      assert.match(document.getElementById('cal-day-2026-03-08').textContent, /不含1顿外出/);
+
+      // Batch edit mode live-updates nutrition when toggling breakfast
+      APP.startCalEdit();
+      const beforeTxt = app.text();
+      assert.match(beforeTxt, /539kcal/); // m1 on 03-08
+      APP.toggleCalEditBreakfast('2026-03-08', 'm1');
+      assert.doesNotMatch(app.text(), /539kcal/);
+      APP.cancelCalEdit();
+    } finally { app.close(); }
+  });
+
+  it('respects cycle vegUmami=false and cookRaw scaling in daily box nutrition', async () => {
+    const cNoMsg = F.cycle({
+      id: 'c_nomsg',
+      vegUmami: false,
+      sel: { chicken_taco: 2 },
+      cookRaw: { chicken_taco: { used: 1080, deducted: 1080 } }, // planned = 3*120*2 = 720g -> rawScale = 1.5x
+    });
+    const app = await loadApp({
+      today: '2026-03-01',
+      storage: {
+        meal_prep_pwa_v14: F.state({
+          cycles: [cNoMsg],
+          calendar: {
+            '2026-03-02': {
+              cycleId: 'c_nomsg',
+              breakfast: {},
+              lunch: { kind: 'box', id: 'chicken_taco', done: false, deducted: null },
+              dinner: null,
+            },
+          },
+        }),
+      },
+    });
+    try {
+      const { T } = app;
+      const d = T.calcCycle(cNoMsg);
+      const tacoGroup0 = d.selectedRecipes.find(r => r.id === 'chicken_taco').groupDetails[0];
+      const dayNutr = T.calcDayNutrition(T.state.calendar['2026-03-02']);
+
+      // Calendar daily box nutrition matches Pack tab's groupDetails 100% identically!
+      assert.equal(dayNutr.members[0].total.kcal, tacoGroup0.kcal);
+      assert.equal(dayNutr.members[0].total.p, tacoGroup0.p);
+      assert.equal(dayNutr.members[0].total.f, tacoGroup0.f);
+      assert.equal(dayNutr.members[0].total.c, tacoGroup0.c);
+      assert.equal(dayNutr.members[0].total.na, tacoGroup0.na);
+
+      // Enabling vegUmami adds 25mg Na per 100g of frozen broccoli+beans (150g -> +37.5mg Na, rounded diff 37mg)
+      T.state.cycles[0].vegUmami = true;
+      const dayNutrMsg = T.calcDayNutrition(T.state.calendar['2026-03-02']);
+      assert.equal(dayNutrMsg.members[0].total.na - dayNutr.members[0].total.na, 37);
+    } finally { app.close(); }
+  });
 });
