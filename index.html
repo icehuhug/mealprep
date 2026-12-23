@@ -415,7 +415,7 @@
         curry_block:    { name:'S&B Golden Curry 中辛咖喱块 (1kg/盒)', store:'Costco', packSize:1000, packUnit:'盒', unit:'g', isWeighed:false, price:16.39, kcal:463, p:6.8, c:49.0, f:26.3, na:4460, cat:'调料与灵活餐' },
         gochujang:      { name:'韩式辣酱 (500g/盒)', store:'Coles & 亚超', packSize:500, packUnit:'盒', unit:'g', isWeighed:false, price:6.50, kcal:220, p:4.5, c:44.0, f:1.5, na:2240, cat:'调料与灵活餐' },
         kewpie_half:    { name:'Kewpie Half 丘比半脂蛋黄酱 (300g/瓶)', store:'Coles & 亚超', packSize:300, packUnit:'瓶', unit:'g', isWeighed:false, price:6.00, kcal:340, p:2.4, c:2.5, f:35.0, na:1020, cat:'调料与灵活餐' },
-        noodles:        { name:'方便面 (按包计)', store:'Coles & 亚超', packSize:1, packUnit:'包', unit:'包', isWeighed:false, price:1.20, kcal:380, p:8.0, c:56.0, f:14.0, na:1600, cat:'调料与灵活餐' },
+        noodles:        { name:'方便面 (按包计)', store:'Coles & 亚超', packSize:1, packUnit:'包', unit:'包', isWeighed:false, price:1.20, kcal:510, p:9.5, c:66.0, f:22.0, na:2400, cat:'调料与灵活餐' },
         hotpot_base:    { name:'火锅/麻辣烫底料 (500g/袋)', store:'Coles & 亚超', packSize:500, packUnit:'袋', unit:'g', isWeighed:false, price:5.50, kcal:450, p:5.0, c:12.0, f:42.0, na:3200, cat:'调料与灵活餐' },
       };
 
@@ -449,7 +449,7 @@
       const FLEX_TYPES = [
         { id:'flex_bbq',    name:'🔥 烤肉 (500g牛肉/次全家共用)', desc:'全家共享 1 份(500g)烤肉牛肉片（营养另含烤肉用油+韩式蘸料+翠宏干碟）', semi:'semi_bbq_beef', perP:false, extra:{}, extraMacros:{ kcal:149, p:1.5, f:11.8, c:8.2, na:456 } },
         { id:'flex_hotpot', name:'🍲 麻辣烫 / 火锅', desc:'每人 1 份牛肉卷(100g) + 45g 底料（不喝汤按40%底料吸收；营养另计豆皮+70g干红薯粉+2-3根蟹柳+80g茼蒿）', semi:'semi_beef_roll', perP:true, extra:{ hotpot_base: 45 }, extraNutrFactor:{ hotpot_base: { kcal:0.4, p:0.4, c:0.4, f:0.4, na:0.4 } }, extraMacros:{ kcal:402, p:16.0, f:6.1, c:70.8, na:323 } },
-        { id:'flex_noodle', name:'🍜 方便面加肉', desc:'每人 1 包方便面 + 1 份牛肉卷(100g)（不喝汤按面饼实吃+45%汤钠估算）', semi:'semi_beef_roll', perP:true, extra:{ noodles: 1 }, extraNutrFactor:{ noodles: { kcal:0.92, p:1, c:0.98, f:0.85, na:0.45 } } },
+        { id:'flex_noodle', name:'🍜 方便面加肉', desc:'每人 1 包方便面(120g级大袋/火鸡面均摊) + 1 份牛肉卷(100g)（不喝汤按约55%钠估算）', semi:'semi_beef_roll', perP:true, extra:{ noodles: 1 }, extraNutrFactor:{ noodles: { kcal:0.94, p:1, c:0.98, f:0.88, na:0.55 } } },
         { id:'flex_lamb',   name:'🐑 白灼羊肉', desc:'每人 1 包白灼羊肉(100g)（营养另计 90g 干米粉）', semi:'semi_boiled_lamb', perP:true, extra:{}, extraMacros:{ kcal:320, p:2.5, f:0.5, c:75.6, na:64 } },
         { id:'flex_eatout', name:'🍽️ 外出就餐', desc:'不计原料与采购', semi:null, perP:false, extra:{} },
       ];

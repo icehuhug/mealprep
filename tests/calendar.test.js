@@ -722,15 +722,15 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
     try {
       const { APP, T, document } = app;
 
-      // Noodles (no soup: noodle block kcal/macros + 45% soup sodium) + 100g beef roll = 493 kcal, 775mg Na
+      // Noodles (120g-class pack / Buldak average, no soup: ~55% sodium) + 100g beef roll = 622 kcal, 1375mg Na
       const noodleMac = T.calcFlexMacrosForMember('flex_noodle', 3).mac;
-      assert.deepEqual(plain(noodleMac), { kcal: 493, p: 30, c: 55, f: 18, na: 775 });
+      assert.deepEqual(plain(noodleMac), { kcal: 622, p: 31, c: 65, f: 25, na: 1375 });
 
-      // Hotpot (no soup: 40% of 45g base + extras) + Noodle day stays moderate sodium (~1729mg < 2000mg)
+      // Hotpot (no soup: 40% of 45g base + extras) + Noodle day = 954 + 1375 = 2329mg Na -> .na-high!
       const satNutr = T.calcDayNutrition(T.state.calendar['2026-03-07']);
       assert.equal(satNutr.hasFlex, true);
       assert.equal(satNutr.eatoutCount, 0);
-      assert.equal(satNutr.members[0].total.na, 954 + 775);
+      assert.equal(satNutr.members[0].total.na, 954 + 1375);
 
       // Double-curry day exceeds 2300mg Na -> flagged with .na-high!
       const monCard = document.getElementById('cal-day-2026-03-09');
