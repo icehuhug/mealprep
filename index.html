@@ -448,8 +448,8 @@
 
       const FLEX_TYPES = [
         { id:'flex_bbq',    name:'🔥 烤肉 (500g牛肉/次全家共用)', desc:'全家共享 1 份(500g)烤肉牛肉片（营养另含烤肉用油+韩式蘸料+翠宏干碟）', semi:'semi_bbq_beef', perP:false, extra:{}, extraMacros:{ kcal:149, p:1.5, f:11.8, c:8.2, na:456 } },
-        { id:'flex_hotpot', name:'🍲 麻辣烫 / 火锅', desc:'每人 1 份牛肉卷(100g) + 45g 底料（营养另计豆皮+70g干红薯粉+2-3根蟹柳+80g茼蒿）', semi:'semi_beef_roll', perP:true, extra:{ hotpot_base: 45 }, extraMacros:{ kcal:402, p:16.0, f:6.1, c:70.8, na:323 } },
-        { id:'flex_noodle', name:'🍜 方便面加肉', desc:'每人 1 包方便面 + 1 份牛肉卷(100g)', semi:'semi_beef_roll', perP:true, extra:{ noodles: 1 } },
+        { id:'flex_hotpot', name:'🍲 麻辣烫 / 火锅', desc:'每人 1 份牛肉卷(100g) + 45g 底料（不喝汤按40%底料吸收；营养另计豆皮+70g干红薯粉+2-3根蟹柳+80g茼蒿）', semi:'semi_beef_roll', perP:true, extra:{ hotpot_base: 45 }, extraNutrFactor:{ hotpot_base: { kcal:0.4, p:0.4, c:0.4, f:0.4, na:0.4 } }, extraMacros:{ kcal:402, p:16.0, f:6.1, c:70.8, na:323 } },
+        { id:'flex_noodle', name:'🍜 方便面加肉', desc:'每人 1 包方便面 + 1 份牛肉卷(100g)（不喝汤按面饼实吃+45%汤钠估算）', semi:'semi_beef_roll', perP:true, extra:{ noodles: 1 }, extraNutrFactor:{ noodles: { kcal:0.92, p:1, c:0.98, f:0.85, na:0.45 } } },
         { id:'flex_lamb',   name:'🐑 白灼羊肉', desc:'每人 1 包白灼羊肉(100g)（营养另计 90g 干米粉）', semi:'semi_boiled_lamb', perP:true, extra:{}, extraMacros:{ kcal:320, p:2.5, f:0.5, c:75.6, na:64 } },
         { id:'flex_eatout', name:'🍽️ 外出就餐', desc:'不计原料与采购', semi:null, perP:false, extra:{} },
       ];
@@ -1226,7 +1226,21 @@
         }
         Object.keys(f.extra || {}).forEach(ek => {
           const qty = f.perP ? f.extra[ek] : (f.extra[ek] / n);
-          if (qty > 0) parts.push(macrosOf(ek, qty));
+          if (qty > 0) {
+            const m = macrosOf(ek, qty);
+            const nf = f.extraNutrFactor && f.extraNutrFactor[ek];
+            if (nf) {
+              parts.push({
+                kcal: m.kcal * (nf.kcal ?? 1),
+                p: m.p * (nf.p ?? 1),
+                c: m.c * (nf.c ?? 1),
+                f: m.f * (nf.f ?? 1),
+                na: m.na * (nf.na ?? 1),
+              });
+            } else {
+              parts.push(m);
+            }
+          }
         });
         if (f.extraMacros) parts.push(f.extraMacros);
         if (f.extraNa) parts.push({ kcal: 0, p: 0, c: 0, f: 0, na: f.extraNa });

@@ -709,6 +709,12 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
               lunch: { kind: 'flex', id: 'flex_bbq', done: false, deducted: null },
               dinner: { kind: 'flex', id: 'flex_eatout', done: false, deducted: null },
             },
+            '2026-03-09': {
+              cycleId: 'c_fix',
+              breakfast: {},
+              lunch: { kind: 'box', id: 'beef_curry', done: false, deducted: null },
+              dinner: { kind: 'box', id: 'chicken_curry', done: false, deducted: null },
+            },
           },
         }),
       },
@@ -716,17 +722,19 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
     try {
       const { APP, T, document } = app;
 
-      // Noodles uses per-pack nutrition (380 kcal, 1600mg Na) + 100g beef roll (143 kcal, 55mg Na) = 523 kcal, 1655mg Na
+      // Noodles (no soup: noodle block kcal/macros + 45% soup sodium) + 100g beef roll = 493 kcal, 775mg Na
       const noodleMac = T.calcFlexMacrosForMember('flex_noodle', 3).mac;
-      assert.deepEqual(plain(noodleMac), { kcal: 523, p: 30, c: 56, f: 20, na: 1655 });
+      assert.deepEqual(plain(noodleMac), { kcal: 493, p: 30, c: 55, f: 18, na: 775 });
 
-      // Hotpot + Noodle day exceeds 2300mg Na -> flagged with .na-high!
+      // Hotpot (no soup: 40% of 45g base + extras) + Noodle day stays moderate sodium (~1729mg < 2000mg)
       const satNutr = T.calcDayNutrition(T.state.calendar['2026-03-07']);
       assert.equal(satNutr.hasFlex, true);
       assert.equal(satNutr.eatoutCount, 0);
-      assert.ok(satNutr.members[0].total.na >= 3000);
-      const satCard = document.getElementById('cal-day-2026-03-07');
-      assert.ok(satCard.querySelectorAll('td.na-high').length === 3);
+      assert.equal(satNutr.members[0].total.na, 954 + 775);
+
+      // Double-curry day exceeds 2300mg Na -> flagged with .na-high!
+      const monCard = document.getElementById('cal-day-2026-03-09');
+      assert.equal(monCard.querySelectorAll('td.na-high').length, 3);
 
       // BBQ splits 500g beef across 3 members + oil/dipping sauces; eatout is excluded and flagged with 不含1顿外出
       const sunNutr = T.calcDayNutrition(T.state.calendar['2026-03-08']);
@@ -832,11 +840,12 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       assert.match(app.text(), new RegExp(`${brAfter.kcal}kcal`));
       assert.match(app.text(), new RegExp(`钠${brAfter.na}mg`));
 
-      // Verify updated flex_hotpot (includes dry sweet potato noodles, tofu skin, crab sticks, chrysanthemum greens)
+      // Verify updated flex_hotpot (no-soup 40% base + dry sweet potato noodles, tofu skin, crab sticks, chrysanthemum greens)
       // and flex_lamb (includes 90g dry rice noodles)
       const hp = T.calcFlexMacrosForMember('flex_hotpot', 3).mac;
-      assert.equal(hp.kcal, 748);
-      assert.equal(hp.c, 76);
+      assert.equal(hp.kcal, 626);
+      assert.equal(hp.c, 73);
+      assert.equal(hp.na, 954);
       const lb = T.calcFlexMacrosForMember('flex_lamb', 3).mac;
       assert.equal(lb.kcal, 485);
       assert.equal(lb.c, 76);
