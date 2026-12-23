@@ -792,7 +792,7 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
     } finally { app.close(); }
   });
 
-  it('displays and allows per-meal vegetable selection on calendar box meals, recalculating daily calories & sodium', async () => {
+  it('shows live per-box nutrition on Menu tab when toggling vegs, displays read-only vegs on Calendar, and computes updated flex extras', async () => {
     const app = await loadApp({
       today: '2026-03-01',
       storage: {
@@ -811,23 +811,26 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
     });
     try {
       const { APP, T, document } = app;
-      // Initially lunch has only veg_med (61 kcal, 164mg Na per 100g)
+      // Calendar displays the box's packed vegetables (read-only; edit modal has no veg picker)
       const card0 = document.getElementById('cal-day-2026-03-02');
       assert.match(card0.textContent, /配菜：地中海烤蔬/);
-      const nutrMed = T.calcDayNutrition(T.state.calendar['2026-03-02']).members[0].total;
-
-      // Open single-meal modal, switch vegs from veg_med to veg_beans only (44 kcal, 260mg Na per 100g)
       APP.openCalMealModal('2026-03-02', 'lunch');
-      APP.toggleCalDraftVeg('veg_beans'); // now ['veg_med', 'veg_beans']
-      APP.toggleCalDraftVeg('veg_med');   // now ['veg_beans']
-      APP.saveCalMeal();
+      assert.doesNotMatch(document.getElementById('modal-card').textContent, /本盒配菜/);
+      APP.closeModal();
 
-      assert.deepEqual(plain(T.state.calendar['2026-03-02'].lunch.vegs), ['veg_beans']);
-      assert.match(document.getElementById('cal-day-2026-03-02').textContent, /配菜：四季豆/);
-      const nutrBeans = T.calcDayNutrition(T.state.calendar['2026-03-02']).members[0].total;
-      // 150g of veg_beans (44 kcal, 260mg Na) vs veg_med (61 kcal, 164mg Na): lower kcal, higher sodium!
-      assert.ok(nutrBeans.kcal < nutrMed.kcal);
-      assert.ok(nutrBeans.na > nutrMed.na);
+      // On Menu tab (备餐选菜), toggling vegs updates the live per-box nutrition preview immediately
+      const c = T.state.cycles[0];
+      APP.openCycle(c.id);
+      assert.match(app.text(), /467kcal/); // beef_braised with veg_med + veg_broccoli
+      // Switch beef_braised vegs to veg_beans only (lower kcal, higher sodium)
+      APP.toggleVeg('beef_braised', 'veg_beans');
+      APP.toggleVeg('beef_braised', 'veg_med');
+      APP.toggleVeg('beef_braised', 'veg_broccoli');
+      const dAfter = T.calcCycle(T.state.cycles[0]);
+      const brAfter = dAfter.selectedRecipes.find(r => r.id === 'beef_braised').groupDetails[0];
+      assert.ok(brAfter.kcal < 467);
+      assert.match(app.text(), new RegExp(`${brAfter.kcal}kcal`));
+      assert.match(app.text(), new RegExp(`钠${brAfter.na}mg`));
 
       // Verify updated flex_hotpot (includes dry sweet potato noodles, tofu skin, crab sticks, chrysanthemum greens)
       // and flex_lamb (includes 90g dry rice noodles)

@@ -2387,6 +2387,7 @@
         const recCard = r => {
           const cnt = Number((c.sel && c.sel[r.id]) || 0);
           const vegs = getDishVegs(c, r);
+          const sr = cnt > 0 ? d.selectedRecipes.find(x => x.id === r.id) : null;
           return `<div class="card" style="${cnt ? 'border-color:var(--primary);background:#f9fcf9' : ''};padding:10px 11px">
             <div class="row">
               <div style="flex:1;min-width:0;cursor:pointer" onclick="APP.openModal('rec','${r.id}')">
@@ -2409,7 +2410,12 @@
                 ${VEG_KEYS.map(vk => `<button type="button" class="chip ${vegs.includes(vk) ? 'on' : ''}" ${dis} onclick="APP.toggleVeg('${r.id}','${vk}')">${VEG_SHORT[vk]}</button>`).join('')}
               </div>
               ${!ro ? `<button type="button" class="btn xs ghost" onclick="APP.randVeg('${r.id}')">🎲 换菜</button>` : ''}
-            </div>` : ''}
+            </div>
+            ${sr ? `<div class="mt6" style="padding-top:5px;border-top:1px dashed var(--border)">
+              ${sr.groupDetails.map(g => `<div class="sm" style="color:var(--primary);line-height:1.55">
+                <b style="color:var(--text)">${esc(g.names.join('、'))}</b>：<b>${g.kcal}kcal</b> · 蛋白${g.p}g · 脂肪${g.f}g · 碳水${g.c}g · 钠${g.na}mg
+              </div>`).join('')}
+            </div>` : ''}` : ''}
           </div>`;
         };
 
@@ -3130,25 +3136,6 @@
             ? { kind: 'yogurt', memberId: f.mid, name: mName }
             : { kind: f.kind, id: f.id, ...(f.kind === 'box' && Array.isArray(f.vegs) && f.vegs.length ? { vegs: f.vegs.slice() } : {}) });
         const { blockReason, shortages, free } = checkSingleCalMealEdit(f.iso, f.slot, nextEntry, f.mid);
-        const cyc = (day && day.cycleId) ? state.cycles.find(x => x.id === day.cycleId) : null;
-        const curVegs = (f.kind === 'box' && RECIPE_BY_ID[f.id]) ? getBoxEntryVegs(nextEntry, cyc) : [];
-        let boxPreviewHtml = '';
-        if (f.kind === 'box' && RECIPE_BY_ID[f.id]) {
-          const ctx = getCycleRecipeContext(cyc, f.id);
-          const snapPer = (cyc && cyc.archived && cyc.snapshot && Array.isArray(cyc.snapshot.personnel)) ? cyc.snapshot.personnel : null;
-          const lines = (state.personnel || []).map(m => {
-            const p = (snapPer && snapPer.find(x => x.id === m.id)) || m;
-            const mac = sumMacros(calcBoxPartsForPortion(ctx.r, p, curVegs, ctx.rawScale, ctx.vegUmami).parts);
-            return `<div class="sm mt4">${esc(m.name)}：<b>${mac.kcal}kcal</b> · 蛋白${mac.p}g · 脂肪${mac.f}g · 碳水${mac.c}g · 钠${mac.na}mg</div>`;
-          }).join('');
-          boxPreviewHtml = `<div class="veg-bar" style="flex-direction:column;align-items:flex-start;gap:6px">
-            <div class="flex">
-              <span class="sm b" style="color:var(--text)">🥦 本盒配菜：</span>
-              ${VEG_KEYS.map(vk => `<button type="button" class="chip ${curVegs.includes(vk) ? 'on' : ''}" onclick="APP.toggleCalDraftVeg('${vk}')">${VEG_SHORT[vk]}</button>`).join('')}
-            </div>
-            <div style="width:100%">${lines}</div>
-          </div>`;
-        }
 
         return `
           <div class="card soft">
@@ -3162,8 +3149,7 @@
                   <button type="button" class="${f.kind === 'none' ? 'on' : ''}" onclick="APP.setCalDraftMeal('none:')">— 不吃 / 跳过</button>
                 </div>`
               : `<div class="b mb6" style="font-size:13px">选择餐食（可自由切换为盒饭或自由餐）</div>
-                <select class="inp" onchange="APP.setCalDraftMeal(this.value)">${mealSelectOptions(nextEntry, free)}</select>
-                ${boxPreviewHtml}`}
+                <select class="inp" onchange="APP.setCalDraftMeal(this.value)">${mealSelectOptions(nextEntry, free)}</select>`}
             ${blockReason
               ? `<div class="card err mt8" style="margin-bottom:0;padding:8px 10px"><div class="b">❌ 无法保存（排期超出可用库存）</div><div class="sm mt4" style="color:var(--red)">${esc(blockReason)}</div></div>`
               : (shortages.length
@@ -4258,20 +4244,6 @@
           } else {
             ui.calDraft.vegs = null;
           }
-          renderModal();
-        },
-        toggleCalDraftVeg(vk) {
-          const f = ui.calDraft;
-          if (!f || f.kind !== 'box' || !RECIPE_BY_ID[f.id] || !VEG_KEYS.includes(vk)) return;
-          const cur = Array.isArray(f.vegs) && f.vegs.length ? f.vegs.slice() : RECIPE_BY_ID[f.id].defVeg.slice();
-          const idx = cur.indexOf(vk);
-          if (idx >= 0) {
-            if (cur.length <= 1) return showToast('每盒至少保留 1 种配菜', 'err');
-            cur.splice(idx, 1);
-          } else {
-            cur.push(vk);
-          }
-          f.vegs = VEG_KEYS.filter(k => cur.includes(k));
           renderModal();
         },
         saveCalMeal() {
