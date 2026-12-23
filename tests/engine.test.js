@@ -261,4 +261,29 @@ describe('calcCycle & getTabStatus engine', () => {
       assert.equal(d2.avgHomeMeal, 11);
     } finally { app.close(); }
   });
+
+  it('supports the 4 new low-sodium dry-spice recipes (paprika beef, basil beef, orleans chicken, lemon herb chicken)', async () => {
+    const cNew = F.cycle({
+      sel: { beef_paprika: 2, beef_basil: 2, chicken_orleans: 2, chicken_lemon_herb: 2 },
+      vegMap: {},
+      flex: { flex_bbq: 0, flex_hotpot: 0, flex_noodle: 0, flex_lamb: 0, flex_eatout: 0 },
+    });
+    const app = await loadApp({
+      today: '2026-03-02',
+      storage: { meal_prep_pwa_v14: F.state({ cycles: [cNew] }) },
+    });
+    try {
+      const { T } = app;
+      const d = T.calcCycle(T.state.cycles[0]);
+      assert.equal(d.redM, 4);
+      assert.equal(d.whiteM, 4);
+      assert.equal(d.selectedRecipes.length, 4);
+      // All 4 new dishes keep female standard single-box sodium under 700mg!
+      d.selectedRecipes.forEach(r => {
+        const g0 = r.groupDetails[0];
+        assert.ok(g0.kcal > 450 && g0.kcal < 600, `${r.id} kcal ${g0.kcal}`);
+        assert.ok(g0.na > 500 && g0.na < 700, `${r.id} na ${g0.na}`);
+      });
+    } finally { app.close(); }
+  });
 });
