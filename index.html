@@ -665,6 +665,7 @@
         return {
           personnel: JSON.parse(JSON.stringify(DEF_PERSONNEL)),
           stock, prices, semiStock, boxStock,
+          boxBatches: [],
           calendar: {},
           cycles: [defaultCycle],
         };
@@ -846,7 +847,34 @@
           };
         }) : buildDefaultState().cycles;
 
-        state = { personnel, stock, prices, semiStock, boxStock, calendar, cycles };
+        const rawBatches = Array.isArray(parsed.boxBatches) ? parsed.boxBatches : [];
+        const boxBatches = [];
+        rawBatches.forEach(b => {
+          if (!b || !RECIPE_BY_ID[b.rid]) return;
+          const cnt = Math.round(Number(b.cnt || 0));
+          if (cnt === 0) return;
+          const sp = makeBoxSpec(b.rid, b.vegs, b.portions || personnel, b.rawScale, b.vegUmami, b.createdAt || '0000-00-00', b.cycleId || null);
+          boxBatches.push({ id: b.id || ('b_' + Math.random().toString(36).slice(2, 8)), ...sp, cnt });
+        });
+
+        // Reconcile legacy boxStock (or any delta not yet represented in boxBatches)
+        const batchSumByRid = {};
+        boxBatches.forEach(b => { batchSumByRid[b.rid] = (batchSumByRid[b.rid] || 0) + b.cnt; });
+        Object.keys(boxStock).forEach(rid => {
+          const diff = Math.round(Number(boxStock[rid] || 0)) - Math.round(Number(batchSumByRid[rid] || 0));
+          if (diff === 0) return;
+          // Backfill from latest archived cycle that cooked this recipe if available
+          const archCyc = cycles.find(c => c.archived && c.sel && Number(c.sel[rid] || 0) > 0);
+          const srcPer = (archCyc && archCyc.snapshot && archCyc.snapshot.personnel) ? archCyc.snapshot.personnel : personnel;
+          const vegs = archCyc ? getDishVegs(archCyc, RECIPE_BY_ID[rid]) : RECIPE_BY_ID[rid].defVeg;
+          const vegUmami = archCyc ? (archCyc.vegUmami !== undefined ? !!archCyc.vegUmami : true) : true;
+          const createdAt = (archCyc && archCyc.start) ? archCyc.start : '0000-00-00';
+          const sp = makeBoxSpec(rid, vegs, srcPer, 1, vegUmami, createdAt, archCyc ? archCyc.id : null);
+          boxBatches.push({ id: 'b_mig_' + rid + '_' + Math.random().toString(36).slice(2, 6), ...sp, cnt: diff });
+        });
+
+        state = { personnel, stock, prices, semiStock, boxStock, boxBatches, calendar, cycles };
+        syncBoxStockFromBatches();
         saveState(false);
       }
 
@@ -903,6 +931,10 @@
         };
       }
       function getBoxEntryVegs(entry, cyc) {
+        if (entry && entry.boxSpec && Array.isArray(entry.boxSpec.vegs) && entry.boxSpec.vegs.length) {
+          const valid = entry.boxSpec.vegs.filter(k => VEG_KEYS.includes(k));
+          if (valid.length) return valid;
+        }
         if (entry && Array.isArray(entry.vegs) && entry.vegs.length) {
           const valid = entry.vegs.filter(k => VEG_KEYS.includes(k));
           if (valid.length) return valid;
@@ -910,6 +942,224 @@
         const r = entry && RECIPE_BY_ID[entry.id];
         if (!r) return [];
         return cyc ? getDishVegs(cyc, r) : r.defVeg.slice();
+      }
+      function normPortionsMap(srcPersonnel) {
+        const out = {};
+        if (Array.isArray(srcPersonnel)) {
+          srcPersonnel.forEach(m => {
+            if (!m || !m.id) return;
+            out[m.id] = {
+              name: String(m.name || m.id),
+              meat: Math.max(0, Number(m.meat || 0)),
+              veg: Math.max(0, Number(m.veg || 0)),
+              cookedRice: Math.max(0, Number(m.cookedRice || 0)),
+            };
+          });
+        } else if (srcPersonnel && typeof srcPersonnel === 'object') {
+          Object.keys(srcPersonnel).forEach(mid => {
+            const m = srcPersonnel[mid];
+            if (!m) return;
+            out[mid] = {
+              name: String(m.name || mid),
+              meat: Math.max(0, Number(m.meat || 0)),
+              veg: Math.max(0, Number(m.veg || 0)),
+              cookedRice: Math.max(0, Number(m.cookedRice || 0)),
+            };
+          });
+        }
+        return out;
+      }
+      function normBatchVegs(vegs, rid) {
+        const r = RECIPE_BY_ID[rid];
+        const raw = Array.isArray(vegs) ? vegs.filter(k => VEG_KEYS.includes(k)) : [];
+        const chosen = raw.length ? raw : (r ? r.defVeg : []);
+        return VEG_KEYS.filter(k => chosen.includes(k));
+      }
+      function makeBoxSpec(rid, vegs, portions, rawScale = 1, vegUmami = true, createdAt = '', cycleId = null) {
+        return {
+          rid,
+          vegs: normBatchVegs(vegs, rid),
+          portions: normPortionsMap(portions),
+          rawScale: +(Number(rawScale) > 0 ? Number(rawScale) : 1).toFixed(4),
+          vegUmami: vegUmami !== undefined ? !!vegUmami : true,
+          createdAt: createdAt || todayISO(0),
+          cycleId: cycleId || null,
+        };
+      }
+      function boxSpecSig(spec) {
+        if (!spec || !spec.rid) return '';
+        const vegs = normBatchVegs(spec.vegs, spec.rid).join(',');
+        const p = spec.portions || {};
+        const pSig = Object.keys(p).sort().map(id => `${id}:${p[id].meat}_${p[id].veg}_${p[id].cookedRice}`).join('|');
+        const rs = Math.round((Number(spec.rawScale) || 1) * 1000);
+        const um = spec.vegUmami !== false ? '1' : '0';
+        return `${spec.rid}::${vegs}::${um}::${rs}::${pSig}`;
+      }
+      function sortBoxBatches(list) {
+        list.sort((a, b) => {
+          const da = a.createdAt || '9999-99-99', db = b.createdAt || '9999-99-99';
+          if (da !== db) return da < db ? -1 : 1;
+          return String(a.id || '').localeCompare(String(b.id || ''));
+        });
+      }
+      function syncBoxStockFromBatches() {
+        if (!state) return;
+        if (!Array.isArray(state.boxBatches)) state.boxBatches = [];
+        state.boxBatches = state.boxBatches.filter(b => b && RECIPE_BY_ID[b.rid] && Math.round(Number(b.cnt || 0)) !== 0);
+        state.boxBatches.forEach(b => { b.cnt = Math.round(Number(b.cnt || 0)); });
+        sortBoxBatches(state.boxBatches);
+        const next = {};
+        state.boxBatches.forEach(b => { next[b.rid] = (next[b.rid] || 0) + b.cnt; });
+        Object.keys(next).forEach(rid => { if (next[rid] === 0) delete next[rid]; });
+        state.boxStock = next;
+      }
+      function defaultSpecForRid(rid, createdAt = '') {
+        const r = RECIPE_BY_ID[rid];
+        return makeBoxSpec(rid, r ? r.defVeg : [], (state && state.personnel) || DEF_PERSONNEL, 1, true, createdAt || todayISO(0), null);
+      }
+      function reconcileBoxBatchesWithStock() {
+        if (!state) return;
+        if (!Array.isArray(state.boxBatches)) state.boxBatches = [];
+        const bs = state.boxStock || {};
+        const sumByRid = {};
+        state.boxBatches.forEach(b => {
+          if (b && RECIPE_BY_ID[b.rid]) sumByRid[b.rid] = (sumByRid[b.rid] || 0) + Math.round(Number(b.cnt || 0));
+        });
+        const allRids = new Set([...Object.keys(bs), ...Object.keys(sumByRid)]);
+        let changed = false;
+        allRids.forEach(rid => {
+          if (!RECIPE_BY_ID[rid]) return;
+          const target = Math.round(Number(bs[rid] || 0));
+          const cur = Math.round(Number(sumByRid[rid] || 0));
+          if (target !== cur) {
+            addBoxBatch(defaultSpecForRid(rid, '0000-00-00'), target - cur);
+            changed = true;
+          }
+        });
+        if (changed) syncBoxStockFromBatches();
+      }
+      function addBoxBatch(spec, deltaCnt) {
+        const cnt = Math.round(Number(deltaCnt || 0));
+        if (!cnt || !spec || !RECIPE_BY_ID[spec.rid]) return null;
+        if (!Array.isArray(state.boxBatches)) state.boxBatches = [];
+        const norm = makeBoxSpec(spec.rid, spec.vegs, spec.portions, spec.rawScale, spec.vegUmami, spec.createdAt, spec.cycleId);
+        const sig = boxSpecSig(norm);
+        let hit = state.boxBatches.find(b => boxSpecSig(b) === sig);
+        if (hit) {
+          hit.cnt = Math.round(Number(hit.cnt || 0) + cnt);
+          if (norm.createdAt && norm.createdAt !== '0000-00-00' && (!hit.createdAt || hit.createdAt === '0000-00-00' || norm.createdAt < hit.createdAt)) {
+            hit.createdAt = norm.createdAt;
+          }
+        } else {
+          hit = { id: 'b_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...norm, cnt };
+          state.boxBatches.push(hit);
+        }
+        syncBoxStockFromBatches();
+        return hit;
+      }
+      function deductBoxBatch(rid, preferBatchId, preferSpec) {
+        if (!RECIPE_BY_ID[rid]) return null;
+        reconcileBoxBatchesWithStock();
+        const preferSig = preferSpec ? boxSpecSig(preferSpec) : '';
+        let hit = null;
+        if (preferBatchId) hit = state.boxBatches.find(b => b.id === preferBatchId && b.rid === rid && b.cnt > 0);
+        if (!hit && preferSig) hit = state.boxBatches.find(b => b.rid === rid && boxSpecSig(b) === preferSig && b.cnt > 0);
+        if (!hit) {
+          sortBoxBatches(state.boxBatches);
+          hit = state.boxBatches.find(b => b.rid === rid && b.cnt > 0);
+        }
+        if (!hit) {
+          if (preferBatchId) hit = state.boxBatches.find(b => b.id === preferBatchId && b.rid === rid);
+          if (!hit && preferSig) hit = state.boxBatches.find(b => b.rid === rid && boxSpecSig(b) === preferSig);
+          if (!hit) hit = state.boxBatches.find(b => b.rid === rid);
+          if (!hit) {
+            const sp = preferSpec
+              ? makeBoxSpec(rid, preferSpec.vegs, preferSpec.portions, preferSpec.rawScale, preferSpec.vegUmami, preferSpec.createdAt, preferSpec.cycleId)
+              : defaultSpecForRid(rid);
+            hit = { id: 'b_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...sp, cnt: 0 };
+            state.boxBatches.push(hit);
+          }
+        }
+        const snapSpec = makeBoxSpec(hit.rid, hit.vegs, hit.portions, hit.rawScale, hit.vegUmami, hit.createdAt, hit.cycleId);
+        const hitId = hit.id;
+        hit.cnt = Math.round(Number(hit.cnt || 0) - 1);
+        syncBoxStockFromBatches();
+        return { batchId: hitId, sig: boxSpecSig(snapSpec), spec: snapSpec };
+      }
+      function pickFifoBatchForRid(rid, calObj, excludeIso, excludeSlot) {
+        reconcileBoxBatchesWithStock();
+        const batches = (state.boxBatches || []).filter(b => b.rid === rid && b.cnt > 0);
+        if (!batches.length) return null;
+        sortBoxBatches(batches);
+        // Count already-scheduled unchecked meals per batchId/sig to find the oldest unallocated batch
+        const usedById = {}, usedBySig = {};
+        let usedGeneric = 0;
+        Object.keys(calObj || {}).forEach(iso => {
+          const day = calObj[iso];
+          if (!day) return;
+          ['lunch', 'dinner'].forEach(sk => {
+            if (iso === excludeIso && sk === excludeSlot) return;
+            const e = day[sk];
+            if (!e || e.done || e.kind !== 'box' || e.id !== rid) return;
+            if (e.batchId) usedById[e.batchId] = (usedById[e.batchId] || 0) + 1;
+            else if (e.boxSpec) { const s = boxSpecSig(e.boxSpec); usedBySig[s] = (usedBySig[s] || 0) + 1; }
+            else usedGeneric++;
+          });
+        });
+        for (const b of batches) {
+          const sig = boxSpecSig(b);
+          const taken = (usedById[b.id] || 0) + (usedBySig[sig] || 0);
+          let rem = b.cnt - taken;
+          if (rem > 0 && usedGeneric > 0) {
+            const takeG = Math.min(rem, usedGeneric);
+            rem -= takeG; usedGeneric -= takeG;
+          }
+          if (rem > 0) return b;
+        }
+        return batches[0];
+      }
+      function formatBatchDateShort(iso) {
+        if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso === '0000-00-00') return '';
+        const p = iso.split('-');
+        return `${+p[1]}/${+p[2]}批`;
+      }
+      function formatPortionsShort(portions) {
+        const map = portions || {};
+        const mems = Object.keys(map).map(id => map[id]);
+        if (!mems.length) return '';
+        const grp = {};
+        mems.forEach(m => {
+          const k = `${m.cookedRice}_${m.meat}_${m.veg}`;
+          if (!grp[k]) grp[k] = { names: [m.name], ...m };
+          else grp[k].names.push(m.name);
+        });
+        return Object.values(grp).map(g => `${g.names.join('/')} 米${g.cookedRice}g·肉${g.meat}g·菜${g.veg}g`).join('；');
+      }
+      function portionsDifferFromCurrent(portions) {
+        if (!portions || !state || !Array.isArray(state.personnel)) return false;
+        return state.personnel.some(m => {
+          const p = portions[m.id];
+          if (!p) return false;
+          return p.cookedRice !== m.cookedRice || p.meat !== m.meat || p.veg !== m.veg;
+        });
+      }
+      function formatBatchDiffTag(spec) {
+        if (!spec || !spec.portions || !portionsDifferFromCurrent(spec.portions)) return '';
+        const dt = formatBatchDateShort(spec.createdAt);
+        const grp = {};
+        (state.personnel || []).forEach(m => {
+          const p = spec.portions[m.id];
+          if (!p) return;
+          const diffs = [];
+          if (p.cookedRice !== m.cookedRice) diffs.push(`米${p.cookedRice}g`);
+          if (p.meat !== m.meat) diffs.push(`肉${p.meat}g`);
+          if (p.veg !== m.veg) diffs.push(`菜${p.veg}g`);
+          if (!diffs.length) return;
+          const dk = diffs.join('/');
+          if (!grp[dk]) grp[dk] = [m.name]; else grp[dk].push(m.name);
+        });
+        const diffTxt = Object.entries(grp).map(([dk, names]) => `${names.join('/')}${dk}`).join(' ');
+        return [dt, diffTxt].filter(Boolean).join(' · ');
       }
       function calcBoxPartsForPortion(r, portion, vegs, rawScale = 1, vegUmami = true) {
         const vegParts = splitVeg(Number(portion.veg || 0), vegs);
@@ -1027,8 +1277,12 @@
             hasAnyMeal = true;
             if (e.kind === 'box' && ctxCache[e.id]) {
               const ctx = ctxCache[e.id];
-              const vegs = getBoxEntryVegs(e, cyc);
-              const { parts } = calcBoxPartsForPortion(ctx.r, boxPortion, vegs, ctx.rawScale, ctx.vegUmami);
+              const bSpec = e.boxSpec || (e.batchId && state.boxBatches ? state.boxBatches.find(b => b.id === e.batchId) : null);
+              const effPortion = (bSpec && bSpec.portions && bSpec.portions[m.id]) ? bSpec.portions[m.id] : boxPortion;
+              const vegs = (bSpec && Array.isArray(bSpec.vegs) && bSpec.vegs.length) ? bSpec.vegs : getBoxEntryVegs(e, cyc);
+              const effScale = (bSpec && Number(bSpec.rawScale) > 0) ? Number(bSpec.rawScale) : ctx.rawScale;
+              const effUmami = (bSpec && bSpec.vegUmami !== undefined) ? !!bSpec.vegUmami : ctx.vegUmami;
+              const { parts } = calcBoxPartsForPortion(ctx.r, effPortion, vegs, effScale, effUmami);
               return { kind: 'box', label: ctx.r.name, vegs, mac: sumMacros(parts), unknown: false };
             }
             if (e.kind === 'flex' && FLEX_BY_ID[e.id]) {
@@ -1652,6 +1906,7 @@
       }
 
       function getBoxStockSummary(beforeISO) {
+        reconcileBoxBatchesWithStock();
         const pending = beforeISO ? getPendingCalConsumption(beforeISO).boxStock : {};
         const items = [];
         let total = 0, red = 0, white = 0;
@@ -1659,7 +1914,8 @@
           const raw = Math.round(Number((state.boxStock && state.boxStock[r.id]) || 0));
           const cnt = Math.max(0, raw - Number(pending[r.id] || 0));
           if (cnt > 0) {
-            items.push({ id: r.id, recipe: r, cnt });
+            const batches = (state.boxBatches || []).filter(b => b.rid === r.id && b.cnt > 0);
+            items.push({ id: r.id, recipe: r, cnt, batchCnt: batches.length, batches });
             total += cnt;
             if (r.type === 'red') red += cnt; else white += cnt;
           }
@@ -1720,13 +1976,32 @@
         }
 
         const flexQueue = buildInterleavedFlexQueue(c.flex);
-        // Box pool strictly grounded in current state.boxStock, prioritized by this cycle's sel + carryBoxes
-        const redPool = {}, whitePool = {};
+        // Box pool strictly grounded in current state.boxBatches (FIFO: oldest batch scheduled first!)
+        reconcileBoxBatchesWithStock();
+        const pendingPre = getPendingCalConsumption(c.start, c.id).boxStock || {};
+        const redPool = {}, whitePool = {}, batchQueues = {};
         RECIPES.forEach(r => {
           const desired = Number((c.sel && c.sel[r.id]) || 0) + Number((c.carryBoxes && c.carryBoxes[r.id]) || 0);
-          const avail = Math.max(0, Math.round(Number((state.boxStock && state.boxStock[r.id]) || 0)));
-          const cnt = Math.min(desired, avail);
+          const rBatches = (state.boxBatches || []).filter(b => b.rid === r.id && b.cnt > 0);
+          sortBoxBatches(rBatches);
+          let skipPre = Math.max(0, Math.round(Number(pendingPre[r.id] || 0)));
+          const q = [];
+          rBatches.forEach(b => {
+            let rem = b.cnt;
+            if (skipPre > 0) {
+              const take = Math.min(rem, skipPre);
+              rem -= take; skipPre -= take;
+            }
+            for (let i = 0; i < rem; i++) {
+              q.push({
+                batchId: b.id,
+                spec: makeBoxSpec(b.rid, b.vegs, b.portions, b.rawScale, b.vegUmami, b.createdAt, b.cycleId),
+              });
+            }
+          });
+          const cnt = Math.min(desired, q.length);
           if (cnt > 0) {
+            batchQueues[r.id] = q.slice(0, cnt);
             if (r.type === 'red') redPool[r.id] = cnt; else whitePool[r.id] = cnt;
           }
         });
@@ -1764,7 +2039,20 @@
           const dFlex = flexSet.has(iso + ':dinner');
 
           let lunch = null, dinner = null;
-          const mkBox = rid => ({ kind: 'box', id: rid, vegs: getDishVegs(c, RECIPE_BY_ID[rid]), done: false, deducted: null });
+          const mkBox = rid => {
+            const q = batchQueues[rid];
+            const item = q && q.length ? q.shift() : null;
+            if (item) {
+              return {
+                kind: 'box', id: rid,
+                batchId: item.batchId,
+                vegs: item.spec.vegs.slice(),
+                boxSpec: item.spec,
+                done: false, deducted: null,
+              };
+            }
+            return { kind: 'box', id: rid, vegs: getDishVegs(c, RECIPE_BY_ID[rid]), done: false, deducted: null };
+          };
           if (lFlex && dFlex) {
             const f1 = flexQueue.shift(), f2 = flexQueue.shift();
             if (f1) lunch = { kind: 'flex', id: f1, done: false, deducted: null };
@@ -1843,9 +2131,14 @@
         const ded = { boxStock: {}, semiStock: {}, stock: {} };
 
         Object.entries(req.boxStock).forEach(([rid, need]) => {
-          const cur = Number((state.boxStock && state.boxStock[rid]) || 0);
-          const next = cur - need;
-          if (next === 0) delete state.boxStock[rid]; else state.boxStock[rid] = next;
+          for (let i = 0; i < need; i++) {
+            const res = deductBoxBatch(rid, entry.batchId, entry.boxSpec);
+            if (res) {
+              ded.boxBatch = res;
+              if (!entry.boxSpec) entry.boxSpec = res.spec;
+              if (!entry.vegs && res.spec && res.spec.vegs) entry.vegs = res.spec.vegs.slice();
+            }
+          }
           if (need > 0) ded.boxStock[rid] = need;
         });
         Object.entries(req.semiStock).forEach(([sk, need]) => {
@@ -1869,12 +2162,16 @@
       function restoreCalendarSlot(entry) {
         if (!entry || !entry.done) return;
         const ded = entry.deducted || {};
-        Object.entries(ded.boxStock || {}).forEach(([rid, amt]) => {
-          if (RECIPE_BY_ID[rid] && amt > 0) {
-            const next = Number((state.boxStock && state.boxStock[rid]) || 0) + Number(amt);
-            if (next === 0) delete state.boxStock[rid]; else state.boxStock[rid] = next;
-          }
-        });
+        if (ded.boxBatch && ded.boxBatch.spec) {
+          addBoxBatch(ded.boxBatch.spec, 1);
+        } else {
+          Object.entries(ded.boxStock || {}).forEach(([rid, amt]) => {
+            if (RECIPE_BY_ID[rid] && amt > 0) {
+              const sp = entry.boxSpec || defaultSpecForRid(rid);
+              addBoxBatch(sp, Number(amt));
+            }
+          });
+        }
         Object.entries(ded.semiStock || {}).forEach(([sk, amt]) => {
           if (SEMI_ITEMS[sk] && amt > 0) state.semiStock[sk] = (state.semiStock[sk] || 0) + Number(amt);
         });
@@ -2270,6 +2567,7 @@
               const done = !!(e && e.done);
               const cyc = day.cycleId ? state.cycles.find(x => x.id === day.cycleId) : null;
               const boxVegs = (e && e.kind === 'box' && RECIPE_BY_ID[e.id]) ? getBoxEntryVegs(e, cyc) : null;
+              const diffTag = (e && e.kind === 'box' && e.boxSpec) ? formatBatchDiffTag(e.boxSpec) : '';
               return `<div class="cal-slot">
                 <span class="cal-lbl">${lbl}</span>
                 ${e
@@ -2280,7 +2578,7 @@
                     <b class="${done ? 'strike' : ''}" style="font-size:13px">${info.label}</b>
                     ${info.tag ? `<span class="tag ${info.cls}">${info.tag}</span>` : ''}
                   </div>
-                  ${boxVegs && boxVegs.length ? `<div class="sm" style="margin-top:2px">🥦 配菜：${boxVegs.map(v => VEG_SHORT[v]).join(' + ')}</div>` : ''}
+                  ${boxVegs && boxVegs.length ? `<div class="sm" style="margin-top:2px">🥦 配菜：${boxVegs.map(v => VEG_SHORT[v]).join(' + ')}${diffTag ? ` <span class="tag a" style="font-size:10px;padding:0 5px">${esc(diffTag)}</span>` : ''}</div>` : ''}
                 </div>
                 <button type="button" class="btn xs ghost" onclick="APP.openCalMealModal('${iso}','${sk}')">✏️</button>
               </div>`;
@@ -2290,7 +2588,7 @@
         };
 
         const stockChips = boxSum.items.length
-          ? `<div class="flex mt6">${boxSum.items.map(x => `<span class="tag ${x.recipe.type === 'red' ? 'r' : 'w'}">${x.recipe.emoji}${x.recipe.name} ×${x.cnt}顿</span>`).join('')}</div>`
+          ? `<div class="flex mt6">${boxSum.items.map(x => `<span class="tag ${x.recipe.type === 'red' ? 'r' : 'w'}">${x.recipe.emoji}${x.recipe.name} ×${x.cnt}顿${x.batchCnt > 1 ? `(${x.batchCnt}批)` : ''}</span>`).join('')}</div>`
           : '<div class="sm mt4">当前冰箱无成品盒饭库存</div>';
 
         if (!allDates.length) {
@@ -3302,8 +3600,7 @@
         },
         inv() {
           const bs = getBoxStockSummary();
-          const allBoxItems = RECIPES.filter(r => Number((state.boxStock && state.boxStock[r.id]) || 0) !== 0)
-            .map(r => ({ id: r.id, recipe: r, cnt: Number(state.boxStock[r.id]) }));
+          const allBatches = (state.boxBatches || []).filter(b => b && RECIPE_BY_ID[b.rid] && Number(b.cnt) !== 0);
           const negStyle = v => Number(v || 0) < 0 ? 'border-color:var(--red);color:var(--red);font-weight:700;' : '';
           return {
             title: '📦 全局库存与默认单价 (AUD)',
@@ -3312,12 +3609,26 @@
                 <span class="sm">采购入库 · 烹饪/日历打勾扣减（可为负）</span>
                 <button type="button" class="btn xs ghost" onclick="APP.resetDefPrices()">恢复默认单价</button>
               </div>
-              <div class="sec" style="margin-top:4px"><span>🍱 成品盒饭冷冻库存 (按顿计)</span><span class="sm">正库存 ${bs.total} 顿</span></div>
+              <div class="sec" style="margin-top:4px"><span>🍱 成品盒饭冷冻库存 (按顿计 · 先进先出)</span><span class="sm">正库存 ${bs.total} 顿</span></div>
               <div class="card soft">
-                ${allBoxItems.length ? allBoxItems.map(x => `<div class="row" style="padding:5px 0;border-bottom:1px dashed var(--primary-bd)">
-                  <div class="flex"><b style="font-size:12.5px">${x.recipe.emoji} ${x.recipe.name}</b><span class="tag ${x.recipe.type === 'red' ? 'r' : 'w'}">${x.recipe.type === 'red' ? '红肉' : '白肉'}</span></div>
-                  <input type="number" inputmode="decimal" class="inp sm-i" style="width:68px;text-align:center;${negStyle(x.cnt)}" value="${x.cnt}" onchange="APP.setBoxStock('${x.id}',this.value)">
-                </div>`).join('') : '<div class="sm">当前无成品盒饭库存（归档备餐后自动入库）</div>'}
+                ${allBatches.length ? allBatches.map(b => {
+                  const r = RECIPE_BY_ID[b.rid];
+                  const dtLbl = formatBatchDateShort(b.createdAt);
+                  const vegTxt = (b.vegs || []).map(v => VEG_SHORT[v]).join('+');
+                  const porTxt = formatPortionsShort(b.portions);
+                  return `<div class="row" style="padding:6px 0;border-bottom:1px dashed var(--primary-bd);align-items:flex-start">
+                    <div style="flex:1;min-width:0">
+                      <div class="flex">
+                        <b style="font-size:12.5px">${r.emoji} ${r.name}</b>
+                        <span class="tag ${r.type === 'red' ? 'r' : 'w'}">${r.type === 'red' ? '红肉' : '白肉'}</span>
+                        ${dtLbl ? `<span class="tag a" style="font-size:10px;padding:1px 6px">${esc(dtLbl)}</span>` : ''}
+                      </div>
+                      <div class="sm mt4">🥦 ${esc(vegTxt)}${b.vegUmami === false ? ' (无味精)' : ''}</div>
+                      ${porTxt ? `<div class="sm" style="font-size:10.5px">${esc(porTxt)}</div>` : ''}
+                    </div>
+                    <input type="number" inputmode="decimal" class="inp sm-i" style="width:68px;text-align:center;flex-shrink:0;${negStyle(b.cnt)}" value="${b.cnt}" onchange="APP.setBoxBatchCnt('${esc(b.id)}',this.value)">
+                  </div>`;
+                }).join('') : '<div class="sm">当前无成品盒饭库存（归档备餐后自动入库）</div>'}
                 <div class="row mt6" style="gap:6px">
                   <select id="add-box-sel" class="inp sm-i" style="flex:1">${RECIPES.map(r => `<option value="${r.id}">${r.emoji} ${r.name}</option>`).join('')}</select>
                   <button type="button" class="btn xs soft" onclick="APP.incBoxStock()">+1顿</button>
@@ -3709,21 +4020,26 @@
               state.stock[r.id] = Math.round(cur - amt);
             }
           });
-          // Add newly cooked box meals into finished boxStock
-          if (!state.boxStock) state.boxStock = {};
+          // Add newly cooked box meals into finished boxBatches (with full veg/portion snapshot) & sync boxStock
+          const snapPer = JSON.parse(JSON.stringify(state.personnel));
+          const boxBatchesAdded = [];
+          reconcileBoxBatchesWithStock();
           Object.keys(c.sel || {}).forEach(rid => {
             const cnt = Number(c.sel[rid] || 0);
             if (RECIPE_BY_ID[rid] && cnt > 0) {
-              state.boxStock[rid] = (state.boxStock[rid] || 0) + cnt;
+              const ctx = getCycleRecipeContext(c, rid);
+              const spec = makeBoxSpec(rid, ctx.vegs, snapPer, ctx.rawScale, ctx.vegUmami, c.start || todayISO(0), c.id);
+              addBoxBatch(spec, cnt);
               boxAdded[rid] = cnt;
+              boxBatchesAdded.push({ sig: boxSpecSig(spec), spec, cnt });
             }
           });
           c.archived = true;
           c.archivedAt = new Date().toISOString();
           c.spend = d.boughtPaid > 0 ? d.boughtPaid : d.estCost;
-          c.deducted = { stock: dedStock, boxAdded };
+          c.deducted = { stock: dedStock, boxAdded, boxBatchesAdded };
           c.snapshot = {
-            personnel: JSON.parse(JSON.stringify(state.personnel)),
+            personnel: snapPer,
             prices: JSON.parse(JSON.stringify(state.prices)),
           };
           generateCalendarForCycle(c, d, chosenFlexSlots);
@@ -3745,12 +4061,15 @@
               Object.keys(c.deducted.semiStock || {}).forEach(k => {
                 if (SEMI_ITEMS[k]) state.semiStock[k] = Math.round((state.semiStock[k] || 0) + Number(c.deducted.semiStock[k] || 0));
               });
-              Object.keys(c.deducted.boxAdded || {}).forEach(rid => {
-                if (RECIPE_BY_ID[rid] && state.boxStock) {
-                  const next = Number(state.boxStock[rid] || 0) - Number(c.deducted.boxAdded[rid] || 0);
-                  if (next === 0) delete state.boxStock[rid]; else state.boxStock[rid] = next;
-                }
-              });
+              if (Array.isArray(c.deducted.boxBatchesAdded) && c.deducted.boxBatchesAdded.length) {
+                c.deducted.boxBatchesAdded.forEach(item => {
+                  if (item && item.spec && Number(item.cnt || 0) > 0) addBoxBatch(item.spec, -Number(item.cnt));
+                });
+              } else {
+                Object.keys(c.deducted.boxAdded || {}).forEach(rid => {
+                  if (RECIPE_BY_ID[rid]) addBoxBatch(defaultSpecForRid(rid), -Number(c.deducted.boxAdded[rid] || 0));
+                });
+              }
             } else {
               const d = calcCycle(c);
               d.allRows.forEach(r => { if (r.archiveNeed > 0) state.stock[r.id] = Math.round((state.stock[r.id] || 0) + r.archiveNeed); });
@@ -4227,8 +4546,13 @@
             const e = day[slot];
             const cyc = day.cycleId ? state.cycles.find(x => x.id === day.cycleId) : null;
             ui.calDraft = e
-              ? { iso, slot, mid: null, kind: e.kind, id: e.id || '', vegs: e.kind === 'box' ? getBoxEntryVegs(e, cyc) : null }
-              : { iso, slot, mid: null, kind: 'none', id: '', vegs: null };
+              ? {
+                iso, slot, mid: null, kind: e.kind, id: e.id || '',
+                batchId: e.batchId || null,
+                vegs: e.kind === 'box' ? getBoxEntryVegs(e, cyc) : null,
+                boxSpec: e.boxSpec ? JSON.parse(JSON.stringify(e.boxSpec)) : null,
+              }
+              : { iso, slot, mid: null, kind: 'none', id: '', batchId: null, vegs: null, boxSpec: null };
           }
           ui.modal = 'cal_edit_meal'; renderModal();
         },
@@ -4238,11 +4562,22 @@
           ui.calDraft.kind = kind || 'none';
           ui.calDraft.id = id || '';
           if (ui.calDraft.kind === 'box' && RECIPE_BY_ID[ui.calDraft.id]) {
-            const day = state.calendar && state.calendar[ui.calDraft.iso];
-            const cyc = (day && day.cycleId) ? state.cycles.find(x => x.id === day.cycleId) : null;
-            ui.calDraft.vegs = cyc ? getDishVegs(cyc, RECIPE_BY_ID[ui.calDraft.id]) : RECIPE_BY_ID[ui.calDraft.id].defVeg.slice();
+            const b = pickFifoBatchForRid(ui.calDraft.id, state.calendar, ui.calDraft.iso, ui.calDraft.slot);
+            if (b) {
+              ui.calDraft.batchId = b.id;
+              ui.calDraft.vegs = b.vegs.slice();
+              ui.calDraft.boxSpec = makeBoxSpec(b.rid, b.vegs, b.portions, b.rawScale, b.vegUmami, b.createdAt, b.cycleId);
+            } else {
+              const day = state.calendar && state.calendar[ui.calDraft.iso];
+              const cyc = (day && day.cycleId) ? state.cycles.find(x => x.id === day.cycleId) : null;
+              ui.calDraft.batchId = null;
+              ui.calDraft.vegs = cyc ? getDishVegs(cyc, RECIPE_BY_ID[ui.calDraft.id]) : RECIPE_BY_ID[ui.calDraft.id].defVeg.slice();
+              ui.calDraft.boxSpec = null;
+            }
           } else {
+            ui.calDraft.batchId = null;
             ui.calDraft.vegs = null;
+            ui.calDraft.boxSpec = null;
           }
           renderModal();
         },
@@ -4281,7 +4616,9 @@
             ? null
             : {
               kind: f.kind, id: f.id,
+              ...(f.kind === 'box' && f.batchId ? { batchId: f.batchId } : {}),
               ...(f.kind === 'box' && Array.isArray(f.vegs) && f.vegs.length ? { vegs: f.vegs.slice() } : {}),
+              ...(f.kind === 'box' && f.boxSpec ? { boxSpec: JSON.parse(JSON.stringify(f.boxSpec)) } : {}),
               done: false, deducted: null,
             };
 
@@ -4326,8 +4663,15 @@
           } else {
             const cal = ui.calEdit.cal;
             const a = cal[cur.iso][cur.slot], b = cal[iso][slot];
-            cal[cur.iso][cur.slot] = b ? { kind: b.kind, id: b.id, ...(b.vegs ? { vegs: b.vegs.slice() } : {}), done: false, deducted: null } : null;
-            cal[iso][slot] = a ? { kind: a.kind, id: a.id, ...(a.vegs ? { vegs: a.vegs.slice() } : {}), done: false, deducted: null } : null;
+            const cloneSlot = x => x ? {
+              kind: x.kind, id: x.id,
+              ...(x.batchId ? { batchId: x.batchId } : {}),
+              ...(x.vegs ? { vegs: x.vegs.slice() } : {}),
+              ...(x.boxSpec ? { boxSpec: JSON.parse(JSON.stringify(x.boxSpec)) } : {}),
+              done: false, deducted: null,
+            } : null;
+            cal[cur.iso][cur.slot] = cloneSlot(b);
+            cal[iso][slot] = cloneSlot(a);
             ui.calEdit.swap = null;
           }
           render();
@@ -4337,14 +4681,29 @@
           const orig = ui.calEdit.cal[iso][slot];
           if (orig && orig.done) return;
           const [kind, id] = String(val || 'none:').split(':');
-          const day = ui.calEdit.cal[iso];
-          const cyc = (day && day.cycleId) ? state.cycles.find(x => x.id === day.cycleId) : null;
-          const vegs = (kind === 'box' && RECIPE_BY_ID[id])
-            ? (cyc ? getDishVegs(cyc, RECIPE_BY_ID[id]) : RECIPE_BY_ID[id].defVeg.slice())
-            : null;
-          ui.calEdit.cal[iso][slot] = kind === 'none'
-            ? null
-            : { kind, id: id || '', ...(vegs ? { vegs } : {}), done: false, deducted: null };
+          if (kind === 'none') {
+            ui.calEdit.cal[iso][slot] = null;
+          } else if (kind === 'box' && RECIPE_BY_ID[id]) {
+            const merged = { ...(state.calendar || {}), ...ui.calEdit.cal };
+            const b = pickFifoBatchForRid(id, merged, iso, slot);
+            if (b) {
+              ui.calEdit.cal[iso][slot] = {
+                kind: 'box', id, batchId: b.id, vegs: b.vegs.slice(),
+                boxSpec: makeBoxSpec(b.rid, b.vegs, b.portions, b.rawScale, b.vegUmami, b.createdAt, b.cycleId),
+                done: false, deducted: null,
+              };
+            } else {
+              const day = ui.calEdit.cal[iso];
+              const cyc = (day && day.cycleId) ? state.cycles.find(x => x.id === day.cycleId) : null;
+              ui.calEdit.cal[iso][slot] = {
+                kind: 'box', id,
+                vegs: cyc ? getDishVegs(cyc, RECIPE_BY_ID[id]) : RECIPE_BY_ID[id].defVeg.slice(),
+                done: false, deducted: null,
+              };
+            }
+          } else {
+            ui.calEdit.cal[iso][slot] = { kind, id: id || '', done: false, deducted: null };
+          }
           render();
         },
         toggleCalEditBreakfast(iso, mid) {
@@ -4379,7 +4738,14 @@
             ['lunch', 'dinner'].forEach(sk => {
               const oe = od[sk], ne = nd[sk];
               if (oe && oe.done) return; // never touch already-checked slots
-              od[sk] = ne ? { kind: ne.kind, ...(ne.id ? { id: ne.id } : {}), ...(ne.vegs ? { vegs: ne.vegs.slice() } : {}), done: false, deducted: null } : null;
+              od[sk] = ne ? {
+                kind: ne.kind,
+                ...(ne.id ? { id: ne.id } : {}),
+                ...(ne.batchId ? { batchId: ne.batchId } : {}),
+                ...(ne.vegs ? { vegs: ne.vegs.slice() } : {}),
+                ...(ne.boxSpec ? { boxSpec: JSON.parse(JSON.stringify(ne.boxSpec)) } : {}),
+                done: false, deducted: null,
+              } : null;
             });
             state.calendar[iso] = od;
           });
@@ -4390,18 +4756,34 @@
         },
 
         // Inventory & Personnel
+        setBoxBatchCnt(batchId, v) {
+          if (!Array.isArray(state.boxBatches)) state.boxBatches = [];
+          const hit = state.boxBatches.find(b => b.id === batchId);
+          if (!hit) return;
+          hit.cnt = Math.round(Number(v) || 0);
+          syncBoxStockFromBatches();
+          saveState(); render();
+        },
         setBoxStock(rid, v) {
-          if (!state.boxStock) state.boxStock = {};
-          const n = Math.round(Number(v) || 0);
-          if (n === 0) delete state.boxStock[rid]; else state.boxStock[rid] = n;
+          if (!RECIPE_BY_ID[rid]) return;
+          reconcileBoxBatchesWithStock();
+          const target = Math.round(Number(v) || 0);
+          const cur = Number((state.boxStock && state.boxStock[rid]) || 0);
+          const diff = target - cur;
+          if (diff !== 0) {
+            if (target === 0) {
+              state.boxBatches = (state.boxBatches || []).filter(b => b.rid !== rid);
+              syncBoxStockFromBatches();
+            } else {
+              addBoxBatch(defaultSpecForRid(rid), diff);
+            }
+          }
           saveState(); render();
         },
         incBoxStock() {
           const sel = $('add-box-sel');
           if (!sel || !RECIPE_BY_ID[sel.value]) return;
-          if (!state.boxStock) state.boxStock = {};
-          const next = Number(state.boxStock[sel.value] || 0) + 1;
-          if (next === 0) delete state.boxStock[sel.value]; else state.boxStock[sel.value] = next;
+          addBoxBatch(defaultSpecForRid(sel.value), 1);
           saveState(); render();
         },
         setInv(k, v) { state.stock[k] = Number(v) || 0; saveState(); render(); },

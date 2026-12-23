@@ -842,4 +842,166 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       assert.equal(lb.c, 76);
     } finally { app.close(); }
   });
+
+  it('tracks distinct box batches across cycles (different vegs & rice), schedules FIFO, computes per-batch nutrition, and restores cleanly on uncheck/unarchive', async () => {
+    const per150 = [
+      { id: 'm1', name: '女A', cookedRice: 150, meat: 120, veg: 150, eatYogurt: false, yogurt: F.YOG },
+      { id: 'm3', name: '男A', cookedRice: 210, meat: 120, veg: 180, eatYogurt: false, yogurt: F.YOG },
+    ];
+    const c1 = F.cycle({
+      id: 'c_old', start: '2026-03-02', end: '2026-03-02', days: 1,
+      sel: { beef_braised: 2 },
+      vegMap: { beef_braised: ['veg_med', 'veg_broccoli'] },
+      flex: { flex_bbq: 0, flex_hotpot: 0, flex_noodle: 0, flex_lamb: 0, flex_eatout: 0 },
+    });
+    const app = await loadApp({
+      today: '2026-03-01',
+      storage: { meal_prep_pwa_v14: F.state({ personnel: per150, cycles: [c1] }) },
+    });
+    try {
+      const { APP, T, document } = app;
+      // Archive Cycle 1: adds 2 beef_braised (地中海+西蓝花, 女A米150g)
+      APP.executeArchive('c_old', true);
+      assert.equal(T.state.boxBatches.length, 1);
+      assert.equal(T.state.boxBatches[0].cnt, 2);
+      assert.equal(T.state.boxBatches[0].portions.m1.cookedRice, 150);
+
+      // Eat lunch on 03-02 (1 consumed) and change dinner to eatout -> 1 leftover old batch remains!
+      APP.toggleCalMeal('2026-03-02', 'lunch');
+      APP.openCalMealModal('2026-03-02', 'dinner');
+      APP.setCalDraftMeal('flex:flex_eatout');
+      APP.saveCalMeal();
+      assert.equal(T.state.boxStock.beef_braised, 1);
+      assert.equal(T.state.boxBatches.length, 1);
+      assert.equal(T.state.boxBatches[0].cnt, 1);
+      const oldBatchId = T.state.boxBatches[0].id;
+
+      // Update 女A rice from 150g -> 200g, create Cycle 2 carrying over 1 old box + cooking 2 new beef_braised (地中海+四季豆)
+      APP.setMemField(0, 'cookedRice', 200);
+      const c2 = T.createCycleObj(
+        '2026-03-09', '2026-03-10',
+        { beef_braised: 2 },
+        { beef_braised: ['veg_med', 'veg_beans'] },
+        { flex_eatout: 1 },
+        { beef_braised: 1 }
+      );
+      c2.id = 'c_new';
+      T.state.cycles.unshift(c2);
+      APP.executeArchive('c_new', true, ['2026-03-10:dinner']);
+
+      // Inventory now holds 2 distinct batches of beef_braised (total = 3): old 3/2 (cnt 1) + new 3/9 (cnt 2)
+      assert.equal(T.state.boxStock.beef_braised, 3);
+      const bList = T.state.boxBatches.filter(b => b.rid === 'beef_braised');
+      assert.equal(bList.length, 2);
+      assert.equal(bList[0].createdAt, '2026-03-02');
+      assert.equal(bList[0].cnt, 1);
+      assert.equal(bList[0].portions.m1.cookedRice, 150);
+      assert.equal(bList[1].createdAt, '2026-03-09');
+      assert.equal(bList[1].cnt, 2);
+      assert.equal(bList[1].portions.m1.cookedRice, 200);
+
+      // Inventory modal displays both batches with vegs, date & rice portions
+      APP.openModal('inv');
+      const invTxt = document.getElementById('modal-card').textContent;
+      assert.match(invTxt, /3\/2批/);
+      assert.match(invTxt, /3\/9批/);
+      assert.match(invTxt, /地中海烤蔬\+西蓝花/);
+      assert.match(invTxt, /地中海烤蔬\+四季豆/);
+      assert.match(invTxt, /米150g/);
+      assert.match(invTxt, /米200g/);
+      APP.closeModal();
+
+      // FIFO check: 03-09 lunch gets the OLD batch (150g rice, veg_med+veg_broccoli); 03-09 dinner & 03-10 lunch get NEW batch!
+      const slotOld = T.state.calendar['2026-03-09'].lunch;
+      const slotNew = T.state.calendar['2026-03-09'].dinner;
+      const slotNew2 = T.state.calendar['2026-03-10'].lunch;
+      assert.equal(slotOld.batchId, oldBatchId);
+      assert.deepEqual(plain(slotOld.vegs), ['veg_med', 'veg_broccoli']);
+      assert.equal(slotOld.boxSpec.portions.m1.cookedRice, 150);
+      assert.deepEqual(plain(slotNew.vegs), ['veg_med', 'veg_beans']);
+      assert.equal(slotNew.boxSpec.portions.m1.cookedRice, 200);
+      assert.equal(slotNew2.boxSpec.portions.m1.cookedRice, 200);
+
+      // Calendar card shows diff badge on 03-09 for the old batch (女A米150g)
+      assert.match(document.getElementById('cal-day-2026-03-09').textContent, /3\/2批 · 女A米150g/);
+
+      // Nutrition uses each slot's exact batch snapshot: 03-09 lunch (150g rice) < 03-09 dinner (200g rice) for 女A!
+      const d09 = T.calcDayNutrition(T.state.calendar['2026-03-09']);
+      const m1Old = d09.members[0].meals.lunch.mac;
+      const m1New = d09.members[0].meals.dinner.mac;
+      assert.ok(m1New.kcal > m1Old.kcal + 70); // +50g cooked rice ≈ +24g raw rice ≈ +85 kcal
+      assert.ok(m1New.c > m1Old.c + 15);
+
+      // Checking off 03-09 lunch deducts ONLY the old batch (removing it), leaving new batch cnt=2
+      APP.toggleCalMeal('2026-03-09', 'lunch');
+      assert.equal(T.state.boxBatches.length, 1);
+      assert.equal(T.state.boxBatches[0].createdAt, '2026-03-09');
+      assert.equal(T.state.boxBatches[0].cnt, 2);
+
+      // Unchecking 03-09 lunch restores the old batch with its original 150g rice & veg_med+veg_broccoli!
+      APP.toggleCalMeal('2026-03-09', 'lunch');
+      assert.equal(T.state.boxBatches.length, 2);
+      assert.equal(T.state.boxBatches[0].createdAt, '2026-03-02');
+      assert.equal(T.state.boxBatches[0].portions.m1.cookedRice, 150);
+
+      // Unarchiving Cycle 2 removes only Cycle 2's batch (cnt=2), preserving Cycle 1's leftover batch (cnt=1)!
+      APP.executeUnarchive('c_new');
+      assert.equal(T.state.boxStock.beef_braised, 1);
+      assert.equal(T.state.boxBatches.length, 1);
+      assert.equal(T.state.boxBatches[0].createdAt, '2026-03-02');
+      assert.equal(T.state.boxBatches[0].portions.m1.cookedRice, 150);
+    } finally { app.close(); }
+  });
+
+  it('auto-merges identical-spec batches and backfills legacy boxStock from archived cycle on load', async () => {
+    const archCyc = F.cycle({
+      id: 'c_arch', start: '2026-03-02', end: '2026-03-03', days: 2,
+      archived: true,
+      sel: { beef_braised: 3 },
+      vegMap: { beef_braised: ['veg_med', 'veg_beans'] },
+      snapshot: {
+        personnel: [
+          { id: 'm1', name: '女A', cookedRice: 150, meat: 120, veg: 150, eatYogurt: false, yogurt: F.YOG },
+        ],
+        prices: { ...F.PRICES },
+      },
+    });
+    const app = await loadApp({
+      today: '2026-03-05',
+      storage: {
+        meal_prep_pwa_v14: F.state({
+          personnel: [{ id: 'm1', name: '女A', cookedRice: 150, meat: 120, veg: 150, eatYogurt: false, yogurt: F.YOG }],
+          boxStock: { beef_braised: 1 }, // legacy state without boxBatches!
+          cycles: [archCyc],
+        }),
+      },
+    });
+    try {
+      const { APP, T } = app;
+      // Backfilled from archived cycle's vegMap & snapshot!
+      assert.equal(T.state.boxBatches.length, 1);
+      assert.deepEqual(plain(T.state.boxBatches[0].vegs), ['veg_med', 'veg_beans']);
+      assert.equal(T.state.boxBatches[0].portions.m1.cookedRice, 150);
+
+      // Archiving another cycle with IDENTICAL vegs & portions auto-merges into 1 batch (no duplicate rows)
+      const c2 = T.createCycleObj(
+        '2026-03-06', '2026-03-07',
+        { beef_braised: 2 },
+        { beef_braised: ['veg_med', 'veg_beans'] },
+        { flex_eatout: 1 },
+        { beef_braised: 1 }
+      );
+      T.state.cycles.unshift(c2);
+      APP.executeArchive(c2.id, true, ['2026-03-07:dinner']);
+      assert.equal(T.state.boxBatches.length, 1);
+      assert.equal(T.state.boxBatches[0].cnt, 3);
+
+      // Editing batch count via setBoxBatchCnt syncs boxStock and removes batch at 0
+      APP.setBoxBatchCnt(T.state.boxBatches[0].id, 2);
+      assert.equal(T.state.boxStock.beef_braised, 2);
+      APP.setBoxBatchCnt(T.state.boxBatches[0].id, 0);
+      assert.equal(T.state.boxBatches.length, 0);
+      assert.equal(T.state.boxStock.beef_braised, undefined);
+    } finally { app.close(); }
+  });
 });
