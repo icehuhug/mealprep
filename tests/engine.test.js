@@ -26,18 +26,18 @@ describe('calcCycle & getTabStatus engine', () => {
       assert.equal(d.rawRice, 3960);
       assert.equal(d.cookedRice, 8316);
       assert.equal(d.ricePots, 3);
-      assert.equal(d.estCost, 425.84);
+      assert.equal(d.estCost, 431.84);
 
       // Portion groups merge 女A & 女B
       const braised = d.selectedRecipes.find(r => r.id === 'beef_braised');
       assert.equal(braised.groupDetails.length, 2);
       assert.deepEqual(plain(braised.groupDetails[0].names), ['女A', '女B']);
       assert.equal(braised.groupDetails[0].boxes, 10);
-      assert.equal(braised.groupDetails[0].kcal, 461);
+      assert.equal(braised.groupDetails[0].kcal, 467);
       assert.equal(braised.groupDetails[0].p, 33);
       assert.equal(braised.groupDetails[0].vegTxt, '地中海烤蔬75g+西蓝花75g');
       assert.equal(braised.groupDetails[0].cookedMeat, null);
-      assert.equal(braised.groupDetails[1].kcal, 618);
+      assert.equal(braised.groupDetails[1].kcal, 626);
       assert.equal(braised.groupDetails[1].vegTxt, '地中海烤蔬90g+西蓝花90g');
 
       // Semi-finished stock top-up adds to beef need

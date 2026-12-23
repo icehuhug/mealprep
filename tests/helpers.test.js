@@ -66,7 +66,7 @@ describe('helpers & security', () => {
     const app = await loadApp();
     try {
       const { calcYogurtMacros, DEF_YOGURT } = app.T;
-      assert.deepEqual(plain(calcYogurtMacros(DEF_YOGURT)), { kcal: 301, p: 25, c: 39, f: 6, na: 66 });
+      assert.deepEqual(plain(calcYogurtMacros(DEF_YOGURT)), { kcal: 307, p: 24, c: 37, f: 6, na: 66 });
       assert.deepEqual(plain(calcYogurtMacros({})), { kcal: 0, p: 0, c: 0, f: 0, na: 0 });
     } finally { app.close(); }
   });

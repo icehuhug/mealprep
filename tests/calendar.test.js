@@ -638,13 +638,13 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       assert.equal(nutr.hasFlex, false);
 
       const [m1, m2, m3] = nutr.members;
-      // Breakfast yogurt: 301 kcal, 25g P, 6g F, 39g C, 66mg Na
-      assert.deepEqual(plain(m1.meals.breakfast.mac), { kcal: 301, p: 25, c: 39, f: 6, na: 66 });
+      // Breakfast yogurt: 307 kcal, 24g P, 6g F, 37g C, 66mg Na
+      assert.deepEqual(plain(m1.meals.breakfast.mac), { kcal: 307, p: 24, c: 37, f: 6, na: 66 });
       assert.deepEqual(plain(m2.meals.breakfast.mac), { kcal: 0, p: 0, c: 0, f: 0, na: 0 });
-      // Lunch beef_braised (女A/女B): matches engine.test.js (461 kcal, 33g P) + sodium > 0
-      assert.equal(m1.meals.lunch.mac.kcal, 461);
+      // Lunch beef_braised (女A/女B): matches engine.test.js (467 kcal, 33g P) + sodium > 500
+      assert.equal(m1.meals.lunch.mac.kcal, 467);
       assert.equal(m1.meals.lunch.mac.p, 33);
-      assert.equal(m3.meals.lunch.mac.kcal, 618);
+      assert.equal(m3.meals.lunch.mac.kcal, 626);
       assert.ok(m1.meals.lunch.mac.na > 500);
 
       // Total equals exact sum of breakfast + lunch + dinner
@@ -655,7 +655,7 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       assert.equal(m1.total.na, m1.meals.breakfast.mac.na + m1.meals.lunch.mac.na + m1.meals.dinner.mac.na);
 
       // m2 skipped breakfast so m1 - m2 === yogurt bowl exactly
-      assert.equal(m1.total.kcal - m2.total.kcal, 301);
+      assert.equal(m1.total.kcal - m2.total.kcal, 307);
       assert.equal(m1.total.na - m2.total.na, 66);
       // m3 eats more rice & veg so higher kcal/carbs/sodium than m1
       assert.ok(m3.total.kcal > m1.total.kcal);
@@ -728,23 +728,23 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       const satCard = document.getElementById('cal-day-2026-03-07');
       assert.ok(satCard.querySelectorAll('td.na-high').length === 3);
 
-      // BBQ splits 500g beef across 3 members; eatout is excluded and flagged with 不含1顿外出
+      // BBQ splits 500g beef across 3 members + oil/dipping sauces; eatout is excluded and flagged with 不含1顿外出
       const sunNutr = T.calcDayNutrition(T.state.calendar['2026-03-08']);
       assert.equal(sunNutr.eatoutCount, 1);
       assert.equal(sunNutr.hasFlex, true);
       assert.equal(sunNutr.members[0].meals.dinner.unknown, true);
       const bbqMac = T.calcFlexMacrosForMember('flex_bbq', 3).mac;
-      assert.equal(bbqMac.kcal, 238); // 500/3 * 143 / 100 = 238.33
-      assert.equal(sunNutr.members[0].total.kcal, 301 + 238); // yogurt + bbq (eatout excluded)
-      assert.equal(sunNutr.members[1].total.kcal, 238); // no yogurt + bbq
+      assert.equal(bbqMac.kcal, 387); // 500/3 * 143 / 100 (238.3) + 149 (oil + sauces)
+      assert.equal(sunNutr.members[0].total.kcal, 307 + 387); // yogurt + bbq (eatout excluded)
+      assert.equal(sunNutr.members[1].total.kcal, 387); // no yogurt + bbq
       assert.match(document.getElementById('cal-day-2026-03-08').textContent, /不含1顿外出/);
 
       // Batch edit mode live-updates nutrition when toggling breakfast
       APP.startCalEdit();
       const beforeTxt = app.text();
-      assert.match(beforeTxt, /539kcal/); // m1 on 03-08
+      assert.match(beforeTxt, /694kcal/); // m1 on 03-08
       APP.toggleCalEditBreakfast('2026-03-08', 'm1');
-      assert.doesNotMatch(app.text(), /539kcal/);
+      assert.doesNotMatch(app.text(), /694kcal/);
       APP.cancelCalEdit();
     } finally { app.close(); }
   });
@@ -789,6 +789,54 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       T.state.cycles[0].vegUmami = true;
       const dayNutrMsg = T.calcDayNutrition(T.state.calendar['2026-03-02']);
       assert.equal(dayNutrMsg.members[0].total.na - dayNutr.members[0].total.na, 37);
+    } finally { app.close(); }
+  });
+
+  it('displays and allows per-meal vegetable selection on calendar box meals, recalculating daily calories & sodium', async () => {
+    const app = await loadApp({
+      today: '2026-03-01',
+      storage: {
+        meal_prep_pwa_v14: F.state({
+          boxStock: { beef_braised: 2 },
+          calendar: {
+            '2026-03-02': {
+              cycleId: 'c_fix',
+              breakfast: {},
+              lunch: { kind: 'box', id: 'beef_braised', vegs: ['veg_med'], done: false, deducted: null },
+              dinner: null,
+            },
+          },
+        }),
+      },
+    });
+    try {
+      const { APP, T, document } = app;
+      // Initially lunch has only veg_med (61 kcal, 164mg Na per 100g)
+      const card0 = document.getElementById('cal-day-2026-03-02');
+      assert.match(card0.textContent, /配菜：地中海烤蔬/);
+      const nutrMed = T.calcDayNutrition(T.state.calendar['2026-03-02']).members[0].total;
+
+      // Open single-meal modal, switch vegs from veg_med to veg_beans only (44 kcal, 260mg Na per 100g)
+      APP.openCalMealModal('2026-03-02', 'lunch');
+      APP.toggleCalDraftVeg('veg_beans'); // now ['veg_med', 'veg_beans']
+      APP.toggleCalDraftVeg('veg_med');   // now ['veg_beans']
+      APP.saveCalMeal();
+
+      assert.deepEqual(plain(T.state.calendar['2026-03-02'].lunch.vegs), ['veg_beans']);
+      assert.match(document.getElementById('cal-day-2026-03-02').textContent, /配菜：四季豆/);
+      const nutrBeans = T.calcDayNutrition(T.state.calendar['2026-03-02']).members[0].total;
+      // 150g of veg_beans (44 kcal, 260mg Na) vs veg_med (61 kcal, 164mg Na): lower kcal, higher sodium!
+      assert.ok(nutrBeans.kcal < nutrMed.kcal);
+      assert.ok(nutrBeans.na > nutrMed.na);
+
+      // Verify updated flex_hotpot (includes dry sweet potato noodles, tofu skin, crab sticks, chrysanthemum greens)
+      // and flex_lamb (includes 90g dry rice noodles)
+      const hp = T.calcFlexMacrosForMember('flex_hotpot', 3).mac;
+      assert.equal(hp.kcal, 748);
+      assert.equal(hp.c, 76);
+      const lb = T.calcFlexMacrosForMember('flex_lamb', 3).mac;
+      assert.equal(lb.kcal, 485);
+      assert.equal(lb.c, 76);
     } finally { app.close(); }
   });
 });
