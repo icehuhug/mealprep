@@ -428,19 +428,19 @@
       const RECIPES = [
         // 9 Red Meat
         { id:'beef_bibimbap', emoji:'🥩', name:'韩式拌饭牛肉', type:'red', meat:'beef', method:'stove', mins:10, flip:0, short:'灶台焯水·吃前拌酱', badge:'吃前拌酱', sauce:{ gochujang:10 }, extraMacros:{ kcal:25, p:0.5, f:1.7, c:1.8, na:598 }, defVeg:['veg_broccoli','veg_beans'], desc:'瘦牛肉直接焯水断生装盒即可。⚠️ 吃前现调3人份酱汁：韩式辣酱2勺(约30g) + 芝麻油5g + 蚝油1勺 + 酱油1勺 + 温水3–4勺拌匀。' },
-        { id:'beef_curry',    emoji:'🍛', name:'咖喱牛肉', type:'red', meat:'beef', method:'stove', mins:25, flip:0, short:'灶台慢炖', sauce:{}, saucePerMeat:{ curry_block: 200 / 1000 }, defVeg:['veg_med','veg_broccoli'], desc:'牛肉焯水后按 1kg 牛肉配 200g S&B 中辛咖喱块小火慢炖至浓稠。' },
+        { id:'beef_curry',    emoji:'🍛', name:'咖喱牛肉', type:'red', meat:'beef', method:'stove', mins:25, flip:0, short:'灶台慢炖', sauce:{}, saucePerMeat:{ curry_block: 200 / 1000 }, seasonPerKg:[{ n:'S&B中辛咖喱块', g:200, u:'g' }], defVeg:['veg_med','veg_broccoli'], desc:'牛肉焯水后按 1kg 牛肉配 200g S&B 中辛咖喱块小火慢炖至浓稠。' },
         { id:'beef_braised',  emoji:'🍲', name:'卤牛肉', type:'red', meat:'beef', method:'pressure', mins:50, flip:0, short:'高压锅·50分(前置30分焯水)', sauce:{}, extraNa:420, defVeg:['veg_med','veg_broccoli'], desc:'先冷水下锅灶台焯水30分钟去血水，等全部米饭煮完后进高压锅压50分钟。' },
         { id:'beef_teriyaki', emoji:'🍖', name:'照烧牛肉粒', type:'red', meat:'beef', method:'teriyaki', mins:9, flip:4, short:'防焦黑微调版·烤箱220°C/空炸200°C', sauce:{}, saucePerMeat:{ teriyaki_sauce: 170 / 1500 }, defVeg:['veg_med','veg_beans'], desc:'1.5kg基准：30ml Daisho酱+淀粉+油腌15分→先高温烤至八九分熟→趁热淋130–150ml Daisho酱拌匀（不复烤防焦黑）。' },
         { id:'beef_pepper',   emoji:'🥩', name:'黑椒蒜香牛肉粒', type:'red', meat:'beef', method:'airfryer', mins:18, flip:9, short:'空炸·18分(9分翻面)', sauce:{}, extraNa:220, defVeg:['veg_med','veg_beans'], desc:'牛肉粒加黑胡椒、蒜粉、少许盐与少许油拌匀，空炸18分钟，第9分钟翻面。' },
-        { id:'beef_paprika',  emoji:'🌶️', name:'烟熏红椒蒜香牛肉粒', type:'red', meat:'beef', method:'airfryer', mins:18, flip:9, short:'空炸·18分(9分翻面)', sauce:{}, extraPerKg:{ kcal:161, p:3.2, f:11.5, c:15.7, na:1588 }, defVeg:['veg_med','veg_beans'], desc:'适配买肉当天冻融长腌：1kg牛肉粒配烟熏红椒粉(Smoked Paprika)10g + 蒜粉6g + 洋葱粉5g + 黑胡椒3g + 油10g + 盐4g抓匀，解冻后空炸18分钟（第9分翻面）。' },
-        { id:'beef_basil',    emoji:'🌿', name:'干香罗勒打抛牛肉', type:'red', meat:'beef', method:'stove', mins:10, flip:0, short:'灶台干炒·全干料免鲜菜', sauce:{}, extraPerKg:{ kcal:166, p:4.8, f:8.8, c:18.0, na:1350 }, defVeg:['veg_broccoli','veg_beans'], desc:'零新鲜配菜版：牛肉切小丁裸冻，解冻后少油(8g/kg)大火炒干水分，加蒜粉8g + 干辣椒碎/辣椒面4g + 减盐生抽2勺(普通生抽1.5勺) + 糖6g收干，关火拌入干罗勒碎(Dried Basil)或综合香草6g即可。' },
+        { id:'beef_paprika',  emoji:'🌶️', name:'烟熏红椒蒜香牛肉粒', type:'red', meat:'beef', method:'airfryer', mins:18, flip:9, short:'空炸·18分(9分翻面)', sauce:{}, extraPerKg:{ kcal:161, p:3.2, f:11.5, c:15.7, na:1588 }, seasonPerKg:[{ n:'烟熏红椒粉', g:10 }, { n:'蒜粉', g:6 }, { n:'洋葱粉', g:5 }, { n:'黑胡椒', g:3 }, { n:'油', g:10 }, { n:'盐', g:4 }], defVeg:['veg_med','veg_beans'], desc:'适配买肉当天冻融长腌：1kg牛肉粒配烟熏红椒粉(Smoked Paprika)10g + 蒜粉6g + 洋葱粉5g + 黑胡椒3g + 油10g + 盐4g抓匀，解冻后空炸18分钟（第9分翻面）。' },
+        { id:'beef_basil',    emoji:'🌿', name:'干香罗勒打抛牛肉', type:'red', meat:'beef', method:'stove', mins:10, flip:0, short:'灶台干炒·全干料免鲜菜', sauce:{}, extraPerKg:{ kcal:166, p:4.8, f:8.8, c:18.0, na:1350 }, seasonPerKg:[{ n:'油', g:8 }, { n:'蒜粉', g:8 }, { n:'干辣椒碎/辣椒面', g:4 }, { n:'减盐生抽', g:30, u:'ml' }, { n:'糖', g:6 }, { n:'干罗勒/综合香草(关火拌)', g:6 }], defVeg:['veg_broccoli','veg_beans'], desc:'零新鲜配菜版：牛肉切小丁裸冻，解冻后少油(8g/kg)大火炒干水分，加蒜粉8g + 干辣椒碎/辣椒面4g + 减盐生抽2勺(普通生抽1.5勺) + 糖6g收干，关火拌入干罗勒碎(Dried Basil)或综合香草6g即可。' },
         { id:'lamb_boiled',   emoji:'🐑', name:'白灼羊后腿肉', type:'red', meat:'lamb', method:'stove', mins:15, flip:0, short:'灶台水煮·吃前加辣油', badge:'吃前加辣油', sauce:{}, extraMacros:{ kcal:75, p:0.5, f:7.8, c:1.5, na:170 }, defVeg:['veg_broccoli','veg_beans'], desc:'姜葱料酒冷水下锅水煮去膻切片装盒。吃前复热后每人拌约 10g 油泼辣子。' },
         { id:'lamb_cumin',    emoji:'🍢', name:'孜然烤羊肉', type:'red', meat:'lamb', method:'airfryer', mins:18, flip:9, short:'空炸·18分(9分翻面)', sauce:{}, extraNa:240, defVeg:['veg_med','veg_beans'], desc:'羊肉切块拌孜然粉、辣椒面与少许油，空炸18分钟，第9分钟翻面。' },
         // 10 White Meat / Seafood
-        { id:'chicken_taco',       emoji:'🍗', name:'Taco粉炸鸡', type:'white', meat:'chicken_thigh', method:'airfryer', mins:19, flip:10, short:'空炸·19分(10分翻面)', sauce:{}, saucePerMeat:{ taco_mix: 60 / 1000 }, extraPerKg:{ kcal:201, p:5.4, f:16.6, c:13.2, na:640 }, defVeg:['veg_broccoli','veg_beans'], desc:'按 1kg 鸡腿肉配 2 包 Taco 粉(60g) + 30g 孜然粉 + 约 10g 橄榄油 + 少许盐和黑胡椒抓匀，空炸19分钟，第10分钟翻面。' },
-        { id:'chicken_orleans',    emoji:'🍗', name:'自制低钠奥尔良烤鸡腿肉', type:'white', meat:'chicken_thigh', method:'airfryer', mins:19, flip:10, short:'空炸·19分(10分翻面)', sauce:{}, extraPerKg:{ kcal:237, p:4.5, f:12.4, c:33.5, na:1593 }, defVeg:['veg_broccoli','veg_beans'], desc:'适配买肉当天冻融长腌：1kg鸡腿肉配烟熏红椒粉15g + 蒜粉8g + 洋葱粉5g + 蜂蜜或糖15g + 黑胡椒3g + 辣椒粉2g + 油10g + 盐4g抓匀，解冻后空炸19分钟（第10分翻面）。' },
-        { id:'chicken_lemon_herb', emoji:'🍋', name:'柠檬香草蒜香烤鸡腿肉', type:'white', meat:'chicken_thigh', method:'airfryer', mins:19, flip:10, short:'空炸·19分(10分翻面)', sauce:{}, extraPerKg:{ kcal:157, p:2.3, f:10.8, c:14.7, na:1585 }, defVeg:['veg_med','veg_broccoli'], desc:'适配买肉当天冻融长腌：1kg鸡腿肉先放干迷迭香/综合香草6g + 蒜粉8g + 洋葱粉4g + 黑胡椒3g + 橄榄油10g + 盐4g抓匀冷冻（勿提前加柠檬汁）；解冻后进空炸前再淋1勺瓶装柠檬汁拌匀，空炸19分钟（第10分翻面）。' },
-        { id:'chicken_curry',      emoji:'🍛', name:'咖喱鸡肉', type:'white', meat:'chicken_thigh', method:'stove', mins:20, flip:0, short:'灶台炖煮', sauce:{}, saucePerMeat:{ curry_block: 200 / 1000 }, defVeg:['veg_med','veg_broccoli'], desc:'鸡腿肉切块炒香后按 1kg 鸡肉配 200g S&B 中辛咖喱块炖煮至软嫩入味。' },
+        { id:'chicken_taco',       emoji:'🍗', name:'Taco粉炸鸡', type:'white', meat:'chicken_thigh', method:'airfryer', mins:19, flip:10, short:'空炸·19分(10分翻面)', sauce:{}, saucePerMeat:{ taco_mix: 60 / 1000 }, extraPerKg:{ kcal:201, p:5.4, f:16.6, c:13.2, na:640 }, seasonPerKg:[{ n:'Taco调味粉', g:60, packG:30 }, { n:'孜然粉', g:30 }, { n:'橄榄油', g:10 }], seasonNote:'少许盐和黑胡椒', defVeg:['veg_broccoli','veg_beans'], desc:'按 1kg 鸡腿肉配 2 包 Taco 粉(60g) + 30g 孜然粉 + 约 10g 橄榄油 + 少许盐和黑胡椒抓匀，空炸19分钟，第10分钟翻面。' },
+        { id:'chicken_orleans',    emoji:'🍗', name:'自制低钠奥尔良烤鸡腿肉', type:'white', meat:'chicken_thigh', method:'airfryer', mins:19, flip:10, short:'空炸·19分(10分翻面)', sauce:{}, extraPerKg:{ kcal:237, p:4.5, f:12.4, c:33.5, na:1593 }, seasonPerKg:[{ n:'烟熏红椒粉', g:15 }, { n:'蒜粉', g:8 }, { n:'洋葱粉', g:5 }, { n:'蜂蜜/糖', g:15 }, { n:'黑胡椒', g:3 }, { n:'辣椒粉', g:2 }, { n:'油', g:10 }, { n:'盐', g:4 }], defVeg:['veg_broccoli','veg_beans'], desc:'适配买肉当天冻融长腌：1kg鸡腿肉配烟熏红椒粉15g + 蒜粉8g + 洋葱粉5g + 蜂蜜或糖15g + 黑胡椒3g + 辣椒粉2g + 油10g + 盐4g抓匀，解冻后空炸19分钟（第10分翻面）。' },
+        { id:'chicken_lemon_herb', emoji:'🍋', name:'柠檬香草蒜香烤鸡腿肉', type:'white', meat:'chicken_thigh', method:'airfryer', mins:19, flip:10, short:'空炸·19分(10分翻面)', sauce:{}, extraPerKg:{ kcal:157, p:2.3, f:10.8, c:14.7, na:1585 }, seasonPerKg:[{ n:'迷迭香/综合香草', g:6 }, { n:'蒜粉', g:8 }, { n:'洋葱粉', g:4 }, { n:'黑胡椒', g:3 }, { n:'橄榄油', g:10 }, { n:'盐', g:4 }, { n:'瓶装柠檬汁(烤前淋)', g:15, u:'ml' }], defVeg:['veg_med','veg_broccoli'], desc:'适配买肉当天冻融长腌：1kg鸡腿肉先放干迷迭香/综合香草6g + 蒜粉8g + 洋葱粉4g + 黑胡椒3g + 橄榄油10g + 盐4g抓匀冷冻（勿提前加柠檬汁）；解冻后进空炸前再淋1勺瓶装柠檬汁拌匀，空炸19分钟（第10分翻面）。' },
+        { id:'chicken_curry',      emoji:'🍛', name:'咖喱鸡肉', type:'white', meat:'chicken_thigh', method:'stove', mins:20, flip:0, short:'灶台炖煮', sauce:{}, saucePerMeat:{ curry_block: 200 / 1000 }, seasonPerKg:[{ n:'S&B中辛咖喱块', g:200, u:'g' }], defVeg:['veg_med','veg_broccoli'], desc:'鸡腿肉切块炒香后按 1kg 鸡肉配 200g S&B 中辛咖喱块炖煮至软嫩入味。' },
         { id:'chicken_teriyaki',   emoji:'🍗', name:'照烧鸡排', type:'white', meat:'chicken_thigh', method:'airfryer', mins:19, flip:10, short:'空炸·19分(10分翻面)', sauce:{ teriyaki_sauce:15 }, defVeg:['veg_broccoli','veg_beans'], desc:'鸡腿排用Daisho酱腌制，空炸19分钟，第10分钟翻面。' },
         { id:'chicken_garlic',     emoji:'🍗', name:'香煎蒜香鸡腿肉', type:'white', meat:'chicken_thigh', method:'stove', mins:14, flip:0, short:'平底锅香煎', sauce:{}, extraMacros:{ kcal:9, p:0, f:1.0, c:0, na:220 }, defVeg:['veg_med','veg_broccoli'], desc:'平底锅喷少许油（约1g/份）煎至两面金黄，撒蒜粉、黑胡椒与少许盐出锅。' },
         { id:'tuna_kewpie',        emoji:'🐟', name:'Kewpie Half 金枪鱼拌饭', type:'white', meat:'tuna', method:'nocook', mins:5, flip:0, short:'免开火·吃前挤酱', badge:'吃前挤酱', sauce:{ kewpie_half:15 }, defVeg:['veg_broccoli','veg_beans'], desc:'泉水金枪鱼沥干直接装盒。⚠️ 切勿提前拌酱冷冻，吃前复热后再挤15g Kewpie Half！' },
@@ -1319,6 +1319,17 @@
 
         return { members, eatoutCount, hasFlex, hasAnyMeal };
       }
+      function formatScaledSeasoning(r, rawG) {
+        if (!r || !Array.isArray(r.seasonPerKg) || !r.seasonPerKg.length || !(rawG > 0)) return '';
+        const kg = rawG / 1000;
+        const items = r.seasonPerKg.map(s => {
+          const amt = +(s.g * kg).toFixed(1);
+          const packHint = s.packG ? `(${fmt1(amt / s.packG)}包)` : '';
+          return `${s.n} ${fmt1(amt)}${s.u || 'g'}${packHint}`;
+        });
+        if (r.seasonNote) items.push(r.seasonNote);
+        return `按 ${Math.round(rawG)}g 换算：${items.join(' + ')}`;
+      }
       function airfrySteps({ idPrefix, totalG, mins, flip, titleFn, desc }) {
         const g = Math.max(0, Math.round(totalG || 0));
         const nb = Math.max(1, Math.ceil(g / 500));
@@ -1662,10 +1673,13 @@
             }
             steps.push({ id: `cook_${r.id}_glaze`, kind: 'step', m: 3, t: '出炉趁热淋酱（不复烤防焦黑）', d: `趁热淋入 ${bt.gMin}–${bt.gMax}ml Daisho烤肉酱翻拌均匀即可。` });
           } else if (r.method === 'airfryer') {
+            const scaledTxt = formatScaledSeasoning(r, g);
             steps.push({
               id: `cook_${r.id}_prep`, kind: 'raw', rid: r.id,
               t: '预处理：切块 + 调味腌制',
-              d: `计划用肉 ${r.rMeatG}g · ${r.desc}`,
+              d: scaledTxt
+                ? `${scaledTxt}（${r.rawRec ? `实投 ${g}g` : `计划 ${r.rMeatG}g`}，打勾改实际肉重会自动重算调料）。`
+                : `计划用肉 ${r.rMeatG}g · ${r.desc}`,
             });
             steps.push(...airfrySteps({
               idPrefix: `cook_${r.id}_af`, totalG: g, mins: r.mins, flip: r.flip,
@@ -1673,12 +1687,15 @@
               desc: `500g/批烤${r.mins}分，第${r.flip}分钟翻面。`,
             }));
           } else if (r.method === 'stove') {
+            const scaledTxt = formatScaledSeasoning(r, g);
             steps.push({
               id: `cook_${r.id}_prep`, kind: 'raw', rid: r.id,
               t: '预处理：切配 + 腌制备料',
-              d: `计划用肉 ${r.rMeatG}g（打勾确认实际用肉量并自动扣减库存）。`,
+              d: scaledTxt
+                ? `${scaledTxt}（${r.rawRec ? `实投 ${g}g` : `计划 ${r.rMeatG}g`}，打勾改实际肉重会自动重算调料）。`
+                : `计划用肉 ${r.rMeatG}g（打勾确认实际用肉量并自动扣减库存）。`,
             });
-            steps.push({ id: `cook_${r.id}_cook`, kind: 'step', m: r.mins, t: `${r.short} (${g}g · ${r.mins}分)`, d: r.desc });
+            steps.push({ id: `cook_${r.id}_cook`, kind: 'step', m: r.mins, t: `${r.short} (${g}g · ${r.mins}分)`, d: scaledTxt ? `${scaledTxt} · ${r.desc}` : r.desc });
           } else {
             steps.push({
               id: `cook_${r.id}_prep`, kind: 'raw', rid: r.id,
@@ -3113,7 +3130,7 @@
                   <b>${esc(g.names.join('、'))} (×${g.count} · ${g.boxes}盒)</b>：${g.cookedMeat != null ? `<b style="color:var(--amber)">熟肉${g.cookedMeat}g</b> (生${g.actualRawMeat}g)` : `生肉${g.actualRawMeat}g`} · 熟米${g.cookedRice}g · ${g.vegTxt}<br/>
                   <span style="color:var(--primary)">单盒 ${g.kcal}kcal · 蛋白${g.p}g · 脂肪${g.f}g · 碳水${g.c}g · 钠${g.na}mg</span>
                 </div>`).join('')}
-                ${r.badge ? '<div class="mt6"><span class="tag a">⚠️ 吃前微波复热后再挤 Kewpie Half，切勿提前拌入冷冻</span></div>' : ''}
+                ${r.badge ? `<div class="mt6"><span class="tag a">⚠️ ${r.id === 'tuna_kewpie' ? '吃前微波复热后再挤 Kewpie Half，切勿提前拌入冷冻' : (r.id === 'beef_bibimbap' ? '吃前现调韩式拌饭酱汁淋上，切勿提前拌酱冷冻' : '吃前复热后再淋约 10g 油泼辣子')}</span></div>` : ''}
               </div>
             </div>`;
           }).join('')}
@@ -3250,6 +3267,7 @@
             <div id="cr-preview" class="sm mt6" style="color:${afterStock < 0 ? 'var(--red)' : 'var(--primary)'}">
               扣减库存预览：${avail}g → −${qty}g → <b>剩余 ${afterStock}g</b>${afterStock < 0 ? '（库存将变为负数）' : ''}
             </div>
+            ${r.seasonPerKg ? `<div id="cr-season" class="sm mt6" style="padding:7px 9px;border-radius:9px;background:var(--primary-soft);color:var(--primary)">⚖️ ${esc(formatScaledSeasoning(r, qty))}</div>` : ''}
           </div>
           <div class="g2 mt8">
             ${r.rawRec
@@ -4348,6 +4366,10 @@
           const after = Math.round(avail - qty);
           el.style.color = after < 0 ? 'var(--red)' : 'var(--primary)';
           el.innerHTML = `扣减库存预览：${avail}g → −${qty}g → <b>剩余 ${after}g</b>${after < 0 ? '（库存将变为负数）' : ''}`;
+          const se = $('cr-season');
+          if (se && r.seasonPerKg) {
+            se.textContent = qty > 0 ? '⚖️ ' + formatScaledSeasoning(r, qty) : '请输入生肉克数以换算电子秤调料量';
+          }
         },
         onCookWeighInput(val) {
           if (!ui.cookDraft) return;

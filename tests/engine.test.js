@@ -284,6 +284,17 @@ describe('calcCycle & getTabStatus engine', () => {
         assert.ok(g0.kcal > 450 && g0.kcal < 600, `${r.id} kcal ${g0.kcal}`);
         assert.ok(g0.na > 500 && g0.na < 700, `${r.id} na ${g0.na}`);
       });
+
+      // Cook plan auto-scales seasoning weights to planned raw meat (2 meals * 360g = 720g)
+      const orlCard0 = d.cookPlan.find(x => x.id === 'chicken_orleans');
+      assert.match(orlCard0.steps[0].d, /按 720g 换算：烟熏红椒粉 10\.8g/);
+
+      // Updating actual raw meat (cookRaw = 1650g) automatically rescales all seasoning weights!
+      T.state.cycles[0].cookRaw.chicken_orleans = { used: 1650, deducted: 1650 };
+      const dScaled = T.calcCycle(T.state.cycles[0]);
+      const orlCard1 = dScaled.cookPlan.find(x => x.id === 'chicken_orleans');
+      assert.match(orlCard1.steps[0].d, /按 1650g 换算：烟熏红椒粉 24\.8g/);
+      assert.match(orlCard1.steps[0].d, /盐 6\.6g/);
     } finally { app.close(); }
   });
 });
