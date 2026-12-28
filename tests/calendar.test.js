@@ -25,11 +25,11 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
 
       APP.executeArchive(c.id, true);
 
-      // Yogurt, noodles, hotpot_base, and semiStock are NOT deducted on archive
+      // Yogurt and semiStock are NOT deducted on archive; untracked noodles/hotpot_base are omitted from stock
       assert.equal(T.state.stock.yogurt, 9000);
       assert.equal(T.state.stock.oats, 2000);
-      assert.equal(T.state.stock.noodles, 20);
-      assert.equal(T.state.stock.hotpot_base, 500);
+      assert.equal(T.state.stock.noodles, undefined);
+      assert.equal(T.state.stock.hotpot_base, undefined);
       assert.equal(T.state.semiStock.semi_bbq_beef, 2);
       assert.equal(T.state.semiStock.semi_beef_roll, 18);
 
@@ -135,15 +135,15 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       APP.toggleCalMeal('2026-03-02', 'lunch');
       assert.equal(T.state.boxStock.beef_braised, 2);
 
-      // Check dinner flex_hotpot (3 members -> 3 rolls + 135g hotpot_base)
+      // Check dinner flex_hotpot (3 members -> 3 rolls; hotpot_base is untracked)
       APP.toggleCalMeal('2026-03-02', 'dinner');
       assert.equal(T.state.semiStock.semi_beef_roll, 7);
-      assert.equal(T.state.stock.hotpot_base, 365);
+      assert.equal(T.state.stock.hotpot_base, undefined);
 
-      // Uncheck dinner -> restores both semiStock and hotpot_base
+      // Uncheck dinner -> restores semiStock
       APP.toggleCalMeal('2026-03-02', 'dinner');
       assert.equal(T.state.semiStock.semi_beef_roll, 10);
-      assert.equal(T.state.stock.hotpot_base, 500);
+      assert.equal(T.state.stock.hotpot_base, undefined);
     } finally { app.close(); }
   });
 
@@ -537,10 +537,8 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       const yRow = d.allRows.find(r => r.id === 'yogurt');
       assert.equal(yRow.pendingPre, 600);
       assert.equal(yRow.baseStock, 1400);
-      // Hotpot base: 500 current - 135 scheduled = 365 baseStock!
-      const hRow = d.allRows.find(r => r.id === 'hotpot_base');
-      assert.equal(hRow.pendingPre, 135);
-      assert.equal(hRow.baseStock, 365);
+      // Hotpot base is untracked so not in allRows
+      assert.equal(d.allRows.find(r => r.id === 'hotpot_base'), undefined);
       // Semi beef rolls: 10 current - 3 scheduled = 7 baseHave!
       const rollSemi = d.semiPlan.find(x => x.id === 'semi_beef_roll');
       assert.equal(rollSemi.pendingSemi, 3);
@@ -1011,6 +1009,293 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       APP.setBoxBatchCnt(T.state.boxBatches[0].id, 0);
       assert.equal(T.state.boxBatches.length, 0);
       assert.equal(T.state.boxStock.beef_braised, undefined);
+    } finally { app.close(); }
+  });
+
+  it('per-member split lunch & dinner: UI toggle, per-member check/uncheck stock deduction, nutrition & partial eatout', async () => {
+    const baseState = F.state({
+      semiStock: { semi_bbq_beef: 2, semi_beef_roll: 10, semi_boiled_lamb: 2 },
+      boxStock: { beef_braised: 2 },
+      calendar: {
+        '2026-03-05': {
+          cycleId: 'c1',
+          breakfast: {
+            m1: { kind: 'yogurt', memberId: 'm1', name: '女A', done: false, deducted: null },
+            m2: { kind: 'yogurt', memberId: 'm2', name: '女B', done: false, deducted: null },
+            m3: { kind: 'yogurt', memberId: 'm3', name: '男A', done: false, deducted: null },
+          },
+          lunch: { kind: 'flex', id: 'flex_noodle', done: false, deducted: null },
+          dinner: { kind: 'box', id: 'beef_braised', done: false, deducted: null },
+        },
+      },
+    });
+    const app = await loadApp({
+      today: '2026-03-04',
+      storage: { meal_prep_pwa_v14: baseState },
+    });
+    try {
+      const { APP, T, text } = app;
+
+      // Open lunch edit modal, switch to 'split': pre-fills all 3 members with current flex_noodle
+      APP.openCalMealModal('2026-03-05', 'lunch');
+      assert.equal(T.ui.calDraft.mode, 'all');
+      APP.setCalDraftMode('split');
+      assert.equal(T.ui.calDraft.mode, 'split');
+      assert.equal(T.ui.calDraft.byMember.m1, 'flex:flex_noodle');
+      assert.equal(T.ui.calDraft.byMember.m2, 'flex:flex_noodle');
+      assert.equal(T.ui.calDraft.byMember.m3, 'flex:flex_noodle');
+
+      // Customize: m1 = noodle, m2 = eatout, m3 = hotpot
+      APP.setCalDraftMemberMeal('m2', 'flex:flex_eatout');
+      APP.setCalDraftMemberMeal('m3', 'flex:flex_hotpot');
+      APP.saveCalMeal();
+
+      const lunch = T.state.calendar['2026-03-05'].lunch;
+      assert.equal(lunch.kind, 'split');
+      assert.equal(lunch.byMember.m1.id, 'flex_noodle');
+      assert.equal(lunch.byMember.m2.id, 'flex_eatout');
+      assert.equal(lunch.byMember.m3.id, 'flex_hotpot');
+
+      // Rendered day shows all 3 members under lunch & nutrition partial eatout tag
+      const calHtml = text('cal-day-2026-03-05');
+      assert.ok(calHtml.includes('方便面加肉'));
+      assert.ok(calHtml.includes('外出就餐'));
+      assert.ok(calHtml.includes('麻辣烫 / 火锅'));
+      assert.ok(calHtml.includes('部分成员含外出未计'));
+      assert.ok(calHtml.includes('(含外出)'));
+      assert.ok(calHtml.includes('0/7 已核销')); // 3 bf + 3 split lunch + 1 dinner box
+
+      // Verify per-member daily nutrition reflects distinct meals
+      const nutr = T.calcDayNutrition(T.state.calendar['2026-03-05']);
+      assert.equal(nutr.partialEatout, true);
+      assert.equal(nutr.eatoutCount, 0);
+      const m1N = nutr.members.find(m => m.id === 'm1');
+      const m2N = nutr.members.find(m => m.id === 'm2');
+      const m3N = nutr.members.find(m => m.id === 'm3');
+      assert.equal(m1N.meals.lunch.label, '方便面加肉');
+      assert.equal(m2N.meals.lunch.unknown, true);
+      assert.equal(m2N.eatoutCount, 1);
+      assert.equal(m3N.meals.lunch.label, '麻辣烫 / 火锅');
+      assert.ok(m1N.total.kcal > m2N.total.kcal);
+      assert.notEqual(m1N.meals.lunch.mac.kcal, m3N.meals.lunch.mac.kcal);
+
+      // Per-member check off: m1 deducts 1 beef roll, m2 (eatout) deducts 0, m3 deducts 1 beef roll
+      APP.toggleCalMemberMeal('2026-03-05', 'lunch', 'm1');
+      assert.equal(T.state.semiStock.semi_beef_roll, 9);
+      assert.equal(lunch.byMember.m1.done, true);
+      assert.equal(lunch.byMember.m2.done, false);
+
+      APP.toggleCalMemberMeal('2026-03-05', 'lunch', 'm2');
+      assert.equal(T.state.semiStock.semi_beef_roll, 9);
+      assert.equal(lunch.byMember.m2.done, true);
+
+      APP.toggleCalMemberMeal('2026-03-05', 'lunch', 'm3');
+      assert.equal(T.state.semiStock.semi_beef_roll, 8);
+
+      // Unchecking m1 restores exactly 1 roll
+      APP.toggleCalMemberMeal('2026-03-05', 'lunch', 'm1');
+      assert.equal(T.state.semiStock.semi_beef_roll, 9);
+      assert.equal(lunch.byMember.m1.done, false);
+
+      // Persists across reload
+      const saved = app.stored();
+      const app2 = await loadApp({ today: '2026-03-04', storage: { meal_prep_pwa_v14: saved } });
+      try {
+        const l2 = app2.T.state.calendar['2026-03-05'].lunch;
+        assert.equal(l2.kind, 'split');
+        assert.equal(l2.byMember.m1.done, false);
+        assert.equal(l2.byMember.m3.done, true);
+      } finally { app2.close(); }
+    } finally { app.close(); }
+  });
+
+  it('split shared flex_bbq deducts 1 shared pack, transfers on uncheck, splits 500g beef macros & auto-checks cleanly', async () => {
+    const app = await loadApp({
+      today: '2026-03-04',
+      storage: {
+        meal_prep_pwa_v14: F.state({
+          semiStock: { semi_bbq_beef: 2, semi_beef_roll: 5, semi_boiled_lamb: 0 },
+          calendar: {
+            '2026-03-05': {
+              cycleId: 'c1',
+              breakfast: {},
+              lunch: null,
+              dinner: {
+                kind: 'split',
+                byMember: {
+                  m1: { kind: 'flex', id: 'flex_bbq', memberId: 'm1', name: '女A', done: false, deducted: null },
+                  m2: { kind: 'flex', id: 'flex_bbq', memberId: 'm2', name: '女B', done: false, deducted: null },
+                  m3: { kind: 'flex', id: 'flex_eatout', memberId: 'm3', name: '男A', done: false, deducted: null },
+                },
+              },
+            },
+          },
+        }),
+      },
+    });
+    try {
+      const { APP, T } = app;
+      const din = T.state.calendar['2026-03-05'].dinner;
+
+      // 2 BBQ eaters split 500g beef -> 250g each (NOT 166.7g)
+      const nutr = T.calcDayNutrition(T.state.calendar['2026-03-05']);
+      const bbq2 = T.calcFlexMacrosForMember('flex_bbq', 2).mac;
+      assert.deepEqual(plain(nutr.members[0].meals.dinner.mac), plain(bbq2));
+      assert.deepEqual(plain(nutr.members[1].meals.dinner.mac), plain(bbq2));
+      assert.equal(nutr.members[2].meals.dinner.unknown, true);
+
+      // Pending consumption counts only 1 semi_bbq_beef pack before 03-06
+      const pend = T.getPendingCalConsumption('2026-03-06');
+      assert.equal(pend.semiStock.semi_bbq_beef, 1);
+
+      // Check m1 -> deducts 1 pack (2 -> 1); pending becomes 0!
+      APP.toggleCalMemberMeal('2026-03-05', 'dinner', 'm1');
+      assert.equal(T.state.semiStock.semi_bbq_beef, 1);
+      assert.equal(T.getPendingCalConsumption('2026-03-06').semiStock.semi_bbq_beef || 0, 0);
+
+      // Check m2 -> does NOT deduct a second pack!
+      APP.toggleCalMemberMeal('2026-03-05', 'dinner', 'm2');
+      assert.equal(T.state.semiStock.semi_bbq_beef, 1);
+      assert.equal(din.byMember.m1.deducted.semiStock.semi_bbq_beef, 1);
+      assert.equal(din.byMember.m2.deducted.semiStock.semi_bbq_beef, undefined);
+
+      // Uncheck m1 -> transfers deduction record to m2, stock stays 1!
+      APP.toggleCalMemberMeal('2026-03-05', 'dinner', 'm1');
+      assert.equal(T.state.semiStock.semi_bbq_beef, 1);
+      assert.equal(din.byMember.m2.deducted.semiStock.semi_bbq_beef, 1);
+
+      // Uncheck m2 (last BBQ eater) -> restores pack back to 2!
+      APP.toggleCalMemberMeal('2026-03-05', 'dinner', 'm2');
+      assert.equal(T.state.semiStock.semi_bbq_beef, 2);
+
+      // Auto-check on a past day deducts exactly 1 pack for 2 BBQ eaters and respects manualUncheck
+      const appPast = await loadApp({
+        today: '2026-03-06',
+        storage: {
+          meal_prep_pwa_v14: F.state({
+            semiStock: { semi_bbq_beef: 2, semi_beef_roll: 5, semi_boiled_lamb: 0 },
+            calendar: {
+              '2026-03-05': {
+                cycleId: 'c1',
+                breakfast: {},
+                lunch: null,
+                dinner: {
+                  kind: 'split',
+                  byMember: {
+                    m1: { kind: 'flex', id: 'flex_bbq', memberId: 'm1', name: '女A', done: false, deducted: null },
+                    m2: { kind: 'flex', id: 'flex_bbq', memberId: 'm2', name: '女B', done: false, deducted: null },
+                    m3: { kind: 'flex', id: 'flex_noodle', memberId: 'm3', name: '男A', done: false, manualUncheck: true, deducted: null },
+                  },
+                },
+              },
+            },
+          }),
+        },
+      });
+      try {
+        assert.equal(appPast.T.state.semiStock.semi_bbq_beef, 1);
+        assert.equal(appPast.T.state.semiStock.semi_beef_roll, 5); // m3 had manualUncheck!
+        assert.equal(appPast.T.state.calendar['2026-03-05'].dinner.byMember.m1.done, true);
+        assert.equal(appPast.T.state.calendar['2026-03-05'].dinner.byMember.m2.done, true);
+        assert.equal(appPast.T.state.calendar['2026-03-05'].dinner.byMember.m3.done, false);
+      } finally { appPast.close(); }
+    } finally { app.close(); }
+  });
+
+  it('transitions unified <-> split on checked meals accurately and supports split/unsplit in batch edit mode with partial lock', async () => {
+    const app = await loadApp({
+      today: '2026-03-04',
+      storage: {
+        meal_prep_pwa_v14: F.state({
+          semiStock: { semi_bbq_beef: 2, semi_beef_roll: 10, semi_boiled_lamb: 2 },
+          boxStock: { beef_braised: 2 },
+          calendar: {
+            '2026-03-04': {
+              cycleId: 'c1',
+              breakfast: {},
+              lunch: { kind: 'box', id: 'beef_braised', done: false, deducted: null },
+              dinner: null,
+            },
+            '2026-03-05': {
+              cycleId: 'c1',
+              breakfast: {},
+              lunch: { kind: 'flex', id: 'flex_hotpot', done: false, deducted: null },
+              dinner: null,
+            },
+          },
+        }),
+      },
+    });
+    try {
+      const { APP, T } = app;
+      // 03-04 lunch was auto-checked on load -> boxStock.beef_braised 2 -> 1
+      assert.equal(T.state.boxStock.beef_braised, 1);
+      assert.equal(T.state.calendar['2026-03-04'].lunch.done, true);
+
+      // Transition 1: checked unified box -> split (m1 noodle, m2 eatout, m3 skip)
+      // Restores 1 box (1 -> 2), consumes m1 (10 -> 9) & m2 (0)
+      APP.openCalMealModal('2026-03-04', 'lunch');
+      APP.setCalDraftMode('split');
+      APP.setCalDraftMemberMeal('m1', 'flex:flex_noodle');
+      APP.setCalDraftMemberMeal('m2', 'flex:flex_eatout');
+      APP.setCalDraftMemberMeal('m3', 'none:');
+      APP.saveCalMeal();
+      assert.equal(T.state.boxStock.beef_braised, 2);
+      assert.equal(T.state.semiStock.semi_beef_roll, 9);
+      assert.equal(T.state.calendar['2026-03-04'].lunch.kind, 'split');
+      assert.equal(T.state.calendar['2026-03-04'].lunch.byMember.m1.done, true);
+      assert.equal(T.state.calendar['2026-03-04'].lunch.byMember.m2.done, true);
+      assert.equal(T.state.calendar['2026-03-04'].lunch.byMember.m3, undefined);
+
+      // Uncheck m2 so 03-04 lunch is now partially checked (m1 done, m2 undone)
+      APP.toggleCalMemberMeal('2026-03-04', 'lunch', 'm2');
+      assert.equal(T.state.calendar['2026-03-04'].lunch.byMember.m2.done, false);
+
+      // Batch edit mode: locks m1 on 03-04 lunch, allows editing m2, and supports split/unsplit on 03-05 lunch
+      APP.startCalEdit();
+      APP.setCalEditMemberMeal('2026-03-04', 'lunch', 'm1', 'flex:flex_lamb'); // locked!
+      assert.equal(T.ui.calEdit.cal['2026-03-04'].lunch.byMember.m1.id, 'flex_noodle');
+      APP.setCalEditMemberMeal('2026-03-04', 'lunch', 'm2', 'flex:flex_lamb'); // allowed!
+      assert.equal(T.ui.calEdit.cal['2026-03-04'].lunch.byMember.m2.id, 'flex_lamb');
+
+      // Split 03-05 lunch (was unified flex_hotpot), customize m3 -> flex_eatout, then save
+      APP.splitCalEditSlot('2026-03-05', 'lunch');
+      assert.equal(T.ui.calEdit.cal['2026-03-05'].lunch.kind, 'split');
+      assert.equal(T.ui.calEdit.cal['2026-03-05'].lunch.byMember.m1.id, 'flex_hotpot');
+      APP.setCalEditMemberMeal('2026-03-05', 'lunch', 'm3', 'flex:flex_eatout');
+      APP.saveCalEdit();
+
+      // Verify saved state: m1 kept done=true & stock untouched, m2 updated to flex_lamb (done=false), 03-05 split saved
+      assert.equal(T.state.calendar['2026-03-04'].lunch.byMember.m1.done, true);
+      assert.equal(T.state.calendar['2026-03-04'].lunch.byMember.m1.id, 'flex_noodle');
+      assert.equal(T.state.calendar['2026-03-04'].lunch.byMember.m2.done, false);
+      assert.equal(T.state.calendar['2026-03-04'].lunch.byMember.m2.id, 'flex_lamb');
+      assert.equal(T.state.semiStock.semi_beef_roll, 9);
+      assert.equal(T.state.calendar['2026-03-05'].lunch.kind, 'split');
+      assert.equal(T.state.calendar['2026-03-05'].lunch.byMember.m3.id, 'flex_eatout');
+
+      // Transition 2: partially-checked split (m1 done, m2 undone) -> unified flex_eatout
+      // Must restore m1's 1 roll (9 -> 10) and leave unified slot unchecked!
+      APP.openCalMealModal('2026-03-04', 'lunch');
+      APP.setCalDraftMode('all');
+      APP.setCalDraftMeal('flex:flex_eatout');
+      APP.saveCalMeal();
+      assert.equal(T.state.semiStock.semi_beef_roll, 10);
+      assert.equal(T.state.calendar['2026-03-04'].lunch.kind, 'flex');
+      assert.equal(T.state.calendar['2026-03-04'].lunch.id, 'flex_eatout');
+      assert.equal(T.state.calendar['2026-03-04'].lunch.done, false);
+
+      // Batch edit unsplit: 03-05 lunch all set to flex_noodle -> unsplit collapses to unified flex_noodle
+      APP.startCalEdit();
+      APP.setCalEditMemberMeal('2026-03-05', 'lunch', 'm1', 'flex:flex_noodle');
+      APP.setCalEditMemberMeal('2026-03-05', 'lunch', 'm2', 'flex:flex_noodle');
+      APP.setCalEditMemberMeal('2026-03-05', 'lunch', 'm3', 'flex:flex_noodle');
+      APP.unsplitCalEditSlot('2026-03-05', 'lunch');
+      assert.equal(T.ui.calEdit.cal['2026-03-05'].lunch.kind, 'flex');
+      assert.equal(T.ui.calEdit.cal['2026-03-05'].lunch.id, 'flex_noodle');
+      APP.saveCalEdit();
+      assert.equal(T.state.calendar['2026-03-05'].lunch.kind, 'flex');
+      assert.equal(T.state.calendar['2026-03-05'].lunch.id, 'flex_noodle');
     } finally { app.close(); }
   });
 });

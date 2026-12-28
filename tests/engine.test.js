@@ -26,7 +26,7 @@ describe('calcCycle & getTabStatus engine', () => {
       assert.equal(d.rawRice, 3960);
       assert.equal(d.cookedRice, 8316);
       assert.equal(d.ricePots, 3);
-      assert.equal(d.estCost, 431.84);
+      assert.equal(d.estCost, 388.95);
 
       // Portion groups merge 女A & 女B
       const braised = d.selectedRecipes.find(r => r.id === 'beef_braised');
@@ -91,7 +91,7 @@ describe('calcCycle & getTabStatus engine', () => {
       assert.equal(d.totBox, 30);
       assert.equal(d.rawRice, 2200);
       assert.equal(d.ricePots, 2);
-      assert.equal(d.estCost, 235.88);
+      assert.equal(d.estCost, 188.5);
 
       // 3-veg split on chicken_curry
       const curry = d.selectedRecipes.find(r => r.id === 'chicken_curry');
@@ -295,6 +295,64 @@ describe('calcCycle & getTabStatus engine', () => {
       const orlCard1 = dScaled.cookPlan.find(x => x.id === 'chicken_orleans');
       assert.match(orlCard1.steps[0].d, /按 1650g 换算：烟熏红椒粉 24\.8g/);
       assert.match(orlCard1.steps[0].d, /盐 6\.6g/);
+    } finally { app.close(); }
+  });
+
+  it('excludes 7 untracked seasoning/flex items from stock, shopping, inventory & recipe buy list while keeping nutrition and cook scaling', async () => {
+    const untracked = ['taco_mix', 'teriyaki_sauce', 'curry_block', 'gochujang', 'kewpie_half', 'noodles', 'hotpot_base'];
+    const cAll = F.cycle({
+      sel: { beef_curry: 2, beef_teriyaki: 2, chicken_taco: 2, beef_bibimbap: 2, tuna_kewpie: 2 },
+      flex: { flex_bbq: 1, flex_hotpot: 1, flex_noodle: 1, flex_lamb: 0, flex_eatout: 0 },
+    });
+    const app = await loadApp({
+      today: '2026-03-02',
+      storage: { meal_prep_pwa_v14: F.state({ cycles: [cAll] }) },
+    });
+    try {
+      const { APP, T, text } = app;
+      const d = T.calcCycle(T.state.cycles[0]);
+
+      untracked.forEach(id => {
+        assert.equal(T.ITEMS[id].untracked, true, `${id} should be marked untracked`);
+        assert.equal(T.state.stock[id], undefined, `${id} should not exist in state.stock`);
+        assert.equal(T.state.prices[id], undefined, `${id} should not exist in state.prices`);
+        assert.equal(d.allRows.find(r => r.id === id), undefined, `${id} should not appear in shopping rows`);
+      });
+
+      // Inventory modal must not list any of the 7 untracked items
+      APP.openModal('inv');
+      const invHtml = text('modal-card');
+      assert.ok(!invHtml.includes('Taco 调味粉'));
+      assert.ok(!invHtml.includes('Daisho 日式烤肉酱'));
+      assert.ok(!invHtml.includes('中辛咖喱块'));
+      assert.ok(!invHtml.includes('韩式辣酱 (500g/盒)'));
+      assert.ok(!invHtml.includes('丘比半脂蛋黄酱'));
+      assert.ok(!invHtml.includes('方便面 (按包计)'));
+      assert.ok(!invHtml.includes('火锅/麻辣烫底料'));
+
+      // Recipe detail modal excludes untracked sauces from purchase list, keeps meat & cooking desc
+      APP.openModal('rec', 'chicken_taco');
+      const recHtml = text('modal-card');
+      assert.ok(recHtml.includes('去骨带皮鸡腿肉'));
+      assert.ok(!recHtml.includes('Taco 调味粉 (30g/包)'));
+      assert.ok(recHtml.includes('2 包 Taco 粉'));
+
+      // Nutrition STILL includes the 7 untracked seasonings/flex extras accurately!
+      const curry = d.selectedRecipes.find(r => r.id === 'beef_curry');
+      const bibim = d.selectedRecipes.find(r => r.id === 'beef_bibimbap');
+      const kewp = d.selectedRecipes.find(r => r.id === 'tuna_kewpie');
+      assert.ok(curry.groupDetails[0].na > 1200, 'curry sodium still includes S&B curry block');
+      assert.ok(bibim.groupDetails[0].na > 900, 'bibimbap sodium still includes gochujang + sauce');
+      assert.ok(kewp.groupDetails[0].f > 6, 'tuna_kewpie fat still includes kewpie_half');
+      const noodleMac = T.calcFlexMacrosForMember('flex_noodle', 3).mac;
+      assert.ok(noodleMac.kcal > 600 && noodleMac.na > 1300, 'flex_noodle macros still include instant noodles');
+      const hotpotMac = T.calcFlexMacrosForMember('flex_hotpot', 3).mac;
+      assert.ok(hotpotMac.na > 900, 'flex_hotpot macros still include hotpot_base');
+
+      // Cooking seasoning scaling still works for teriyaki & curry/taco
+      assert.ok(d.bt && d.bt.mMl > 0 && d.bt.gMax > 0);
+      const curryCard = d.cookPlan.find(x => x.id === 'beef_curry');
+      assert.match(curryCard.steps[0].d, /S&B中辛咖喱块 144g/);
     } finally { app.close(); }
   });
 });

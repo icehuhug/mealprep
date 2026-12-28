@@ -66,11 +66,11 @@ describe('state initialization & legacy migration', () => {
       const storedRaw = app.window.localStorage.getItem(T.STORAGE_KEY);
       assert.ok(!storedRaw.includes('ghp_legacy_token'));
 
-      // Stock mapped, prices reset to defaults on fromOld migration
+      // Stock mapped (tracked items kept, untracked seasonings skipped), prices reset to defaults on fromOld migration
       assert.equal(T.state.stock.beef, 800);
       assert.equal(T.state.stock.chicken_thigh, 500);
-      assert.equal(T.state.stock.teriyaki_sauce, 200);
-      assert.equal(T.state.stock.kewpie_half, 100);
+      assert.equal(T.state.stock.teriyaki_sauce, undefined);
+      assert.equal(T.state.stock.kewpie_half, undefined);
       assert.equal(T.state.prices.beef, T.ITEMS.beef.price);
       assert.deepEqual(plain(T.state.semiStock), { semi_bbq_beef: 3, semi_beef_roll: 2, semi_boiled_lamb: 0 });
 
@@ -88,7 +88,7 @@ describe('state initialization & legacy migration', () => {
       assert.equal(c.days, 7);
       assert.deepEqual(c.sel, { beef_braised: 3 });
       assert.deepEqual(c.vegMap.beef_braised, ['veg_med', 'veg_beans']);
-      assert.deepEqual(c.bought.teriyaki_sauce, { qty: 1150, cost: 13, mode: 'pack' });
+      assert.equal(c.bought.teriyaki_sauce, undefined);
       assert.equal(c.flex.flex_eatout, 2);
       assert.equal(c.flex.flex_bbq, 1);
       assert.equal(c.vegOffsetKg, 0.5);
