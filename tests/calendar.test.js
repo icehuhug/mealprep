@@ -1289,4 +1289,120 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       assert.equal(T.state.calendar['2026-03-05'].lunch.id, 'flex_noodle');
     } finally { app.close(); }
   });
+
+  it('surfaces unified leftover (stock - scheduled unchecked) for boxes (5 made, 4 scheduled -> 1 carry-over), BBQ, hotpot, noodles & yogurt across all tabs', async () => {
+    // Today is 03-09. Current calendar has unchecked meals from 03-10 to 03-13:
+    // - 4 beef_braised boxes (freezer has 5 -> 1 leftover!)
+    // - 1 flex_bbq (freezer has 2 -> 1 left), 1 flex_hotpot (3 rolls) + 1 split noodle (1 roll) = 4 rolls (freezer has 6 -> 2 left)
+    // - 2 yogurt breakfasts (400g yogurt; freezer has 2000g -> 1600g left)
+    const app = await loadApp({
+      today: '2026-03-09',
+      storage: {
+        meal_prep_pwa_v14: F.state({
+          stock: { ...F.state().stock, beef: 0, yogurt: 2000 },
+          semiStock: { semi_bbq_beef: 2, semi_beef_roll: 6, semi_boiled_lamb: 0 },
+          boxStock: { beef_braised: 5 },
+          calendar: {
+            '2026-03-10': {
+              cycleId: 'c_old',
+              breakfast: { m1: { kind: 'yogurt', memberId: 'm1', name: '女A', done: false, deducted: null } },
+              lunch: { kind: 'box', id: 'beef_braised', done: false, deducted: null },
+              dinner: { kind: 'flex', id: 'flex_bbq', done: false, deducted: null },
+            },
+            '2026-03-11': {
+              cycleId: 'c_old',
+              breakfast: { m2: { kind: 'yogurt', memberId: 'm2', name: '女B', done: false, deducted: null } },
+              lunch: { kind: 'box', id: 'beef_braised', done: false, deducted: null },
+              dinner: { kind: 'flex', id: 'flex_hotpot', done: false, deducted: null },
+            },
+            '2026-03-12': {
+              cycleId: 'c_old',
+              breakfast: {},
+              lunch: { kind: 'box', id: 'beef_braised', done: false, deducted: null },
+              dinner: {
+                kind: 'split',
+                byMember: { m1: { kind: 'flex', id: 'flex_noodle', memberId: 'm1', name: '女A', done: false, deducted: null } },
+              },
+            },
+            '2026-03-13': {
+              cycleId: 'c_old',
+              breakfast: {},
+              lunch: { kind: 'box', id: 'beef_braised', done: false, deducted: null },
+              dinner: null,
+            },
+          },
+          cycles: [F.cycle({ id: 'c_old', start: '2026-03-02', end: '2026-03-13', archived: true })],
+        }),
+      },
+    });
+    try {
+      const { APP, T, text, $ } = app;
+
+      // 1. Calendar header shows 5 in freezer, 4 scheduled, 1 unscheduled leftover!
+      const calTxt = text();
+      assert.ok(calTxt.includes('已排待吃 4 · 未排结余 1'), calTxt);
+      assert.ok(calTxt.includes('×5顿·余1'), calTxt);
+
+      // 2. Inventory modal shows scheduled pending & projected remaining for boxes, semi-stock & yogurt
+      APP.openModal('inv');
+      const invTxt = text('modal-card');
+      assert.ok(invTxt.includes('正库存 5 顿 · 已排待吃 4 · 未排结余 1'));
+      assert.ok(invTxt.includes('已排待吃 −1份 · 预计余 1份')); // semi_bbq_beef: 2 - 1 = 1
+      assert.ok(invTxt.includes('已排待吃 −4份 · 预计余 2份')); // semi_beef_roll: 6 - 4 = 2
+      assert.ok(invTxt.includes('已排待吃 −400g · 预计余 1600g')); // yogurt: 2000 - 400 = 1600
+      APP.closeModal();
+
+      // 3. New Cycle modal auto-defaults start to 2026-03-14 (day after calendar ends!) & detects exact 1 leftover box!
+      APP.openModal('new');
+      assert.equal($('ns-a').value, '2026-03-14');
+      assert.equal($('ns-b').value, '2026-03-27');
+      const newTxt = text('modal-card');
+      assert.ok(newTxt.includes('预计期初还有 1 顿盒饭结余（现库 5 顿 − 周期前已排未核销 4 顿'));
+      assert.ok(newTxt.includes('卤牛肉 ×1顿'));
+
+      APP.createNewCycle();
+      const nc = T.state.cycles[0];
+      assert.equal(nc.start, '2026-03-14');
+      assert.deepEqual(plain(nc.carryBoxes), { beef_braised: 1 });
+
+      // 4. Menu tab shows projected semi-stock leftovers (现库 − 周期前待吃) AND carry-over card
+      APP.adjFlex('flex_bbq', 2); // needs 2 bbq, baseHave=1 (2-1) -> top-up 1 (500g beef)
+      APP.adjFlex('flex_hotpot', 2); // needs 6 rolls, baseHave=2 (6-4) -> top-up 4 (400g beef)
+      const menuTxt = text();
+      assert.ok(menuTxt.includes('已计入冰箱结余盒饭 (1顿'));
+      assert.ok(menuTxt.includes('预计期初 1份（现2−周期前待吃1）'));
+      assert.ok(menuTxt.includes('预计期初 2份（现6−周期前待吃4）'));
+
+      // Clearing carryBoxes triggers live recommendation banner on Menu tab, and applyCarryBoxes restores it!
+      APP.clearCarryBoxes();
+      assert.deepEqual(plain(nc.carryBoxes), {});
+      assert.ok(text().includes('检测到冰箱预计结余 1 顿盒饭（现库5−周期前待吃4）'));
+      APP.applyCarryBoxes();
+      assert.deepEqual(plain(nc.carryBoxes), { beef_braised: 1 });
+
+      // 5. Shop tab explicitly displays semi-finished feedback (烤肉片 & 牛肉卷) feeding into raw beef need (900g)!
+      APP.setTab('shop');
+      const d = T.calcCycle(nc);
+      const beefRow = d.allRows.find(r => r.id === 'beef');
+      assert.equal(beefRow.need, 900); // 1 bbq (500g) + 4 rolls (400g)
+      const shopTxt = text();
+      assert.ok(shopTxt.includes('烤肉牛肉片需2·期初1(现2−待吃1)→补1份'), shopTxt);
+      assert.ok(shopTxt.includes('牛肉卷需6·期初2(现6−待吃4)→补4份'), shopTxt);
+
+      // 6. Pack tab uses have - pendingSemi (NOT raw have!) for semi-finished shortage!
+      APP.setTab('pack');
+      const packTxt = text();
+      assert.ok(packTxt.includes('预计可用1份(现2−待吃1) · 缺1份'), packTxt);
+      assert.ok(packTxt.includes('预计可用2份(现6−待吃4) · 缺4份'), packTxt);
+
+      // 7. If user sets start date overlapping existing calendar (03-10), warning banner & 1-click shift fix it!
+      nc.start = '2026-03-10'; nc.end = '2026-03-23';
+      APP.setTab('menu');
+      assert.ok(text().includes('与未核销日历重叠（排至 2026-03-13）'));
+      APP.shiftCycleAfterCal(nc.id, '2026-03-14');
+      assert.equal(nc.start, '2026-03-14');
+      assert.equal(nc.end, '2026-03-27');
+      assert.ok(!text().includes('与未核销日历重叠'));
+    } finally { app.close(); }
+  });
 });

@@ -588,7 +588,7 @@ function calcCycle(c) {
     const req = semiReq[sk], have = state.semiStock[sk] || 0, pendingSemi = num(pendB.semiStock[sk]);
     const prod = semiBeefRec ? num(sk === 'semi_bbq_beef' ? semiBeefRec.bbq : sk === 'semi_beef_roll' ? semiBeefRec.rolls : 0) : 0;
     const baseHave = c.archived ? have : have - prod - pendingSemi, add = max(0, req - baseHave), addG = add * sp.rawGramsPerUnit;
-    if (req > 0) semiPlan.push({ id: sk, name: sp.name, unit: sp.unit, req, have, baseHave, pendingSemi, add, addG });
+    if (req > 0 || add > 0) semiPlan.push({ id: sk, name: sp.name, unit: sp.unit, req, have, baseHave, pendingSemi, add, addG });
     if (sk === 'semi_bbq_beef') addBbq = add; else if (sk === 'semi_beef_roll') addRoll = add;
     sp.rawItem === 'beef' ? (addBeef += addG) : (addLamb += addG);
     consumed[sp.rawItem] += req * sp.rawGramsPerUnit;
@@ -629,7 +629,9 @@ function calcCycle(c) {
     const est = shortfall > 0 ? +((!it.isWeighed ? suggestPacks * up : (shortfall / 1e3) * up).toFixed(2)) : 0;
     const bsT = baseStock < 0 ? `(${baseStock}g)` : `${baseStock}g`;
     const formula = id === 'beef' && addBeef > 0 ? `盒饭${boxBeef}g + 半成品补货${addBeef}g − 原库存${bsT} = 建议买${shortfall}g` : id === 'lamb' && addLamb > 0 ? `盒饭${boxLamb}g + 白灼羊肉补货${addLamb}g − 原库存${bsT} = 建议买${shortfall}g` : '';
-    const row = { ...it, id, need: nd, archiveNeed, cookDeducted, pendingPre, curStock, baseStock, shortfall, suggestPacks, up, est, formula, rec };
+    const relSemi = id === 'beef' || id === 'lamb' ? semiPlan.filter(x => SEMI_ITEMS[x.id].rawItem === id) : [];
+    const semiNote = relSemi.length ? '半成品：' + relSemi.map(x => `${x.name.split(' ')[0]}需${x.req}·期初${x.baseHave}${x.pendingSemi > 0 ? `(现${x.have}−待吃${x.pendingSemi})` : ''}${x.add > 0 ? `→补${x.add}${x.unit}` : '(充足)'}`).join('；') : '';
+    const row = { ...it, id, need: nd, archiveNeed, cookDeducted, pendingPre, curStock, baseStock, shortfall, suggestPacks, up, est, formula, semiNote, rec };
     allRows.push(row);
     if (shortfall > 0 || rec) { needToBuyList.push(row); estCost += est; if (rec) { boughtCnt++; boughtPaid += num(rec.cost); } } else enoughList.push(row);
   });
@@ -694,7 +696,7 @@ function calcCycle(c) {
   });
   vegCands.sort((a, b) => b.unlockNames.length - a.unlockNames.length || b.readyNeedNames.length - a.readyNeedNames.length || b.anyNeedNames.length - a.anyNeedNames.length);
 
-  return { mem, yEaters, yGroups: vals(yGrp), selectedRecipes, redM: redM + carryRedM, whiteM: whiteM + carryWhiteM, newRedM: redM, newWhiteM: whiteM, carryRedM, carryWhiteM, carryBoxTotal, carryList, newBoxMeals, boxMealsTotal, flexMealsTotal, totalPlannedMeals, homeMeals, cycleTargetTotal, totBox: newBoxMeals * mem.length, gap: cycleTargetTotal - totalPlannedMeals, cookedRice, rawRice, ricePots, semiPlan, semiBeefSug, needToBuyList, enoughList, allRows, estCost: +estCost.toFixed(2), boughtCnt, boughtPaid: +boughtPaid.toFixed(2), consumedCost: consumedCostRnd, avgHomeMeal: homeMeals > 0 ? +(consumedCostRnd / homeMeals).toFixed(2) : 0, vegS, bt, cookPlan, cookSteps, packStatus: { cookedRiceDoneG, packedRiceG, remCookedRiceG, seasonedVegG, packedVegG, remVegG, readyIds, vegTip: vegCands[0] || null } };
+  return { mem, yEaters, yGroups: vals(yGrp), selectedRecipes, redM: redM + carryRedM, whiteM: whiteM + carryWhiteM, newRedM: redM, newWhiteM: whiteM, carryRedM, carryWhiteM, carryBoxTotal, carryList, newBoxMeals, boxMealsTotal, flexMealsTotal, totalPlannedMeals, homeMeals, cycleTargetTotal, totBox: newBoxMeals * mem.length, gap: cycleTargetTotal - totalPlannedMeals, cookedRice, rawRice, ricePots, semiPlan, semiBeefSug, pendSemi: pendB.semiStock, needToBuyList, enoughList, allRows, estCost: +estCost.toFixed(2), boughtCnt, boughtPaid: +boughtPaid.toFixed(2), consumedCost: consumedCostRnd, avgHomeMeal: homeMeals > 0 ? +(consumedCostRnd / homeMeals).toFixed(2) : 0, vegS, bt, cookPlan, cookSteps, packStatus: { cookedRiceDoneG, packedRiceG, remCookedRiceG, seasonedVegG, packedVegG, remVegG, readyIds, vegTip: vegCands[0] || null } };
 }
 
 function getTabStatus(c, d) {
@@ -718,21 +720,32 @@ const isSlotLocked = s => !!(s && (s.done || (s.kind === 'split' && vals(s.byMem
 const mkSlot = (kind, ex = {}) => ({ kind, ...ex, done: false, deducted: null });
 function getPendingCalConsumption(beforeISO, exCid) {
   const out = { stock: {}, semiStock: {}, boxStock: {} };
-  if (!state?.calendar || !beforeISO) return out;
+  if (!state?.calendar) return out;
   each(state.calendar, (iso, day) => {
-    if (iso >= beforeISO || !day || (exCid && day.cycleId === exCid)) return;
+    if ((beforeISO && iso >= beforeISO) || !day || (exCid && day.cycleId === exCid)) return;
     dayEntries(day).forEach(e => { if (e && !e.done) { const req = slotStockReq(e); ['stock', 'semiStock', 'boxStock'].forEach(t => each(req[t], (k, v) => { out[t][k] = (out[t][k] || 0) + v; })); } });
   });
   return out;
 }
-function getBoxStockSummary(beforeISO) {
+function defaultNextCycleStart() {
+  const today = todayISO(0), ds = keys(state?.calendar || {}).sort(), last = ds.length ? ds[ds.length - 1] : '';
+  return last && last >= today ? addDaysISO(last, 1) : today;
+}
+function getOverlapCalLast(c) {
+  if (!c || c.archived || !state?.calendar) return null;
+  const ds = keys(state.calendar).filter(iso => iso >= c.start && state.calendar[iso]?.cycleId !== c.id && dayEntries(state.calendar[iso]).some(e => e && !e.done)).sort();
+  return ds.length ? ds[ds.length - 1] : null;
+}
+function getBoxStockSummary(beforeISO, exCid) {
   reconcileBoxes();
-  const pend = beforeISO ? getPendingCalConsumption(beforeISO).boxStock : {}, items = []; let total = 0, red = 0, white = 0;
+  const pend = beforeISO !== undefined ? getPendingCalConsumption(beforeISO, exCid).boxStock : {}, items = [];
+  let total = 0, red = 0, white = 0, rawTotal = 0, pendingTotal = 0;
   RECIPES.forEach(r => {
-    const cnt = max(0, rnd(state.boxStock?.[r.id]) - num(pend[r.id]));
-    if (cnt > 0) { const bs = (state.boxBatches || []).filter(b => b.rid === r.id && b.cnt > 0); items.push({ id: r.id, recipe: r, cnt, batchCnt: bs.length, batches: bs }); total += cnt; r.type === 'red' ? (red += cnt) : (white += cnt); }
+    const raw = max(0, rnd(state.boxStock?.[r.id])), p = max(0, rnd(pend[r.id])), cnt = max(0, raw - p);
+    rawTotal += raw; pendingTotal += p;
+    if (cnt > 0) { const bs = (state.boxBatches || []).filter(b => b.rid === r.id && b.cnt > 0); items.push({ id: r.id, recipe: r, cnt, raw, pend: p, batchCnt: bs.length, batches: bs }); total += cnt; r.type === 'red' ? (red += cnt) : (white += cnt); }
   });
-  return { total, red, white, items };
+  return { total, red, white, rawTotal, pendingTotal, items };
 }
 function getDefaultFlexSlots(start, end) {
   const out = []; dateRangeISOs(start, end).forEach(iso => { const d = isoDow(iso); if (d === 6 || d === 0) out.push(iso + ':lunch', iso + ':dinner'); else if (d === 1) out.push(iso + ':lunch'); }); return out;
@@ -996,10 +1009,11 @@ function renderCalendar() {
     }).join('');
     return CD(RW(FL(`<b style="font-size:13.5px">📅 ${fmtDayLabel(iso)}</b>${isT ? T('g', '今天') : isP ? T('w', '已过') : ''}`) + T(tot && dnC === tot ? 'g' : 'w', `${dnC}/${tot} 已核销`), 'mb6') + D('cal-slot', `<span class="cal-lbl" style="padding-top:4px">早</span>${D('f1', bfH, 'style="display:flex;flex-direction:column;gap:5px"')}`, 'style="align-items:flex-start"') + mH + renderDayNutrHtml(iso, day, true), `cal-day ${isT ? 'today' : isP ? 'past' : ''}`, `id="cal-day-${iso}"`);
   };
-  const chips = bs.items.length ? FL(bs.items.map(x => T(x.recipe.type === 'red' ? 'r' : 'w', `${x.recipe.emoji}${x.recipe.name} ×${x.cnt}顿${x.batchCnt > 1 ? `(${x.batchCnt}批)` : ''}`)).join(''), 'mt6') : SM('当前冰箱无成品盒饭库存', 'mt4');
+  const pendAll = getPendingCalConsumption(null), bsLeft = getBoxStockSummary(null), schedBox = RECIPES.reduce((s, r) => s + num(pendAll.boxStock[r.id]), 0);
+  const chips = bs.items.length ? FL(bs.items.map(x => { const pc = num(pendAll.boxStock[x.id]), rc = max(0, x.cnt - pc); return T(x.recipe.type === 'red' ? 'r' : 'w', `${x.recipe.emoji}${x.recipe.name} ×${x.cnt}顿${x.batchCnt > 1 ? `(${x.batchCnt}批)` : ''}${pc > 0 ? `·余${rc}` : ''}`); }).join(''), 'mt6') : SM('当前冰箱无成品盒饭库存', 'mt4');
   if (!allD.length) return CD(D('b f14', `🍱 成品盒饭库存 (${bs.total}顿 · 红${bs.red}:白${bs.white})`) + chips, 'soft') + CD(D('b f15', '📅 还没有每日餐单日历') + SM('在「📋 备餐周期」完成备餐并归档后，将自动按红白肉错开与周末自由餐生成每日餐单，并在打勾时自动核销库存。', 'mt6') + B('mt8', "setHomeTab('cycles')", '前往「📋 备餐周期」→'), 'tc', 'style="padding:24px 16px"');
   const showP = ui.showPastCal || !curD.length;
-  return CD(RW(D('', D('b f14', `🍱 盒饭库存：${bs.total} 顿 (红${bs.red}:白${bs.white})`) + SM('打勾即核销盒饭/酸奶/灵活餐库存；每晚 23:00 自动核销次日及更早未勾三餐。', 'mt4')) + B('xs', 'startCalEdit()', '✏️ 调整排期')) + chips, 'soft')
+  return CD(RW(D('', D('b f14', `🍱 盒饭库存：${bs.total} 顿 (红${bs.red}:白${bs.white})${schedBox > 0 ? ` · 已排待吃 ${schedBox} · 未排结余 ${bsLeft.total}` : ''}`) + SM('打勾即核销盒饭/酸奶/灵活餐库存；每晚 23:00 自动核销次日及更早未勾三餐。', 'mt4')) + B('xs', 'startCalEdit()', '✏️ 调整排期')) + chips, 'soft')
     + (pastD.length ? SC(`📜 历史日期 (${pastD.length}天 · 可点击单餐修改)`, curD.length ? BG('togglePastCal()', showP ? '收起' : '展开') : '') + (showP ? pastD.map(rDay).join('') : '') : '')
     + (curD.length ? SC(`📆 今日与后续排餐 (${curD.length}天)`) + curD.map(rDay).join('') : '');
 }
@@ -1024,24 +1038,42 @@ function renderMenu(c, d, st) {
     return CD(RW(D('f1 ptr', FL(`<b style="font-size:13.5px">${r.emoji} ${r.name}</b>${REDT(r)}${r.badge ? T('a', r.badge) : ''}`) + SM(`${r.short}${cnt > 0 ? ' · 配：' + vegs.map(v => VEG_SHORT[v]).join('+') : ''}`, 'mt4'), `onclick="APP.openModal('rec','${r.id}')"`) + STP(cnt, `adjRec('${r.id}',-1)`, `adjRec('${r.id}',1)`, dis, dis || !cnt ? 'disabled' : ''))
       + (cnt > 0 ? D('veg-bar', FL(`<span class="sm">配菜：</span>${VEG_KEYS.map(vk => C(vegs.includes(vk), `toggleVeg('${r.id}','${vk}')`, VEG_SHORT[vk], dis)).join('')}`) + (!ro ? BG(`randVeg('${r.id}')`, '🎲 换菜') : '')) + (sr ? D('mt6', sr.groupDetails.map(g => SM(`<b class="ct">${esc(g.names.join('、'))}</b>：<b>${g.kcal}kcal</b> · 蛋白${g.p}g · 脂肪${g.f}g · 碳水${g.c}g · 钠${g.na}mg`, 'cp', 'style="line-height:1.55"')).join(''), 'style="padding-top:5px;border-top:1px dashed var(--bd)"') : '') : ''), '', `style="${cnt ? 'border-color:var(--p);background:#f9fcf9;' : ''}padding:10px 11px"`);
   };
-  return CD(RW(D('b f13', `共 ${d.cycleTargetTotal} 顿正餐：已排 ${d.totalPlannedMeals}/${d.cycleTargetTotal} 顿`) + T(st.menuDone ? 'g' : 'a', st.menuDone ? '✓ 已选满' : d.gap > 0 ? `还差 ${d.gap} 顿` : `超排 ${Math.abs(d.gap)} 顿`)) + SM(`盒饭 ${d.boxMealsTotal} 顿 (红${d.redM}:白${d.whiteM}${d.carryBoxTotal > 0 ? `，含结余${d.carryBoxTotal}顿` : ''}) + 灵活餐 ${d.flexMealsTotal} 顿`, 'mt4') + (!ro ? FL(B('xs', 'randMenu()', '🎲 换搭配') + BS('randAllVeg()', '🎲 随机换蔬菜') + BG('clearSel()', '清空'), 'mt8') : ''), st.menuDone ? 'green' : 'soft')
-    + (d.carryBoxTotal > 0 ? CD(RW(`<b class="f12 cab">🍱 已计入冰箱结余盒饭 (${d.carryBoxTotal}顿 · 红${d.carryRedM}:白${d.carryWhiteM})</b>${!ro ? BG('clearCarryBoxes()', '不计入结余') : ''}`) + FL(d.carryList.map(x => T(x.type === 'red' ? 'r' : 'w', `${x.emoji} ${x.name} ×${x.cnt}顿`)).join(''), 'mt6') + SM('结余盒饭无需采购/烹饪/分装，换搭配时自动补齐红白肉比例。', 'mt4 cad'), 'amber') : '')
+  const ovLast = getOverlapCalLast(c), ovNext = ovLast ? addDaysISO(ovLast, 1) : '';
+  const ovBanner = ovLast ? CD(RW(D('f1', D('b f12 cr', `⚠️ 周期起始日 (${c.start}) 与未核销日历重叠（排至 ${ovLast}）`) + SM(`期前待吃余量仅扣减 ${c.start} 之前的餐次；建议将本期顺延至 ${ovNext} 开始。`, 'mt4')) + B('xs amber sh0', `shiftCycleAfterCal('${esc(c.id)}','${ovNext}')`, `📅 改至${ovNext.slice(5)}`), '', 'style="gap:8px"'), 'err') : '';
+  const availCarry = ro ? null : getBoxStockSummary(c.start, c.id);
+  const sigM = obj => keys(obj).filter(k => num(obj[k]) > 0).sort().map(k => `${k}:${num(obj[k])}`).join(',');
+  const carryDiff = !ro && sigM(fromEnt((availCarry?.items || []).map(x => [x.id, x.cnt]))) !== sigM(c.carryBoxes || {});
+  const carryCard = d.carryBoxTotal > 0
+    ? CD(RW(`<b class="f12 cab">🍱 已计入冰箱结余盒饭 (${d.carryBoxTotal}顿 · 红${d.carryRedM}:白${d.carryWhiteM})</b>` + (!ro ? FL((carryDiff && availCarry.total > 0 ? BS('applyCarryBoxes()', `🔄 同步(${availCarry.total}顿)`) : '') + BG('clearCarryBoxes()', '不计入结余')) : '')) + FL(d.carryList.map(x => T(x.type === 'red' ? 'r' : 'w', `${x.emoji} ${x.name} ×${x.cnt}顿`)).join(''), 'mt6') + SM(carryDiff ? (availCarry.total > 0 ? `⚠️ 日历/库存变动后，期初预计结余已变为 ${availCarry.total} 顿（现库${availCarry.rawTotal}−周期前待吃${availCarry.pendingTotal}），可点上方同步。` : '⚠️ 现库盒饭已全排入周期前日历，期初暂无结余，建议点「不计入结余」。') : '结余盒饭无需采购/烹饪/分装，换搭配时自动补齐红白肉比例。', 'mt4 cad'), 'amber')
+    : (!ro && availCarry?.total > 0 ? CD(RW(D('f1', D('b f12 cab', `🍱 检测到冰箱预计结余 ${availCarry.total} 顿盒饭${availCarry.pendingTotal > 0 ? `（现库${availCarry.rawTotal}−周期前待吃${availCarry.pendingTotal}）` : ''} · 红${availCarry.red}:白${availCarry.white}`)) + B('xs amber sh0', 'applyCarryBoxes()', '✨ 计入本期计划'), '', 'style="gap:8px"') + FL(availCarry.items.map(x => T(x.recipe.type === 'red' ? 'r' : 'w', `${x.recipe.emoji} ${x.recipe.name} ×${x.cnt}顿`)).join(''), 'mt6') + SM('计入后自动顺延到本期日历并免重复采购/烹饪，点「换搭配」会自动补齐剩余红白肉。', 'mt4 cad'), 'amber') : '');
+  const semiTxt = f => {
+    if (!f.semi) return '';
+    const sp = SEMI_ITEMS[f.semi], have = state.semiStock[f.semi] || 0, ps = ro ? 0 : num(d.pendSemi?.[f.semi]), base = have - ps;
+    return ps > 0 ? ` · 预计期初 ${base}${sp.unit}（现${have}−周期前待吃${ps}）` : ` · 现库存 ${have}${sp.unit}`;
+  };
+  return ovBanner + CD(RW(D('b f13', `共 ${d.cycleTargetTotal} 顿正餐：已排 ${d.totalPlannedMeals}/${d.cycleTargetTotal} 顿`) + T(st.menuDone ? 'g' : 'a', st.menuDone ? '✓ 已选满' : d.gap > 0 ? `还差 ${d.gap} 顿` : `超排 ${Math.abs(d.gap)} 顿`)) + SM(`盒饭 ${d.boxMealsTotal} 顿 (红${d.redM}:白${d.whiteM}${d.carryBoxTotal > 0 ? `，含结余${d.carryBoxTotal}顿` : ''}) + 灵活餐 ${d.flexMealsTotal} 顿`, 'mt4') + (!ro ? FL(B('xs', 'randMenu()', '🎲 换搭配') + BS('randAllVeg()', '🎲 随机换蔬菜') + BG('clearSel()', '清空'), 'mt8') : ''), st.menuDone ? 'green' : 'soft')
+    + carryCard
     + SC(`🥩 肉菜菜单 (${RECIPES.length}道 · 点击看详情)`, `<span class="sm">${RECIPES.filter(r => r.type === 'red').length}红肉 / ${RECIPES.filter(r => r.type === 'white').length}白肉</span>`) + RECIPES.map(rCard).join('')
     + SC('🔥 空白餐 / 周末灵活餐安排', d.gap > 0 && !ro ? B('xs amber', 'fillGap()', `✨ 一键填满缺口(${d.gap}顿)`) : T('a', `已排 ${d.flexMealsTotal} 顿`))
-    + CD(FLEX_TYPES.map(f => RW(D('f1', D('b f12', f.name) + SM(`${f.desc}${f.semi ? ` · 现库存 ${state.semiStock[f.semi]}${SEMI_ITEMS[f.semi].unit}` : ''}`)) + STP(c.flex?.[f.id] || 0, `adjFlex('${f.id}',-1)`, `adjFlex('${f.id}',1)`, dis), '', 'style="padding:7px 0;border-bottom:1px dashed var(--ad)"')).join(''), 'amber')
+    + CD(FLEX_TYPES.map(f => RW(D('f1', D('b f12', f.name) + SM(`${f.desc}${semiTxt(f)}`)) + STP(c.flex?.[f.id] || 0, `adjFlex('${f.id}',-1)`, `adjFlex('${f.id}',1)`, dis), '', 'style="padding:7px 0;border-bottom:1px dashed var(--ad)"')).join(''), 'amber')
     + CD(D('', D('b f13', `🥣 每日酸奶碗早餐天数 (${d.yEaters.length}人吃)`) + SM('自动计入采购与营养', 'mt4')) + FL(BG("openModal('mem')", '👥 调每人配方') + STP(c.yogurtDays, 'adjYogurtDays(-1)', 'adjYogurtDays(1)', dis)), 'soft row mt8')
     + B('full mt8', "setTab('shop')", '确认方案并进入采购 →', 'style="padding:12px"');
 }
 
 function renderShop(c, d, st) {
+  const ovLast = getOverlapCalLast(c), ovNext = ovLast ? addDaysISO(ovLast, 1) : '';
+  const ovBanner = ovLast ? CD(RW(D('f1', D('b f12 cr', `⚠️ 周期起始日 (${c.start}) 与未核销日历重叠（排至 ${ovLast}）`) + SM(`期前待吃余量仅扣减 ${c.start} 之前的餐次；建议顺延至 ${ovNext} 开始。`, 'mt4')) + B('xs amber sh0', `shiftCycleAfterCal('${esc(c.id)}','${ovNext}')`, `📅 改至${ovNext.slice(5)}`), '', 'style="gap:8px"'), 'err') : '';
   const row = (i, en) => {
     const rec = i.rec, ok = !!rec, sp = ok ? num(rec.cost) : i.est, sug = !i.isWeighed && i.packSize > 1 ? ` (${i.suggestPacks}${i.packUnit})` : i.isWeighed ? ` (${(i.shortfall / 1e3).toFixed(2)}kg)` : '';
     const sub = en ? `需 ${i.need}${i.unit} · 预计期初库存 ${i.baseStock}${i.unit}${i.pendingPre > 0 ? `（现${i.curStock}−周期前待吃${i.pendingPre}）` : ''}（充足，点此可额外囤货）` : `需 ${i.need}${i.unit} · 预计期初库存 ${i.baseStock}${i.unit}${i.pendingPre > 0 ? `（周期前待吃−${i.pendingPre}）` : ''} → <b>建议买 ${i.shortfall}${i.unit}${sug}</b>`;
-    return `<button type="button" class="shop-row-btn ${ok ? 'bought' : en ? 'enough' : ''}" onclick="APP.openBuyModal('${i.id}')">${RW(FL(`<span class="chk-box${ok ? ' on' : ''}">${ok ? '✓' : ''}</span>` + D('f1', D(`b${ok ? ' strike' : ''}`, i.name) + SM(sub, 'mt4') + (i.formula ? SM(`📐 ${i.formula}`, 'mt4 cp') : '') + (ok ? D('mt6', T('g', `✅ 已购入库 ${rec.qty}${i.unit} · 实付 $${num(rec.cost).toFixed(2)} · 现库存 ${i.curStock}${i.unit}`)) : '')), 'f1 nw', 'style="align-items:flex-start;gap:10px"') + D('tr sh0', D(`b ${ok ? 'ca' : 'cp'}`, `$${sp.toFixed(2)}`) + SM(`参考$${i.up}/${i.packUnit}`)), '', 'style="align-items:flex-start"')}</button>`;
+    return `<button type="button" class="shop-row-btn ${ok ? 'bought' : en ? 'enough' : ''}" onclick="APP.openBuyModal('${i.id}')">${RW(FL(`<span class="chk-box${ok ? ' on' : ''}">${ok ? '✓' : ''}</span>` + D('f1', D(`b${ok ? ' strike' : ''}`, i.name) + SM(sub, 'mt4') + (i.formula ? SM(`📐 ${i.formula}`, 'mt4 cp') : '') + (i.semiNote ? SM(`🧊 ${i.semiNote}`, 'mt4 ca') : '') + (ok ? D('mt6', T('g', `✅ 已购入库 ${rec.qty}${i.unit} · 实付 $${num(rec.cost).toFixed(2)} · 现库存 ${i.curStock}${i.unit}`)) : '')), 'f1 nw', 'style="align-items:flex-start;gap:10px"') + D('tr sh0', D(`b ${ok ? 'ca' : 'cp'}`, `$${sp.toFixed(2)}`) + SM(`参考$${i.up}/${i.packUnit}`)), '', 'style="align-items:flex-start"')}</button>`;
   };
-  return CD(D('g3', ST(`$${d.estCost.toFixed(2)}`, '预计总支出') + ST(`$${d.boughtPaid.toFixed(2)}`, '已勾实付总计', 'ca') + ST(`${d.boughtCnt}/${d.needToBuyList.length}`, '已购进度')) + SM('💡 点击打钩即实时入库（取消勾选自动回退）；归档时自动扣减本期全部消耗。', 'mt8 cp'), st.shopDone ? 'green' : 'soft')
-    + (!d.allRows.length ? CD('请先在「🥘 选菜」页选择菜谱', 'mu tc', 'style="padding:22px"') : '')
+  const extraSemi = d.semiPlan.filter(x => !byId(d.allRows, SEMI_ITEMS[x.id].rawItem));
+  const semiInfoCard = extraSemi.length ? CD(D('b f12 cab', '🧊 周末半成品库存已覆盖本期需求（无需补购生肉）') + extraSemi.map(x => SM(`${x.name}：需${x.req}${x.unit} · 期初${x.baseHave}${x.unit}${x.pendingSemi > 0 ? `（现${x.have}−周期前待吃${x.pendingSemi}）` : ''}`, 'mt4 cad')).join(''), 'amber') : '';
+  return ovBanner + CD(D('g3', ST(`$${d.estCost.toFixed(2)}`, '预计总支出') + ST(`$${d.boughtPaid.toFixed(2)}`, '已勾实付总计', 'ca') + ST(`${d.boughtCnt}/${d.needToBuyList.length}`, '已购进度')) + SM('💡 点击打钩即实时入库（取消勾选自动回退）；归档时自动扣减本期全部消耗。', 'mt8 cp'), st.shopDone ? 'green' : 'soft')
+    + (!d.allRows.length && !extraSemi.length ? CD('请先在「🥘 选菜」页选择菜谱', 'mu tc', 'style="padding:22px"') : '')
     + (d.needToBuyList.length ? STORES.map(sn => { const l = d.needToBuyList.filter(i => i.store === sn); return l.length ? SC(`🛒 ${sn}`, `<span class="sm">${l.length}项</span>`) + l.map(i => row(i, false)).join('') : ''; }).join('') : d.allRows.length ? CD('🎉 本期所有原料库存均充足！', 'green tc cg') : '')
+    + semiInfoCard
     + (d.enoughList.length ? SC(`✅ 库存充足 · 无需采买 (${d.enoughList.length}项)`, BG('toggleEnough()', ui.showEnough ? '收起' : '展开')) + (ui.showEnough ? d.enoughList.map(i => row(i, true)).join('') : '') : '')
     + (d.allRows.length ? B('full mt8', "setTab('cook')", '采购完成，进入烹饪 →', 'style="padding:12px"') : '');
 }
@@ -1097,7 +1129,7 @@ function renderPack(c, d, st) {
       const warn = r.id === 'tuna_kewpie' ? '吃前微波复热后再挤 Kewpie Half，切勿提前拌入冷冻' : r.id === 'beef_bibimbap' ? '吃前现调韩式拌饭酱汁淋上，切勿提前拌酱冷冻' : '吃前复热后再淋约 10g 油泼辣子';
       return D(`shop-row-btn ${dn ? 'bought' : r.packReady ? 'ready' : ''}${ro ? '' : ' ptr'}`, RW(FL(`<span class="chk-box${dn ? ' on' : ''}">${dn ? '✓' : ''}</span><b${dn ? ' class="strike"' : ''}>${r.emoji} ${r.name}</b>${T(dn ? 'g' : r.packReady ? 'a' : 'w', `${dn ? '已分装' : r.packReady ? '✨ 可分装' : '待分装'} · 共${r.cnt * d.mem.length}盒`)}`, 'f1 nw')) + D('mt6', (!dn && !r.packReady && r.packMissing.length ? SM(`⏳ 尚缺：${r.packMissing.join(' · ')}`, 'mb6') : '') + wb + r.groupDetails.map(g => SM(`<b>${esc(g.names.join('、'))} (×${g.count} · ${g.boxes}盒)</b>：${g.cookedMeat != null ? `<b class="ca">熟肉${g.cookedMeat}g</b> (生${g.actualRawMeat}g)` : `生肉${g.actualRawMeat}g`} · 熟米${g.cookedRice}g · ${g.vegTxt}<br/><span class="cp">单盒 ${MAC(g)}</span>`, 'mt4 ct')).join('') + (r.badge ? D('mt6', T('a', `⚠️ ${warn}`)) : ''), 'style="padding-left:32px"'), ro ? '' : `onclick="APP.toggleDishPack('${r.id}')"`);
     }).join(''))
-    + (semiCut.length || eatout > 0 ? SC('🧊 灵活餐与半成品汇总') + CD(semiCut.map(x => { const rem = max(0, x.req - x.have); return RW(`<b>${x.name}</b>${T(rem > 0 ? 'a' : 'g', `需${x.req}${x.unit} · 现有${x.have}${x.unit}${rem > 0 ? ` · 缺${rem}${x.unit}` : ' (充足)'}`)}`, '', 'style="padding:3px 0"'); }).join('') + (eatout > 0 ? RW(`<b>🍽️ 外出就餐</b>${T('w', `${eatout} 顿（不计原料）`)}`, '', 'style="padding:3px 0"') : ''), 'amber') : '')
+    + (semiCut.length || eatout > 0 ? SC('🧊 灵活餐与半成品汇总') + CD(semiCut.map(x => { const eff = x.have - (ro ? 0 : x.pendingSemi), rem = max(0, x.req - eff); return RW(`<b>${x.name}</b>${T(rem > 0 ? 'a' : 'g', `需${x.req}${x.unit} · 预计可用${eff}${x.unit}${!ro && x.pendingSemi > 0 ? `(现${x.have}−待吃${x.pendingSemi})` : ''}${rem > 0 ? ` · 缺${rem}${x.unit}` : ' (充足)'}`)}`, '', 'style="padding:3px 0"'); }).join('') + (eatout > 0 ? RW(`<b>🍽️ 外出就餐</b>${T('w', `${eatout} 顿（不计原料）`)}`, '', 'style="padding:3px 0"') : ''), 'amber') : '')
     + SC(`🥣 每日酸奶碗营养 (${c.yogurtDays}天)`, !ro ? BG("openModal('mem')", '👥 去人员修改') : '')
     + (d.yGroups.length ? d.yGroups.map(g => CD(RW(`<b>${esc(g.names.join(' + '))}</b>${T('', MAC(g.mac))}`) + SM(`酸奶${g.y.yogurt}g · 燕麦${g.y.oats}g · 奇亚籽${g.y.chia}g · 冻蓝莓${g.y.blueberry}g · 可可粉${g.y.cocoa}g`, 'mt4'))).join('') : CD('当前无人开启酸奶碗', 'mu'));
 }
@@ -1120,7 +1152,7 @@ function renderBuyModalBody() {
   } else { const kg = q / 1e3; conv = `= 入库 ${q} g (${kg.toFixed(2)} kg)`; if (kg > 0 && cost > 0) upT = `折合 $${(cost / kg).toFixed(2)}/kg`; }
   const negs = !i.isWeighed ? [[pk ? -1 : -100, '−', '9px 12px']] : [[-500, '-500'], [-100, '-100']];
   const poss = !i.isWeighed ? [[pk ? 1 : 100, '+', '9px 12px']] : [[100, '+100'], [500, '+500']];
-  return CD(D('b', i.name) + SM(`需 ${i.need}${i.unit} · 原库存 ${i.baseStock}${i.unit} · <b>建议买 ${i.shortfall}${i.unit}</b>`, 'mt4') + SM(`当前库存：<b>${i.curStock}${i.unit}</b> · 参考单价：$${i.up}/${i.packUnit}`, 'mt4'), 'soft')
+  return CD(D('b', i.name) + SM(`需 ${i.need}${i.unit} · 原库存 ${i.baseStock}${i.unit}${i.pendingPre > 0 ? `（周期前待吃−${i.pendingPre}）` : ''} · <b>建议买 ${i.shortfall}${i.unit}</b>`, 'mt4') + SM(`当前库存：<b>${i.curStock}${i.unit}</b> · 参考单价：$${i.up}/${i.packUnit}`, 'mt4') + (i.semiNote ? SM(`🧊 ${i.semiNote}`, 'mt4 ca') : ''), 'soft')
     + CD((!i.isWeighed && i.packSize > 1 ? SEG([[pk, "setBuyMode('pack')", `按${i.packUnit}数 (${i.packSize}${i.unit}/${i.packUnit})`], [!pk, "setBuyMode('base')", `按${i.unit}数`]], 'mb6') : '')
       + RW(`<span class="b f13">${!i.isWeighed ? `采购数量 (${pk ? i.packUnit : i.unit})` : '实际采购克数 (g)'}</span>` + BS('fillBuySug()', '填建议量'), 'mb6')
       + STEP_ROW('bf-qty', f.qty, 'onBuyQtyInput(this.value)', 'refreshBuyModal()', negs, poss, d => `stepBuyQty(${d})`)
@@ -1165,9 +1197,10 @@ function semiBeefPreviewHtml(c, rawG, rolls, bbq) {
 }
 function renderCookSemiBeefModalBody() {
   const f = ui.cookDraft, c = curCycle(); if (!f || !c) return '';
-  const sug = calcCycle(c).semiBeefSug, prev = c.cookSemiBeef, avail = rnd((state.stock.beef || 0) + num(prev?.deducted));
+  const d = calcCycle(c), sug = d.semiBeefSug, prev = c.cookSemiBeef, avail = rnd((state.stock.beef || 0) + num(prev?.deducted));
+  const pR = num(d.pendSemi?.semi_beef_roll), pB = num(d.pendSemi?.semi_bbq_beef), pendNote = pR > 0 || pB > 0 ? SM(`周期前日历待吃：火锅片 −${pR}包 · 烧烤片 −${pB}包（已从建议补切中扣除）`, 'mt4 ca') : '';
   const sbF = (id, k, title, cls, right, negs, poss) => RW(`<span class="b f13">${title}</span>${right}`, cls) + STEP_ROW(id, f[k], `onSemiBeefInput('${k}',this.value)`, '', negs, poss, d => `stepSemiBeefField('${k}',${d})`);
-  return CD(D('b', '🔪 切片牛肉 / 烧烤牛肉片 · 库存转换') + SM(`当前可用生牛肉：<b>${avail}g</b>${sug.rawG > 0 ? ` · 本期建议补切：火锅片 ${sug.rolls}包 + 烧烤片 ${sug.bbq}包（约 ${sug.rawG}g）` : ''}`, 'mt4'), 'soft')
+  return CD(D('b', '🔪 切片牛肉 / 烧烤牛肉片 · 库存转换') + SM(`当前可用生牛肉：<b>${avail}g</b>${sug.rawG > 0 ? ` · 本期建议补切：火锅片 ${sug.rolls}包 + 烧烤片 ${sug.bbq}包（约 ${sug.rawG}g）` : ''}`, 'mt4') + pendNote, 'soft')
     + CD(sbF('sb-raw', 'rawG', '消耗生牛肉原料 (g)', 'mb6', FL((sug.rawG > 0 ? BS(`setSemiBeefField('rawG',${sug.rawG})`, `填建议 ${sug.rawG}g`) : '') + (avail > 0 ? BG(`setSemiBeefField('rawG',${avail})`, '全用库存') : '')), [[-500, '-500'], [-100, '-100']], [[100, '+100'], [500, '+500']])
       + sbF('sb-rolls', 'rolls', '产出 火锅牛肉片 (100g/包)', 'mt8 mb6', sug.rolls > 0 ? BS(`setSemiBeefField('rolls',${sug.rolls})`, `填建议 ${sug.rolls}包`) : '', [[-5, '-5', '9px 8px'], [-1, '−1', '9px 10px']], [[1, '+1', '9px 10px'], [5, '+5', '9px 8px']])
       + sbF('sb-bbq', 'bbq', '产出 烧烤牛肉片 (500g/包)', 'mt8 mb6', sug.bbq > 0 ? BS(`setSemiBeefField('bbq',${sug.bbq})`, `填建议 ${sug.bbq}包`) : '', [[-1, '−1', '9px 12px']], [[1, '+1', '9px 12px']])
@@ -1241,12 +1274,13 @@ function renderArchiveWarnBody(cid) {
 
 function renderNewCycleBoxBanner(s) {
   const bs = getBoxStockSummary(s); if (bs.total <= 0) return '';
-  return CD(D('b cab', `🍱 预计期初还有 ${bs.total} 顿盒饭结余（红肉 ${bs.red} 顿 · 白肉 ${bs.white} 顿）`) + FL(bs.items.map(x => T(x.recipe.type === 'red' ? 'r' : 'w', `${x.recipe.emoji} ${x.recipe.name} ×${x.cnt}顿`)).join(''), 'mt6') + '<label class="flex sm mt8 ptr cad"><input id="ns-carry" type="checkbox" checked>计入本期计划（自动扣除对应红/白肉新做顿数，保持红白肉平衡）</label>', 'amber mb6');
+  const sub = bs.pendingTotal > 0 ? `（现库 ${bs.rawTotal} 顿 − 周期前已排未核销 ${bs.pendingTotal} 顿 · 红${bs.red}:白${bs.white}）` : `（红肉 ${bs.red} 顿 · 白肉 ${bs.white} 顿）`;
+  return CD(D('b cab', `🍱 预计期初还有 ${bs.total} 顿盒饭结余${sub}`) + FL(bs.items.map(x => T(x.recipe.type === 'red' ? 'r' : 'w', `${x.recipe.emoji} ${x.recipe.name} ×${x.cnt}顿`)).join(''), 'mt6') + '<label class="flex sm mt8 ptr cad"><input id="ns-carry" type="checkbox" checked>计入本期计划（自动扣除对应红/白肉新做顿数，保持红白肉平衡）</label>', 'amber mb6');
 }
 const dateForm = (p, s, e, days, fn, onS = '') => FL([7, 14, 21].map(d => C(days === d, `${fn}(${d}, this)`, `${d}天`)).join(''), 'mb6') + G2(D('', SM('开始日期') + `<input id="${p}-a" type="date" class="inp mt4" value="${esc(s)}"${onS ? ` onchange="APP.${onS}"` : ''}>`), D('', SM('结束日期') + `<input id="${p}-b" type="date" class="inp mt4" value="${esc(e)}">`));
 
 const MODALS = {
-  new() { const s = todayISO(0); return { title: '➕ 新建备餐周期', body: D('', renderNewCycleBoxBanner(s), 'id="ns-carry-wrap"') + dateForm('ns', s, todayISO(13), 14, 'setNewDays', 'onNewStartChange(this.value)') + B('full mt8', 'createNewCycle()', '创建并进入选菜 →') }; },
+  new() { const s = defaultNextCycleStart(); return { title: '➕ 新建备餐周期', body: D('', renderNewCycleBoxBanner(s), 'id="ns-carry-wrap"') + dateForm('ns', s, addDaysISO(s, 13), 14, 'setNewDays', 'onNewStartChange(this.value)') + B('full mt8', 'createNewCycle()', '创建并进入选菜 →') }; },
   edit_date() { const c = cycById(ui.mdata); return { title: '📅 调整备餐日期', body: c ? dateForm('ed', c.start, c.end, c.days, 'setEditDays') + '<label class="flex sm mt8 ptr ct"><input id="ed-yog" type="checkbox" checked>同步调整每日酸奶碗早餐天数</label>' + G2(CANCEL, B('', `saveEditDate('${esc(c.id)}')`, '保存日期'), 'mt8') : '' }; },
   unarchive() { const c = cycById(ui.mdata); return { title: '↩️ 确认反归档', body: c ? CD(D('b cab', `确定要将「${fmtRange(c.start, c.end)} (${c.days}天)」恢复为进行中吗？`) + SM('反归档后将解除只读锁定、清除归档快照，可重新编辑日期、选菜、采购、分装与时间线。', 'mt4 cad'), 'amber') + '<label class="flex sm mt8 ptr ct"><input id="ua-restore" type="checkbox" checked>同时回退归档时扣减的库存（推荐，避免再次归档重复扣减）</label>' + G2(CANCEL, B('amber', `executeUnarchive('${esc(c.id)}')`, '↩️ 确认反归档'), 'mt8') : '' }; },
   buy: () => ({ title: '🛒 采购登记', body: renderBuyModalBody() }),
@@ -1258,15 +1292,17 @@ const MODALS = {
   cal_edit_meal: () => ({ title: '✏️ 修改每日餐食', body: renderCalEditMealBody() }),
   rec() { const r = R[ui.mdata]; return { title: r ? `${r.emoji} ${r.name}` : '菜谱详情', body: r ? CD(D('b', '🛒 计入采购原料') + SM([ITEMS[r.meat].name, ...keys(r.sauce || {}).filter(k => !ITEMS[k]?.untracked).map(k => ITEMS[k].name), ...keys(r.saucePerMeat || {}).filter(k => !ITEMS[k]?.untracked).map(k => ITEMS[k].name)].join('、'), 'mt4') + D('b mt8', '👨‍🍳 做法要点') + SM(r.desc, 'mt4 ct')) : '' }; },
   inv() {
-    const bs = getBoxStockSummary(), batches = (state.boxBatches || []).filter(b => b && R[b.rid] && num(b.cnt) !== 0), neg = v => num(v) < 0 ? 'border-color:var(--r);color:var(--r);font-weight:700;' : '';
+    const bs = getBoxStockSummary(), pendAll = getPendingCalConsumption(null), bsLeft = getBoxStockSummary(null);
+    const schedBox = RECIPES.reduce((s, r) => s + num(pendAll.boxStock[r.id]), 0);
+    const batches = (state.boxBatches || []).filter(b => b && R[b.rid] && num(b.cnt) !== 0), neg = v => num(v) < 0 ? 'border-color:var(--r);color:var(--r);font-weight:700;' : '';
     return {
       title: '📦 全局库存与默认单价 (AUD)',
       body: RW('<span class="sm">采购入库 · 烹饪/日历打勾扣减（可为负）</span>' + BG('resetDefPrices()', '恢复默认单价'), 'mb6')
-        + SC('🍱 成品盒饭冷冻库存 (按顿计 · 先进先出)', `<span class="sm">正库存 ${bs.total} 顿</span>`, 'style="margin-top:4px"')
+        + SC('🍱 成品盒饭冷冻库存 (按顿计 · 先进先出)', `<span class="sm">正库存 ${bs.total} 顿${schedBox > 0 ? ` · 已排待吃 ${schedBox} · 未排结余 ${bsLeft.total}` : ''}</span>`, 'style="margin-top:4px"')
         + CD((batches.length ? batches.map(b => { const r = R[b.rid], dt = fmtBatchDate(b.createdAt), pt = fmtPortionsShort(b.portions); return RW(D('f1', FL(`<b class="f12">${r.emoji} ${r.name}</b>${REDT(r)}${dt ? T('a', esc(dt), 'font-size:10px;padding:1px 6px') : ''}`) + SM(`🥦 ${esc((b.vegs || []).map(v => VEG_SHORT[v]).join('+'))}${b.vegUmami === false ? ' (无味精)' : ''}`, 'mt4') + (pt ? SM(esc(pt), '', 'style="font-size:10.5px"') : '')) + NI(b.cnt, `setBoxBatchCnt('${esc(b.id)}',this.value)`, 'sm-i tc sh0', `style="width:68px;${neg(b.cnt)}"`), '', 'style="padding:6px 0;border-bottom:1px dashed var(--pb);align-items:flex-start"'); }).join('') : SM('当前无成品盒饭库存（归档备餐后自动入库）')) + RW(`<select id="add-box-sel" class="inp sm-i f1">${RECIPES.map(r => `<option value="${r.id}">${r.emoji} ${r.name}</option>`).join('')}</select>${BS('incBoxStock()', '+1顿')}`, 'mt6', 'style="gap:6px"'), 'soft')
         + SC('🧊 周末半成品冷冻库存', '', 'style="margin-top:4px"')
-        + CD(entries(SEMI_ITEMS).map(([k, sp]) => RW(`<b class="f12">${sp.name}</b>` + NI(state.semiStock[k], `setSemi('${k}',this.value)`, 'sm-i tc', `style="width:68px;${neg(state.semiStock[k])}"`), '', 'style="padding:6px 0;border-bottom:1px dashed var(--ad)"')).join(''), 'amber')
-        + STORES.map(sn => { const ks = keys(ITEMS).filter(k => ITEMS[k].store === sn && !ITEMS[k].untracked); return ks.length ? SC(`🏪 ${sn}`, `<span class="sm">${ks.length}项</span>`) + ks.map(k => { const it = ITEMS[k]; return CD(`<b class="f12">${it.name}</b>` + G2(D('', `<span class="sm">库存(${it.unit})</span>` + NI(state.stock[k], `setInv('${k}',this.value)`, 'sm-i', neg(state.stock[k]) ? `style="${neg(state.stock[k])}"` : '')), D('', `<span class="sm">$/${it.packUnit}</span>` + NI(state.prices[k], `setPrice('${k}',this.value)`, 'sm-i', 'step="0.01"')), 'mt4'), '', 'style="padding:8px 10px;margin-bottom:6px"'); }).join('') : ''; }).join(''),
+        + CD(entries(SEMI_ITEMS).map(([k, sp]) => { const ps = num(pendAll.semiStock[k]); return RW(D('f1', `<b class="f12">${sp.name}</b>` + (ps > 0 ? SM(`已排待吃 −${ps}${sp.unit} · 预计余 ${rnd((state.semiStock[k] || 0) - ps)}${sp.unit}`, 'ca') : '')) + NI(state.semiStock[k], `setSemi('${k}',this.value)`, 'sm-i tc', `style="width:68px;${neg(state.semiStock[k])}"`), '', 'style="padding:6px 0;border-bottom:1px dashed var(--ad)"'); }).join(''), 'amber')
+        + STORES.map(sn => { const ks = keys(ITEMS).filter(k => ITEMS[k].store === sn && !ITEMS[k].untracked); return ks.length ? SC(`🏪 ${sn}`, `<span class="sm">${ks.length}项</span>`) + ks.map(k => { const it = ITEMS[k], ps = round(pendAll.stock[k] || 0); return CD(`<b class="f12">${it.name}</b>` + (ps > 0 ? SM(`已排待吃 −${ps}${it.unit} · 预计余 ${round((state.stock[k] || 0) - ps)}${it.unit}`, 'mt4 ca') : '') + G2(D('', `<span class="sm">库存(${it.unit})</span>` + NI(state.stock[k], `setInv('${k}',this.value)`, 'sm-i', neg(state.stock[k]) ? `style="${neg(state.stock[k])}"` : '')), D('', `<span class="sm">$/${it.packUnit}</span>` + NI(state.prices[k], `setPrice('${k}',this.value)`, 'sm-i', 'step="0.01"')), 'mt4'), '', 'style="padding:8px 10px;margin-bottom:6px"'); }).join('') : ''; }).join(''),
     };
   },
   mem() {
@@ -1435,6 +1471,20 @@ window.APP = {
     finishModal(bs.total > 0 && keys(carry).length ? `✅ 已新建周期并计入 ${bs.total} 顿盒饭结余` : '✅ 已新建备餐周期', 'ok');
   },
   clearCarryBoxes() { mutateCycle(c => { c.carryBoxes = {}; }); },
+  applyCarryBoxes() {
+    let tot = 0;
+    mutateCycle(c => {
+      const bs = getBoxStockSummary(c.start, c.id), carry = {};
+      bs.items.forEach(x => { carry[x.id] = x.cnt; });
+      c.carryBoxes = carry; tot = bs.total;
+    });
+    if (activeCyc()) showToast(tot > 0 ? `✅ 已顺延计入 ${tot} 顿结余盒饭` : '当前期初无结余盒饭', tot > 0 ? 'ok' : '');
+  },
+  shiftCycleAfterCal(id, startISO) {
+    const c = activeCyc(id); if (!c || !startISO) return;
+    c.start = startISO; c.end = addDaysISO(startISO, max(1, c.days) - 1);
+    commit(`📅 已顺延至 ${fmtRange(c.start, c.end)}`, 'ok');
+  },
   tryArchive(id) { const c = activeCyc(id); if (c) getTabStatus(c, calcCycle(c)).allDone ? this.proceedArchive(id, true) : openM('archive_warn', id); },
   proceedArchive(id, wasAll) {
     const c = activeCyc(id); if (!c) return;
@@ -1477,7 +1527,7 @@ window.APP = {
     Object.assign(c, { archived: false, archivedAt: null, snapshot: null, deducted: null });
     finishModal(restore ? '↩️ 已反归档并回退库存与日历' : '↩️ 已反归档为进行中', 'ok');
   },
-  cloneCycle(id) { const o = cycById(id); if (!o) return; const nc = createCycleObj(todayISO(0), todayISO(o.days - 1), o.sel, o.vegMap, o.flex); nc.btMode = o.btMode; state.cycles.unshift(nc); ui.activeCycleId = nc.id; ui.tab = 'menu'; commit('📋 已复用新建周期', 'ok'); },
+  cloneCycle(id) { const o = cycById(id); if (!o) return; const s = defaultNextCycleStart(), nc = createCycleObj(s, addDaysISO(s, o.days - 1), o.sel, o.vegMap, o.flex); nc.btMode = o.btMode; state.cycles.unshift(nc); ui.activeCycleId = nc.id; ui.tab = 'menu'; commit('📋 已复用新建周期', 'ok'); },
   deleteCycle(id) { state.cycles = state.cycles.filter(x => x.id !== id); if (ui.activeCycleId === id) ui.activeCycleId = null; commit('已删除周期'); },
 
   adjRec(rid, d) {
