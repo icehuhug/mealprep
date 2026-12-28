@@ -217,6 +217,7 @@ const FLEX_TYPES = [
   ['flex_eatout', '🍽️ 外出就餐', '不计原料与采购', null, 0, {}],
 ].map(([id, name, desc, semi, perP, extra, nf, em]) => ({ id, name, desc, semi, perP: !!perP, extra, ...(nf ? { extraNutrFactor: nf } : {}), ...(em ? { extraMacros: macObj(em) } : {}) }));
 const F = fromEnt(FLEX_TYPES.map(f => [f.id, f]));
+const SPLIT_FLEX = FLEX_TYPES.filter(f => f.id !== 'flex_bbq' && f.id !== 'flex_hotpot'), SPLIT_FLEX_SET = new Set(SPLIT_FLEX.map(f => f.id));
 const DEF_YOGURT = { yogurt: 200, oats: 30, chia: 10, blueberry: 30, cocoa: 5 };
 const DEF_PERSONNEL = [['m1', '女A', 126, 120, 150], ['m2', '女B', 126, 120, 150], ['m3', '男A', 210, 120, 180]].map(([id, name, cookedRice, meat, veg]) => ({ id, name, cookedRice, meat, veg, eatYogurt: true, yogurt: { ...DEF_YOGURT } }));
 
@@ -315,7 +316,7 @@ function loadState() {
       if (!s || typeof s !== 'object') return null;
       if (s.kind === 'split' && s.byMember && typeof s.byMember === 'object') {
         const bm = {};
-        each(s.byMember, (mid, e) => { if (e?.kind === 'flex' && F[e.id]) bm[mid] = { ...e, memberId: e.memberId || mid }; });
+        each(s.byMember, (mid, e) => { if (e?.kind === 'flex' && SPLIT_FLEX_SET.has(e.id)) bm[mid] = { ...e, memberId: e.memberId || mid }; });
         return keys(bm).length ? { kind: 'split', byMember: bm } : null;
       }
       return s;
@@ -495,8 +496,7 @@ function calcDayNutrition(day) {
         const me = e.byMember?.[m.id]; if (!me) return noneM('不吃');
         hasAnyMeal = true;
         if (me.kind === 'flex' && F[me.id]) {
-          const sameCnt = max(1, vals(e.byMember || {}).filter(x => x?.kind === 'flex' && x.id === me.id).length);
-          const res = calcFlexMacrosForMember(me.id, sameCnt);
+          const res = calcFlexMacrosForMember(me.id, 1);
           return { kind: 'flex', label: flexLbl(me.id), mac: res.mac, unknown: res.unknown };
         }
         return noneM('不吃');
@@ -712,30 +712,16 @@ function getTabStatus(c, d) {
 
 // 5. CALENDAR ENGINE
 const autoCheckCutoffISO = () => todayISO(new Date().getHours() >= 23 ? 1 : 0);
-const slotItems = s => !s ? [] : s.kind === 'split' ? vals(s.byMember || {}).filter(Boolean).map(entry => ({ entry, splitSlot: s })) : [{ entry: s, splitSlot: null }];
-const daySlotItems = day => !day ? [] : [...vals(day.breakfast || {}).filter(Boolean).map(entry => ({ entry, splitSlot: null })), ...slotItems(day.lunch), ...slotItems(day.dinner)];
-const dayEntries = day => daySlotItems(day).map(x => x.entry);
+const slotEntries = s => !s ? [] : s.kind === 'split' ? vals(s.byMember || {}).filter(Boolean) : [s];
+const dayEntries = day => !day ? [] : [...vals(day.breakfast || {}).filter(Boolean), ...slotEntries(day.lunch), ...slotEntries(day.dinner)];
 const isSlotLocked = s => !!(s && (s.done || (s.kind === 'split' && vals(s.byMember || {}).some(e => e?.done))));
 const mkSlot = (kind, ex = {}) => ({ kind, ...ex, done: false, deducted: null });
 function getPendingCalConsumption(beforeISO, exCid) {
   const out = { stock: {}, semiStock: {}, boxStock: {} };
   if (!state?.calendar || !beforeISO) return out;
-  const addReq = req => ['stock', 'semiStock', 'boxStock'].forEach(t => each(req[t], (k, v) => { out[t][k] = (out[t][k] || 0) + v; }));
   each(state.calendar, (iso, day) => {
     if (iso >= beforeISO || !day || (exCid && day.cycleId === exCid)) return;
-    vals(day.breakfast || {}).forEach(e => { if (e && !e.done) addReq(slotStockReq(e)); });
-    ['lunch', 'dinner'].forEach(sk => {
-      const s = day[sk]; if (!s) return;
-      if (s.kind === 'split') {
-        const seen = new Set();
-        vals(s.byMember || {}).forEach(e => { if (e?.done && e.kind === 'flex' && F[e.id] && !F[e.id].perP && F[e.id].semi && num(e.deducted?.semiStock?.[F[e.id].semi]) > 0) seen.add(e.id); });
-        vals(s.byMember || {}).forEach(e => {
-          if (!e || e.done) return;
-          if (e.kind === 'flex' && F[e.id] && !F[e.id].perP) { if (seen.has(e.id)) return; seen.add(e.id); }
-          addReq(slotStockReq(e));
-        });
-      } else if (!s.done) addReq(slotStockReq(s));
-    });
+    dayEntries(day).forEach(e => { if (e && !e.done) { const req = slotStockReq(e); ['stock', 'semiStock', 'boxStock'].forEach(t => each(req[t], (k, v) => { out[t][k] = (out[t][k] || 0) + v; })); } });
   });
   return out;
 }
@@ -790,42 +776,31 @@ function generateCalendarForCycle(c, d, chosenFlex) {
     state.calendar[iso] = { cycleId: c.id, breakfast, lunch, dinner };
   });
 }
-function slotStockReq(e, splitSlot = null) {
+function slotStockReq(e) {
   const req = { boxStock: {}, semiStock: {}, stock: {} }, mem = state.personnel || []; if (!e) return req;
   if (e.kind === 'split') {
-    const seen = new Set();
-    vals(e.byMember || {}).forEach(x => {
-      if (!x || x.kind !== 'flex' || !F[x.id]) return;
-      const f = F[x.id];
-      if (!f.perP) { if (seen.has(x.id)) return; seen.add(x.id); }
-      if (f.semi) req.semiStock[f.semi] = (req.semiStock[f.semi] || 0) + 1;
-      each(f.extra, (ek, v) => { if (!ITEMS[ek]?.untracked) req.stock[ek] = (req.stock[ek] || 0) + v; });
-    });
+    vals(e.byMember || {}).forEach(x => { const r = slotStockReq(x); ['boxStock', 'semiStock', 'stock'].forEach(t => each(r[t], (k, v) => { req[t][k] = (req[t][k] || 0) + v; })); });
     return req;
   }
   if (e.kind === 'yogurt') (e.memberId ? [byId(mem, e.memberId) || { yogurt: DEF_YOGURT }] : mem.filter(m => m.eatYogurt)).forEach(m => YOG_KEYS.forEach(k => { const g = num((m.yogurt || DEF_YOGURT)[k]); if (g > 0) req.stock[k] = (req.stock[k] || 0) + g; }));
   else if (e.kind === 'box' && R[e.id]) req.boxStock[e.id] = 1;
   else if (e.kind === 'flex' && F[e.id]) {
-    const f = F[e.id];
-    let m = e.memberId ? 1 : (f.perP ? mem.length : 1);
-    if (e.memberId && !f.perP && f.semi && splitSlot && vals(splitSlot.byMember || {}).some(x => x && x !== e && x.done && x.kind === 'flex' && x.id === e.id && num(x.deducted?.semiStock?.[f.semi]) > 0)) m = 0;
-    if (m > 0) {
-      if (f.semi) req.semiStock[f.semi] = m;
-      each(f.extra, (ek, v) => { if (!ITEMS[ek]?.untracked) req.stock[ek] = (req.stock[ek] || 0) + v * m; });
-    }
+    const f = F[e.id], m = e.memberId ? 1 : (f.perP ? mem.length : 1);
+    if (f.semi) req.semiStock[f.semi] = m;
+    each(f.extra, (ek, v) => { if (!ITEMS[ek]?.untracked) req.stock[ek] = (req.stock[ek] || 0) + v * m; });
   }
   return req;
 }
-function checkSlotShortages(entry, ex = null, splitSlot = null) {
-  const req = slotStockReq(entry, splitSlot), out = [];
+function checkSlotShortages(entry, ex = null) {
+  const req = slotStockReq(entry), out = [];
   each(req.boxStock, (rid, n) => { const h = (state.boxStock[rid] || 0) + (ex?.boxStock?.[rid] || 0); if (h < n) out.push(`盒饭「${R[rid].name}」库存不足(现${h}顿)`); });
   each(req.semiStock, (sk, n) => { const h = (state.semiStock[sk] || 0) + (ex?.semiStock?.[sk] || 0); if (h < n) out.push(`${SEMI_ITEMS[sk].name}库存不足(需${n},现${h})`); });
   each(req.stock, (id, n) => { const h = (state.stock[id] || 0) + (ex?.stock?.[id] || 0); if (h < n) out.push(`${ITEMS[id].name.split(' ')[0]}库存不足(需${n}${ITEMS[id].unit},现${h})`); });
   return out;
 }
-function consumeCalendarSlot(entry, splitSlot = null) {
+function consumeCalendarSlot(entry) {
   if (!entry || entry.done) return { shortages: [] };
-  const req = slotStockReq(entry, splitSlot), shortages = checkSlotShortages(entry, null, splitSlot), ded = { boxStock: {}, semiStock: {}, stock: {} };
+  const req = slotStockReq(entry), shortages = checkSlotShortages(entry), ded = { boxStock: {}, semiStock: {}, stock: {} };
   each(req.boxStock, (rid, nd) => {
     for (let i = 0; i < nd; i++) { const res = deductBox(rid, entry.batchId, entry.boxSpec); if (res) { ded.boxBatch = res; if (!entry.boxSpec) entry.boxSpec = res.spec; if (!entry.vegs && res.spec?.vegs) entry.vegs = res.spec.vegs.slice(); } }
     if (nd > 0) ded.boxStock[rid] = nd;
@@ -835,34 +810,26 @@ function consumeCalendarSlot(entry, splitSlot = null) {
   entry.done = true; entry.manualUncheck = false; entry.deducted = ded;
   return { shortages };
 }
-function restoreCalendarSlot(entry, splitSlot = null) {
+function restoreCalendarSlot(entry) {
   if (!entry?.done) return;
   const ded = entry.deducted || {};
   if (ded.boxBatch?.spec) addBox(ded.boxBatch.spec, 1);
   else each(ded.boxStock, (rid, a) => { if (R[rid] && a > 0) addBox(entry.boxSpec || defSpec(rid), num(a)); });
-  each(ded.semiStock, (sk, a) => {
-    if (!SEMI_ITEMS[sk] || !(a > 0)) return;
-    const f = entry.kind === 'flex' ? F[entry.id] : null;
-    if (splitSlot && entry.memberId && f && !f.perP) {
-      const other = vals(splitSlot.byMember || {}).find(x => x && x !== entry && x.done && x.kind === 'flex' && x.id === entry.id);
-      if (other) { other.deducted = other.deducted || { boxStock: {}, semiStock: {}, stock: {} }; other.deducted.semiStock = other.deducted.semiStock || {}; other.deducted.semiStock[sk] = (other.deducted.semiStock[sk] || 0) + num(a); return; }
-    }
-    state.semiStock[sk] = (state.semiStock[sk] || 0) + num(a);
-  });
+  each(ded.semiStock, (sk, a) => { if (SEMI_ITEMS[sk] && a > 0) state.semiStock[sk] = (state.semiStock[sk] || 0) + num(a); });
   each(ded.stock, (id, a) => { if (ITEMS[id] && !ITEMS[id].untracked && a > 0) adjStock(id, a); });
   entry.done = false; entry.deducted = null;
 }
 function slotDeductedSum(s) {
   const out = { boxStock: {}, semiStock: {}, stock: {} };
-  slotItems(s).forEach(({ entry: e }) => { if (e?.done && e.deducted) ['boxStock', 'semiStock', 'stock'].forEach(t => each(e.deducted[t], (k, v) => { out[t][k] = (out[t][k] || 0) + num(v); })); });
+  slotEntries(s).forEach(e => { if (e?.done && e.deducted) ['boxStock', 'semiStock', 'stock'].forEach(t => each(e.deducted[t], (k, v) => { out[t][k] = (out[t][k] || 0) + num(v); })); });
   return out;
 }
-function removeCalendarForCycle(cid) { each(state.calendar, (iso, day) => { if (day?.cycleId !== cid) return; daySlotItems(day).forEach(({ entry: e, splitSlot }) => { if (e?.done) restoreCalendarSlot(e, splitSlot); }); delete state.calendar[iso]; }); }
+function removeCalendarForCycle(cid) { each(state.calendar, (iso, day) => { if (day?.cycleId !== cid) return; dayEntries(day).forEach(e => { if (e?.done) restoreCalendarSlot(e); }); delete state.calendar[iso]; }); }
 function autoCheckPastMeals() {
   if (!state?.calendar) return { count: 0, shortages: [] };
   const cut = autoCheckCutoffISO(); let count = 0; const shortages = [];
-  keys(state.calendar).filter(iso => iso <= cut).sort().forEach(iso => daySlotItems(state.calendar[iso]).forEach(({ entry: e, splitSlot }) => {
-    if (e && !e.done && !e.manualUncheck) { const r = consumeCalendarSlot(e, splitSlot); count++; if (r.shortages.length) shortages.push(...r.shortages); }
+  keys(state.calendar).filter(iso => iso <= cut).sort().forEach(iso => dayEntries(state.calendar[iso]).forEach(e => {
+    if (e && !e.done && !e.manualUncheck) { const r = consumeCalendarSlot(e); count++; if (r.shortages.length) shortages.push(...r.shortages); }
   }));
   if (count > 0) saveState();
   return { count, shortages };
@@ -955,7 +922,7 @@ function mealOpts(cur, freeMap) {
 }
 function flexOnlyOpts(cv) {
   return `<option value="none:" ${cv === 'none:' ? 'selected' : ''}>— 不吃 / 跳过</option>`
-    + FLEX_TYPES.map(f => `<option value="flex:${f.id}" ${cv === `flex:${f.id}` ? 'selected' : ''}>${f.name.replace(/\s*\(.*?\)/, '')}</option>`).join('');
+    + SPLIT_FLEX.map(f => `<option value="flex:${f.id}" ${cv === `flex:${f.id}` ? 'selected' : ''}>${f.name.replace(/\s*\(.*?\)/, '')}</option>`).join('');
 }
 function getSlotMembers(mapObj) {
   const mp = mapObj || {}, seen = new Set(), list = [];
@@ -1008,7 +975,7 @@ function renderCalendar() {
   const pastD = allD.filter(i => i < today), curD = allD.filter(i => i >= today);
   const rDay = iso => {
     const day = calObj[iso], isT = iso === today, isP = iso < today, bfM = getBfMembers(day), ms = [['lunch', '午'], ['dinner', '晚']];
-    const allIt = daySlotItems(day), tot = allIt.length, dnC = allIt.filter(x => x.entry.done).length;
+    const allIt = dayEntries(day), tot = allIt.length, dnC = allIt.filter(e => e.done).length;
     const cyc = day.cycleId ? cycById(day.cycleId) : null;
     const bfH = bfM.map(bm => {
       const e = bm.entry, dn = !!e?.done, fn = `openCalMealModal('${iso}','breakfast','${esc(bm.id)}')`;
@@ -1219,7 +1186,7 @@ function renderArchiveCalBody() {
 
 function checkSingleCalMealEdit(iso, slot, next, mid) {
   const day = state.calendar?.[iso], orig = slot === 'breakfast' ? day?.breakfast?.[mid] : day?.[slot];
-  const oldIts = slotItems(orig), wasD = orig?.kind === 'split' ? (oldIts.length > 0 && oldIts.every(x => x.entry.done)) : !!orig?.done;
+  const oldIts = slotEntries(orig), wasD = orig?.kind === 'split' ? (oldIts.length > 0 && oldIts.every(e => e.done)) : !!orig?.done;
   const { free, scheduled } = getUnallocBoxes(state.calendar, iso, slot);
   let blockReason = '';
   if (next?.kind === 'box' && R[next.id]) {
@@ -1233,7 +1200,7 @@ function buildSplitDraftObj(f, orig) {
   const bm = {};
   getSlotMembers(orig?.kind === 'split' ? orig.byMember : null).forEach(m => {
     const [kind, id] = String(f.byMember?.[m.id] || 'none:').split(':');
-    if (kind === 'flex' && F[id]) bm[m.id] = mkSlot('flex', { id, memberId: m.id, name: m.name });
+    if (kind === 'flex' && SPLIT_FLEX_SET.has(id)) bm[m.id] = mkSlot('flex', { id, memberId: m.id, name: m.name });
   });
   return keys(bm).length ? { kind: 'split', byMember: bm } : null;
 }
@@ -1245,7 +1212,7 @@ function renderCalEditMealBody() {
   const isSplit = !isBf && f.mode === 'split';
   const next = isSplit ? buildSplitDraftObj(f, orig) : f.kind === 'none' ? null : f.kind === 'yogurt' ? { kind: 'yogurt', memberId: f.mid, name: mName } : { kind: f.kind, id: f.id, ...(f.kind === 'box' && f.vegs?.length ? { vegs: f.vegs.slice() } : {}) };
   const { blockReason, shortages, free } = checkSingleCalMealEdit(f.iso, f.slot, next, f.mid);
-  const oldIts = slotItems(orig), doneC = oldIts.filter(x => x.entry.done).length, partialDone = orig?.kind === 'split' && doneC > 0 && doneC < oldIts.length;
+  const oldIts = slotEntries(orig), doneC = oldIts.filter(e => e.done).length, partialDone = orig?.kind === 'split' && doneC > 0 && doneC < oldIts.length;
   const infoMsg = orig?.kind === 'split'
     ? (doneC > 0 ? (isSplit ? `✅ 已有 ${doneC} 位成员核销：保存将自动回退并同步调整已核销成员库存。` : partialDone ? `⚠️ 已有 ${doneC}/${oldIts.length} 位成员核销：切回全家同吃保存后将回退已核销库存并重设为未核销。` : '✅ 全部成员已核销：保存将自动回退原库存并核销新餐库存。') : '尚未核销：各成员打勾时单独扣减对应库存。')
     : (orig?.done ? '✅ 该餐已核销：保存修改将自动回退原库存并核销新餐库存。' : '尚未核销：打勾时才会扣减对应库存。');
@@ -1253,7 +1220,7 @@ function renderCalEditMealBody() {
   const splitUI = !isSplit ? '' : D('', getSlotMembers(orig?.kind === 'split' ? orig.byMember : null).map(m => {
     const cv = f.byMember?.[m.id] || 'none:', hi = f.focusMid === m.id;
     return RW(FL(`<b class="f12">${esc(m.name)}</b>${m.entry?.done ? T('g', '已核销', 'font-size:10px;padding:0 5px') : ''}`, 'sh0', 'style="min-width:48px"') + `<select class="inp sm-i f1" onchange="APP.setCalDraftMemberMeal('${esc(m.id)}',this.value)">${flexOnlyOpts(cv)}</select>`, '', `style="gap:8px;padding:6px${hi ? ';background:var(--ps);border-radius:8px' : ''}"`);
-  }).join('')) + SM('💡 盒饭按全家整顿库存计，吃盒饭请切回「全家同吃」', 'mt6');
+  }).join('')) + SM('💡 盒饭、烤肉、火锅按全家同吃计，需选这些请切回「全家同吃」', 'mt6');
   return CD(D('b', `📅 ${fmtDayLabel(f.iso)} · ${slotLbl}`) + SM(infoMsg, 'mt4'), 'soft')
     + CD((isBf ? SEG([[f.kind === 'yogurt', "setCalDraftMeal('yogurt:')", '🥣 酸奶碗'], [f.kind === 'none', "setCalDraftMeal('none:')", '— 不吃 / 跳过']]) : SEG([[!isSplit, "setCalDraftMode('all')", '👥 全家同吃'], [isSplit, "setCalDraftMode('split')", '👤 按成员分开']], 'mb6') + (isSplit ? splitUI : D('b mb6 f13', '选择餐食（可自由切换为盒饭或自由餐）') + `<select class="inp" onchange="APP.setCalDraftMeal(this.value)">${mealOpts(next, free)}</select>`)) + warn)
     + G2(CANCEL, B('', 'saveCalMeal()', '✅ 保存修改', blockReason ? 'disabled' : ''), 'mt8');
@@ -1416,7 +1383,7 @@ const cloneSlotObj = x => {
   if (!x) return null;
   if (x.kind === 'split') {
     const bm = {};
-    each(x.byMember, (mid, e) => { if (e?.kind === 'flex' && F[e.id]) bm[mid] = mkSlot('flex', { id: e.id, memberId: e.memberId || mid, name: e.name || byId(state.personnel, mid)?.name || mid }); });
+    each(x.byMember, (mid, e) => { if (e?.kind === 'flex' && SPLIT_FLEX_SET.has(e.id)) bm[mid] = mkSlot('flex', { id: e.id, memberId: e.memberId || mid, name: e.name || byId(state.personnel, mid)?.name || mid }); });
     return keys(bm).length ? { kind: 'split', byMember: bm } : null;
   }
   return mkSlot(x.kind, { ...(x.id ? { id: x.id } : {}), ...(x.batchId ? { batchId: x.batchId } : {}), ...(x.vegs ? { vegs: x.vegs.slice() } : {}), ...(x.boxSpec ? { boxSpec: clone(x.boxSpec) } : {}) });
@@ -1427,10 +1394,10 @@ function buildBoxMeta(rid, calObj, iso, slot) {
   const cyc = calObj?.[iso]?.cycleId ? cycById(calObj[iso].cycleId) : null;
   return { batchId: null, vegs: cyc ? getDishVegs(cyc, R[rid]) : R[rid].defVeg.slice(), boxSpec: null };
 }
-function toggleCalEntry(iso, e, okMsg, undoMsg, splitSlot = null) {
+function toggleCalEntry(iso, e, okMsg, undoMsg) {
   if (!e) return;
-  if (!e.done) { const { shortages } = consumeCalendarSlot(e, splitSlot); commit(shortages.length ? '⚠️ 已打钩但部分库存不足：' + shortages[0] : okMsg, shortages.length ? 'err' : 'ok'); }
-  else { restoreCalendarSlot(e, splitSlot); if (iso <= autoCheckCutoffISO()) e.manualUncheck = true; commit(undoMsg); }
+  if (!e.done) { const { shortages } = consumeCalendarSlot(e); commit(shortages.length ? '⚠️ 已打钩但部分库存不足：' + shortages[0] : okMsg, shortages.length ? 'err' : 'ok'); }
+  else { restoreCalendarSlot(e); if (iso <= autoCheckCutoffISO()) e.manualUncheck = true; commit(undoMsg); }
 }
 
 window.APP = {
@@ -1659,17 +1626,17 @@ window.APP = {
   toggleCalNutrDetail(iso) { ui.expandedCalNutr = ui.expandedCalNutr || {}; ui.expandedCalNutr[iso] = !ui.expandedCalNutr[iso]; render(); },
   toggleCalBreakfast(iso, mid) { const e = state.calendar?.[iso]?.breakfast?.[mid]; toggleCalEntry(iso, e, `✅ 已核销 ${e?.name || ''} 早餐酸奶碗库存`, `↩️ 已取消 ${e?.name || ''} 早餐打钩并恢复库存`); },
   toggleCalMeal(iso, slot) { toggleCalEntry(iso, state.calendar?.[iso]?.[slot], '✅ 已核销库存', '↩️ 已取消打钩并恢复库存'); },
-  toggleCalMemberMeal(iso, slot, mid) { const s = state.calendar?.[iso]?.[slot], e = s?.kind === 'split' ? s.byMember?.[mid] : null; toggleCalEntry(iso, e, `✅ 已核销 ${e?.name || ''} 餐食库存`, `↩️ 已取消 ${e?.name || ''} 打钩并恢复库存`, s); },
+  toggleCalMemberMeal(iso, slot, mid) { const s = state.calendar?.[iso]?.[slot], e = s?.kind === 'split' ? s.byMember?.[mid] : null; toggleCalEntry(iso, e, `✅ 已核销 ${e?.name || ''} 餐食库存`, `↩️ 已取消 ${e?.name || ''} 打钩并恢复库存`); },
   openCalMealModal(iso, slot, mid) {
     const day = state.calendar?.[iso]; if (!day) return;
     if (slot === 'breakfast') ui.calDraft = { iso, slot, mid, kind: day.breakfast?.[mid] ? 'yogurt' : 'none', id: '' };
     else {
       const e = day[slot], cyc = day.cycleId ? cycById(day.cycleId) : null, bm = {};
       if (e?.kind === 'split') {
-        getSlotMembers(e.byMember).forEach(m => { bm[m.id] = m.entry?.kind === 'flex' ? `flex:${m.entry.id}` : 'none:'; });
+        getSlotMembers(e.byMember).forEach(m => { bm[m.id] = m.entry?.kind === 'flex' && SPLIT_FLEX_SET.has(m.entry.id) ? `flex:${m.entry.id}` : 'none:'; });
         ui.calDraft = { iso, slot, mid: null, mode: 'split', focusMid: mid || null, kind: 'none', id: '', batchId: null, vegs: null, boxSpec: null, byMember: bm };
       } else {
-        const defV = e?.kind === 'flex' && F[e.id] ? `flex:${e.id}` : 'none:';
+        const defV = e?.kind === 'flex' && SPLIT_FLEX_SET.has(e.id) ? `flex:${e.id}` : 'none:';
         (state.personnel || []).forEach(m => { bm[m.id] = defV; });
         ui.calDraft = e ? { iso, slot, mid: null, mode: 'all', focusMid: null, kind: e.kind, id: e.id || '', batchId: e.batchId || null, vegs: e.kind === 'box' ? getBoxEntryVegs(e, cyc) : null, boxSpec: e.boxSpec ? clone(e.boxSpec) : null, byMember: bm } : { iso, slot, mid: null, mode: 'all', focusMid: null, kind: 'none', id: '', batchId: null, vegs: null, boxSpec: null, byMember: bm };
       }
@@ -1679,7 +1646,7 @@ window.APP = {
   setCalDraftMode(mode) {
     const f = ui.calDraft; if (!f || f.slot === 'breakfast' || f.mode === mode) return;
     f.mode = mode;
-    if (mode === 'split' && f.kind === 'flex' && F[f.id] && vals(f.byMember || {}).every(v => !v || v === 'none:')) {
+    if (mode === 'split' && f.kind === 'flex' && SPLIT_FLEX_SET.has(f.id) && vals(f.byMember || {}).every(v => !v || v === 'none:')) {
       f.byMember = f.byMember || {};
       (state.personnel || []).forEach(m => { f.byMember[m.id] = `flex:${f.id}`; });
     } else if (mode === 'all' && f.kind === 'none') {
@@ -1703,12 +1670,12 @@ window.APP = {
       const origSplit = orig?.kind === 'split', wasUniDone = !origSplit && !!orig?.done;
       const oldDone = {}, oldMan = {}, oldIds = {};
       if (origSplit) each(orig.byMember, (mid, e) => { if (e) { oldDone[mid] = !!e.done; oldMan[mid] = !!e.manualUncheck; oldIds[mid] = e.id; } });
-      slotItems(orig).forEach(({ entry: e, splitSlot }) => { if (e?.done) restoreCalendarSlot(e, splitSlot); });
+      slotEntries(orig).forEach(e => { if (e?.done) restoreCalendarSlot(e); });
       const nextSplit = buildSplitDraftObj(f, orig), sh = [];
       if (nextSplit) {
         let anyCons = false;
         each(nextSplit.byMember, (mid, e) => {
-          if (wasUniDone || oldDone[mid]) { anyCons = true; sh.push(...consumeCalendarSlot(e, nextSplit).shortages); }
+          if (wasUniDone || oldDone[mid]) { anyCons = true; sh.push(...consumeCalendarSlot(e).shortages); }
           else if (oldMan[mid] && oldIds[mid] === e.id) e.manualUncheck = true;
         });
         if (!anyCons) sh.push(...checkSlotShortages(nextSplit));
@@ -1717,14 +1684,14 @@ window.APP = {
       const hadDone = wasUniDone || vals(oldDone).some(Boolean);
       return finishModal(sh.length ? '⚠️ 已更新，注意库存不足：' + sh[0] : (hadDone ? '✅ 已更新各成员餐食并同步调整库存' : '✅ 已更新各成员餐单安排'), sh.length ? 'err' : 'ok');
     }
-    const oldIts = slotItems(orig), wasD = orig?.kind === 'split' ? (oldIts.length > 0 && oldIts.every(x => x.entry.done)) : !!orig?.done;
+    const oldIts = slotEntries(orig), wasD = orig?.kind === 'split' ? (oldIts.length > 0 && oldIts.every(e => e.done)) : !!orig?.done;
     const mName = isBf ? (byId(state.personnel, f.mid)?.name || orig?.name || f.mid) : '';
     const next = f.kind === 'none' ? null : isBf ? mkSlot('yogurt', { memberId: f.mid, name: mName }) : cloneSlotObj(f);
     if (!isBf) { const { blockReason } = checkSingleCalMealEdit(f.iso, f.slot, next); if (blockReason) return showToast('❌ ' + blockReason, 'err'); }
-    oldIts.forEach(({ entry: e, splitSlot }) => { if (e?.done) restoreCalendarSlot(e, splitSlot); });
+    oldIts.forEach(e => { if (e?.done) restoreCalendarSlot(e); });
     const sh = !next ? [] : wasD ? consumeCalendarSlot(next).shortages : checkSlotShortages(next);
     if (isBf) { if (next) day.breakfast[f.mid] = next; else delete day.breakfast[f.mid]; } else day[f.slot] = next;
-    const anyOldDone = oldIts.some(x => x.entry.done);
+    const anyOldDone = oldIts.some(e => e.done);
     finishModal(sh.length ? '⚠️ 已更新，注意库存不足：' + sh[0] : (anyOldDone ? (isBf ? '✅ 已更新早餐并同步调整库存' : '✅ 已更新餐食并同步调整库存') : (isBf ? '✅ 已更新早餐安排' : '✅ 已更新餐单安排')), sh.length ? 'err' : 'ok');
   },
   startCalEdit() {
@@ -1754,13 +1721,13 @@ window.APP = {
   splitCalEditSlot(iso, slot) {
     const cal = ui.calEdit?.cal, s = cal?.[iso]?.[slot]; if (!cal?.[iso] || isSlotLocked(s)) return;
     const bm = {};
-    if (s?.kind === 'flex' && F[s.id]) (state.personnel || []).forEach(m => { bm[m.id] = mkSlot('flex', { id: s.id, memberId: m.id, name: m.name }); });
+    if (s?.kind === 'flex' && SPLIT_FLEX_SET.has(s.id)) (state.personnel || []).forEach(m => { bm[m.id] = mkSlot('flex', { id: s.id, memberId: m.id, name: m.name }); });
     cal[iso][slot] = { kind: 'split', byMember: bm };
     render();
   },
   unsplitCalEditSlot(iso, slot) {
     const cal = ui.calEdit?.cal, s = cal?.[iso]?.[slot]; if (!cal?.[iso] || isSlotLocked(s) || s?.kind !== 'split') return;
-    const act = vals(s.byMember || {}).filter(e => e?.kind === 'flex' && F[e.id]);
+    const act = vals(s.byMember || {}).filter(e => e?.kind === 'flex' && SPLIT_FLEX_SET.has(e.id));
     cal[iso][slot] = act.length && act.every(e => e.id === act[0].id) ? mkSlot('flex', { id: act[0].id }) : null;
     render();
   },
@@ -1768,7 +1735,7 @@ window.APP = {
     const s = ui.calEdit?.cal?.[iso]?.[slot]; if (!s || s.kind !== 'split') return;
     s.byMember = s.byMember || {}; if (s.byMember[mid]?.done) return;
     const [kind, id] = String(val || 'none:').split(':');
-    if (kind === 'flex' && F[id]) s.byMember[mid] = mkSlot('flex', { id, memberId: mid, name: byId(state.personnel, mid)?.name || mid });
+    if (kind === 'flex' && SPLIT_FLEX_SET.has(id)) s.byMember[mid] = mkSlot('flex', { id, memberId: mid, name: byId(state.personnel, mid)?.name || mid });
     else delete s.byMember[mid];
     render();
   },
@@ -1796,7 +1763,7 @@ window.APP = {
           new Set([...keys(od[sk].byMember), ...keys(nd[sk]?.byMember || {})]).forEach(mid => {
             if (od[sk].byMember[mid]?.done) return;
             const ne = nd[sk]?.byMember?.[mid];
-            ne?.kind === 'flex' && F[ne.id] ? (od[sk].byMember[mid] = mkSlot('flex', { id: ne.id, memberId: mid, name: ne.name || byId(state.personnel, mid)?.name || mid })) : delete od[sk].byMember[mid];
+            ne?.kind === 'flex' && SPLIT_FLEX_SET.has(ne.id) ? (od[sk].byMember[mid] = mkSlot('flex', { id: ne.id, memberId: mid, name: ne.name || byId(state.personnel, mid)?.name || mid })) : delete od[sk].byMember[mid];
           });
         } else od[sk] = cloneSlotObj(nd[sk]);
       });
