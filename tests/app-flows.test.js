@@ -611,4 +611,155 @@ describe('APP UI & workflow flows', () => {
       assert.ok(calls.includes('https://api.github.com/gists/g_new'));
     } finally { app.close(); }
   });
+
+  it('enforces strict CSP, drops invalid calendar date keys, escapes single quotes in onclick handlers & blocks ghu/ghs tokens', async () => {
+    const evilCid = "c_1');window.__xss=3//";
+    const evilMid = "m_1');window.__xss=4//";
+    const st = F.state({
+      personnel: [{ ...F.personnel()[0], id: evilMid, name: "O'Brien<script>window.__xss=9</script>" }],
+      cycles: [F.cycle({ id: evilCid })],
+      calendar: {
+        "2026-03-02');window.__xss=5//": { cycleId: evilCid, breakfast: {}, lunch: null, dinner: null },
+        '2026-03-02': {
+          cycleId: evilCid,
+          breakfast: { [evilMid]: { kind: 'yogurt', memberId: evilMid, name: "O'Brien", done: false, deducted: null } },
+          lunch: { kind: 'flex', id: 'flex_eatout', done: false, deducted: null, eatout: { [evilMid]: { label: '<img src=x onerror="window.__xss=6">', kcal: 500, p: 20, f: 15, c: 60, na: 800 } } },
+          dinner: null,
+        },
+      },
+    });
+    const app = await loadApp({ today: '2026-03-01', storage: { meal_prep_pwa_v14: st } });
+    try {
+      const { APP, T, document, window } = app;
+      // Strict CSP meta tag present
+      const csp = document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') || '';
+      assert.ok(csp.includes("connect-src 'self' https://api.github.com https://gist.githubusercontent.com"));
+      assert.ok(csp.includes("object-src 'none'"));
+
+      // Invalid calendar date key stripped by loadState()
+      assert.deepEqual(Object.keys(T.state.calendar), ['2026-03-02']);
+      assert.equal(document.querySelector('img'), null);
+
+      // Clicking rendered buttons with single-quote IDs must NOT trigger injected JS!
+      APP.setHomeTab('cycles');
+      const cardBtn = document.querySelector('.card .ptr');
+      cardBtn.click();
+      assert.equal(T.ui.activeCycleId, evilCid);
+      assert.equal(window.__xss, undefined);
+
+      // Sanitization & extended GitHub token circuit breaker (ghu_ / ghs_)
+      const cleaned = T.sanitizeForCloud({ keep: 1, passphrase: 'sec', e2eePass: 'sec', apiKey: 'k' });
+      assert.deepEqual(plain(cleaned), { keep: 1 });
+      assert.throws(() => T.serializeSafe({ note: 'ghu_' + 'A'.repeat(25) }), /安全熔断/);
+      assert.throws(() => T.serializeSafe({ note: 'ghs_' + 'B'.repeat(25) }), /安全熔断/);
+    } finally { app.close(); }
+  });
+
+  it('supports optional AES-256-GCM E2EE cloud sync, blocks plaintext overwrite, unlocks with passphrase & rotates keys', async () => {
+    let cloudContent = null;
+    const mockFetch = async (url, init = {}) => {
+      const method = init.method || 'GET';
+      if (method === 'POST' || method === 'PATCH') {
+        const body = JSON.parse(init.body);
+        cloudContent = body.files['meal_prep_sync_data.json'].content;
+        return { ok: true, status: 200, json: async () => ({ id: 'gist_e2ee_1' }) };
+      }
+      if (url === 'https://api.github.com/gists/gist_e2ee_1') {
+        return { ok: true, status: 200, json: async () => ({ id: 'gist_e2ee_1', files: { 'meal_prep_sync_data.json': { content: cloudContent } } }) };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    };
+
+    // Device A: enable E2EE and push encrypted state
+    const appA = await loadApp({
+      today: '2026-03-02',
+      storage: { meal_prep_pwa_v14: F.state({ stock: { ...F.state().stock, beef: 4321 } }) },
+      fetch: mockFetch,
+    });
+    try {
+      const { APP, T, $, text } = appA;
+      APP.openModal('sync');
+      $('g-tk').value = 'ghp_' + 'A'.repeat(30);
+      APP.toggleEditE2eePass(true);
+
+      // Reject too-short passphrase and mismatched confirmation
+      $('g-e2ee').value = '123';
+      $('g-e2ee-confirm').value = '123';
+      await APP.gistPush();
+      assert.equal(cloudContent, null);
+
+      $('g-e2ee').value = 'my-secret-pass';
+      $('g-e2ee-confirm').value = 'mismatch';
+      await APP.gistPush();
+      assert.equal(cloudContent, null);
+
+      // Valid passphrase + confirm -> encrypts and pushes!
+      $('g-e2ee').value = 'my-secret-pass';
+      $('g-e2ee-confirm').value = 'my-secret-pass';
+      await APP.gistPush();
+
+      assert.ok(cloudContent);
+      const env = JSON.parse(cloudContent);
+      assert.equal(T.isEncryptedEnvelope(env), true);
+      assert.ok(!cloudContent.includes('4321')); // ciphertext hides state!
+      assert.ok(!cloudContent.includes('my-secret-pass'));
+      assert.equal(T.hasE2eeKey(), true);
+      assert.ok($('sync-btn').textContent.includes('已加密'));
+
+      // Plaintext passphrase MUST NEVER be stored in localStorage
+      const allLs = Object.keys(appA.window.localStorage).map(k => appA.window.localStorage.getItem(k)).join('|');
+      assert.ok(!allLs.includes('my-secret-pass'));
+
+      // Updating GitHub Token keeps E2EE key intact!
+      APP.openModal('sync');
+      APP.toggleEditGhToken(true);
+      $('g-tk').value = 'ghp_' + 'B'.repeat(30);
+      APP.saveGhToken();
+      assert.equal(T.getGhAuth().token, 'ghp_' + 'B'.repeat(30));
+      assert.equal(T.hasE2eeKey(), true);
+
+      // Rotate passphrase on Device A -> re-encrypts cloud payload with new passphrase
+      APP.toggleEditE2eePass(true);
+      $('g-e2ee').value = 'rotated-pass-99';
+      $('g-e2ee-confirm').value = 'rotated-pass-99';
+      await APP.gistPush();
+      assert.equal(T.isEncryptedEnvelope(JSON.parse(cloudContent)), true);
+      assert.ok(text('modal-card').includes('已启用'));
+    } finally { appA.close(); }
+
+    // Device B: fresh device with token + gistId, NO passphrase yet
+    const appB = await loadApp({
+      today: '2026-03-02',
+      storage: {
+        meal_prep_pwa_v14: F.state({ stock: { ...F.state().stock, beef: 111 } }),
+        meal_prep_gh_token: 'ghp_' + 'B'.repeat(30),
+        meal_prep_gh_gist_id: 'gist_e2ee_1',
+      },
+      fetch: mockFetch,
+    });
+    try {
+      const { APP, T, $, text } = appB;
+      const savedCipher = cloudContent;
+
+      // Pushing without passphrase MUST be blocked (never overwrites encrypted cloud Gist with plaintext!)
+      APP.openModal('sync');
+      await APP.gistPush();
+      assert.equal(cloudContent, savedCipher);
+      assert.ok($('sync-btn').textContent.includes('需解锁'));
+      assert.ok(text('modal-card').includes('输入共享加密口令解锁'));
+
+      // Wrong / old passphrase fails cleanly and does NOT overwrite local data
+      $('g-e2ee').value = 'my-secret-pass';
+      await APP.gistPull();
+      assert.equal(T.state.stock.beef, 111);
+      assert.equal(T.hasE2eeKey(), false);
+
+      // Correct rotated passphrase unlocks & decrypts cloud state!
+      $('g-e2ee').value = 'rotated-pass-99';
+      await APP.gistPull();
+      assert.equal(T.state.stock.beef, 4321);
+      assert.equal(T.hasE2eeKey(), true);
+      assert.ok($('sync-btn').textContent.includes('已加密'));
+    } finally { appB.close(); }
+  });
 });

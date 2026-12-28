@@ -20,8 +20,9 @@ const EXPOSE = [
   'STORAGE_KEY', 'TOKEN_KEY', 'GIST_KEY', 'LAST_SYNC_KEY', 'RICE_RATIO',
   'ITEMS', 'SEMI_ITEMS', 'RECIPES', 'FLEX_TYPES', 'VEG_KEYS', 'VEG_COMBOS', 'DEF_YOGURT', 'DEF_PERSONNEL',
   // helpers
-  'esc', 'fmt1', 'todayISO', 'addDaysISO', 'diffDays', 'fmtRange',
+  'esc', 'jsArg', 'fmt1', 'todayISO', 'addDaysISO', 'diffDays', 'fmtRange',
   'sanitizeForCloud', 'serializeSafe', 'getGhAuth', 'setGhAuth',
+  'isEncryptedEnvelope', 'encryptCloudPayload', 'unpackCloudContent', 'saveE2eePassphrase', 'hasE2eeKey',
   // state
   'createCycleObj', 'buildDefaultState', 'mapOldItem', 'normPerson', 'loadState', 'saveState',
   'getDishVegs', 'curCycle',
@@ -84,6 +85,9 @@ async function loadApp(opts = {}) {
     beforeParse(window) {
       window.scrollTo = () => {};
       window.fetch = opts.fetch || (() => Promise.reject(new Error('network disabled in tests')));
+      window.TextDecoder = globalThis.TextDecoder;
+      window.TextEncoder = globalThis.TextEncoder;
+      Object.defineProperty(window, 'crypto', { value: globalThis.crypto, configurable: true });
       if (opts.today) installFixedDate(window, opts.today);
       for (const [k, v] of Object.entries(opts.storage || {})) {
         window.localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));

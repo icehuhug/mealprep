@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://gist.githubusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -136,10 +137,11 @@ const keys = Object.keys, vals = Object.values, entries = Object.entries, fromEn
 const each = (o, fn) => entries(o || {}).forEach(([k, v]) => fn(k, v));
 
 // 1. CONSTANTS & DATA TABLES
-const APP_VERSION = '2026.12.28-r3', SHELL_CACHE = 'meal-prep-shell-v1';
+const APP_VERSION = '2026.12.28-r4', SHELL_CACHE = 'meal-prep-shell-v1';
 const STORAGE_KEY = 'meal_prep_pwa_v14', TOKEN_KEY = 'meal_prep_gh_token', GIST_KEY = 'meal_prep_gh_gist_id', LAST_SYNC_KEY = 'meal_prep_last_sync';
+const E2EE_TAG = 'mealprep-e2ee-v1', E2EE_ITER = 200000, E2EE_IDB_NAME = 'meal_prep_keystore_v1', GIST_FILENAME = 'meal_prep_sync_data.json';
 const AUTH_KEYS = { token: TOKEN_KEY, id: GIST_KEY, last: LAST_SYNC_KEY };
-const GH_SECRET_RE = /(ghp_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9_]{20,})/;
+const GH_SECRET_RE = /\b(?:gh[pous]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/;
 const RICE_RATIO = 2520 / 1200, STORES = ['Costco', 'Aldi', 'Coles & 亚超'], CATS = ['肉类海鲜', '蔬菜主食', '酸奶碗材料', '调料与灵活餐'];
 const VEG_KEYS = ['veg_med', 'veg_broccoli', 'veg_beans'], VEG_SHORT = { veg_med: '地中海烤蔬', veg_broccoli: '西蓝花', veg_beans: '四季豆' };
 const V_MB = ['veg_med', 'veg_broccoli'], V_MN = ['veg_med', 'veg_beans'], V_BN = ['veg_broccoli', 'veg_beans'];
@@ -228,12 +230,13 @@ const EATOUT_AI_PROMPT = '请根据图片估算这顿饭的总营养，最后一
 const DEF_YOGURT = { yogurt: 200, oats: 30, chia: 10, blueberry: 30, cocoa: 5 };
 const DEF_PERSONNEL = [['m1', '女A', 126, 120, 150], ['m2', '女B', 126, 120, 150], ['m3', '男A', 210, 120, 180]].map(([id, name, cookedRice, meat, veg]) => ({ id, name, cookedRice, meat, veg, eatYogurt: true, yogurt: { ...DEF_YOGURT } }));
 
-let state = null, toastTimer = null, syncDebounce = null;
-const ui = { activeCycleId: null, homeTab: 'cal', tab: 'menu', modal: null, mdata: null, buyDraft: null, cookDraft: null, calDraft: null, calEdit: null, archCalDraft: null, expandedCook: {}, expandedCalNutr: {}, showEnough: false, showPastCal: false };
+let state = null, toastTimer = null, syncDebounce = null, e2eeKey = null, e2eeStorageMode = '', e2eeLoadPromise = null, syncLocked = false, lockHintShown = false;
+const ui = { activeCycleId: null, homeTab: 'cal', tab: 'menu', modal: null, mdata: null, buyDraft: null, cookDraft: null, calDraft: null, calEdit: null, archCalDraft: null, syncDraft: {}, expandedCook: {}, expandedCalNutr: {}, showEnough: false, showPastCal: false };
 
-// 2. HELPERS, DATES & AUTH
+// 2. HELPERS, DATES, AUTH & E2EE KEYSTORE
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const jsArg = s => esc(String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r/g, '\\r').replace(/\n/g, '\\n'));
 const fmt1 = n => Number(Number(n || 0).toFixed(1)).toString();
 const clone = x => JSON.parse(JSON.stringify(x));
 const num = v => Number(v || 0), rnd = v => round(num(v)), pos = v => max(0, num(v));
@@ -262,10 +265,122 @@ function setGhAuth(patch) { each(AUTH_KEYS, (f, k) => { if (patch[f] !== undefin
 function sanitizeForCloud(o) {
   if (!o || typeof o !== 'object') return o;
   if (Array.isArray(o)) return o.map(sanitizeForCloud);
-  const ban = { token: 1, ghToken: 1, githubToken: 1, gistToken: 1, secret: 1, auth: 1, gist: 1, sync: 1, pat: 1 };
+  const ban = { token: 1, ghToken: 1, githubToken: 1, gistToken: 1, secret: 1, auth: 1, gist: 1, sync: 1, pat: 1, apiKey: 1, passphrase: 1, e2eePass: 1, password: 1 };
   return fromEnt(keys(o).filter(k => !ban[k]).map(k => [k, sanitizeForCloud(o[k])]));
 }
 function serializeSafe(o) { const j = JSON.stringify(sanitizeForCloud(clone(o)), null, 2); if (GH_SECRET_RE.test(j)) throw new Error('安全熔断：检测到数据中疑似包含 GitHub Token，已强制中止上传/导出！'); return j; }
+
+// 2B. OPTIONAL END-TO-END ENCRYPTION (AES-256-GCM + NON-EXTRACTABLE INDEXEDDB CRYPTOKEY)
+const isEncryptedEnvelope = o => Boolean(o && typeof o === 'object' && o.__encrypted === E2EE_TAG && typeof o.ct === 'string' && typeof o.salt === 'string' && typeof o.iv === 'string');
+const getWebCrypto = () => (typeof crypto !== 'undefined' && crypto?.subtle ? crypto : (typeof window !== 'undefined' && window.crypto?.subtle ? window.crypto : null));
+function bytesToB64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function b64ToBytes(b64) {
+  const bin = atob(String(b64 || '')), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function importPbkdf2Key(pass) {
+  const c = getWebCrypto(); if (!c) throw new Error('当前环境不支持 Web Crypto 加密，请通过 HTTPS 打开');
+  return c.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+}
+async function deriveE2eeKey(keyOrPass, salt, iter, usages) {
+  const c = getWebCrypto(); if (!c) throw new Error('当前环境不支持 Web Crypto 加密，请通过 HTTPS 打开');
+  const baseKey = typeof keyOrPass === 'string' ? await importPbkdf2Key(keyOrPass) : keyOrPass;
+  return c.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, baseKey, { name: 'AES-GCM', length: 256 }, false, usages);
+}
+async function encryptCloudPayload(plainJsonStr, keyOrPass) {
+  const c = getWebCrypto(), salt = c.getRandomValues(new Uint8Array(16)), iv = c.getRandomValues(new Uint8Array(12));
+  const key = await deriveE2eeKey(keyOrPass, salt, E2EE_ITER, ['encrypt']);
+  const ctBuf = await c.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(plainJsonStr));
+  return JSON.stringify({ __encrypted: E2EE_TAG, kdf: 'PBKDF2-SHA256', iter: E2EE_ITER, salt: bytesToB64(salt), iv: bytesToB64(iv), ct: bytesToB64(new Uint8Array(ctBuf)) });
+}
+async function unpackCloudContent(contentStr, keyOrPass, fallbackKeyOrPass = null) {
+  const parsed = JSON.parse(contentStr);
+  if (!isEncryptedEnvelope(parsed)) return { data: sanitizeForCloud(parsed), encrypted: false };
+  const tryList = [keyOrPass, fallbackKeyOrPass].filter((k, i, arr) => Boolean(k) && arr.indexOf(k) === i);
+  if (!tryList.length) { const e = new Error('云端数据已开启端到端加密，请在「☁️ 同步」中输入共享口令解锁'); e.code = 'E2EE_REQUIRED'; throw e; }
+  const salt = b64ToBytes(parsed.salt), iv = b64ToBytes(parsed.iv), ct = b64ToBytes(parsed.ct);
+  const iter = num(parsed.iter) >= 10000 ? num(parsed.iter) : E2EE_ITER, c = getWebCrypto();
+  for (const k of tryList) {
+    try {
+      const aesKey = await deriveE2eeKey(k, salt, iter, ['decrypt']);
+      const ptBuf = await c.subtle.decrypt({ name: 'AES-GCM', iv }, aesKey, ct);
+      return { data: sanitizeForCloud(JSON.parse(new TextDecoder().decode(ptBuf))), encrypted: true };
+    } catch (err) {}
+  }
+  const e = new Error('加密口令错误，无法解密云端数据'); e.code = 'E2EE_WRONG_PASS'; throw e;
+}
+const hasE2eeKey = () => Boolean(e2eeKey);
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') return reject(new Error('no-idb'));
+    const req = indexedDB.open(E2EE_IDB_NAME, 1);
+    req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('keys')) req.result.createObjectStore('keys'); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('idb-open-err'));
+  });
+}
+async function idbOp(mode, fn) {
+  const db = await idbOpen();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction('keys', mode), req = fn(tx.objectStore('keys'));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  } finally { db.close(); }
+}
+async function saveE2eePassphrase(passphrase) {
+  const clean = String(passphrase || '').trim();
+  if (!clean) {
+    e2eeKey = null; e2eeStorageMode = '';
+    try { await idbOp('readwrite', s => s.delete('e2ee')); } catch (e) {}
+    return '';
+  }
+  const baseKey = await importPbkdf2Key(clean);
+  e2eeKey = baseKey;
+  try {
+    await idbOp('readwrite', s => s.put({ kind: 'pbkdf2', key: baseKey }, 'e2ee'));
+    const check = await idbOp('readonly', s => s.get('e2ee'));
+    if (check?.key) { await deriveE2eeKey(check.key, new Uint8Array(16), 1, ['encrypt']); e2eeKey = check.key; e2eeStorageMode = 'idb-pbkdf2'; return e2eeStorageMode; }
+  } catch (e) {}
+  try {
+    const c = getWebCrypto(), wrapKey = await c.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const iv = c.getRandomValues(new Uint8Array(12)), ctBuf = await c.subtle.encrypt({ name: 'AES-GCM', iv }, wrapKey, new TextEncoder().encode(clean));
+    await idbOp('readwrite', s => s.put({ kind: 'wrapped', wrapKey, iv: bytesToB64(iv), ct: bytesToB64(new Uint8Array(ctBuf)) }, 'e2ee'));
+    const check = await idbOp('readonly', s => s.get('e2ee'));
+    if (check?.wrapKey && check.ct) { await c.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(check.iv) }, check.wrapKey, b64ToBytes(check.ct)); e2eeStorageMode = 'idb-wrapped'; return e2eeStorageMode; }
+  } catch (e) {}
+  e2eeStorageMode = 'memory';
+  return e2eeStorageMode;
+}
+async function restoreE2eeKeyObj(prevKey, prevMode, prevRec = null) {
+  e2eeKey = prevKey || null; e2eeStorageMode = prevMode || '';
+  if (!prevKey) { try { await idbOp('readwrite', s => s.delete('e2ee')); } catch (e) {} }
+  else if (prevRec) { try { await idbOp('readwrite', s => s.put(prevRec, 'e2ee')); } catch (e) {} }
+}
+function ensureE2eeLoaded() {
+  if (e2eeLoadPromise) return e2eeLoadPromise;
+  e2eeLoadPromise = (async () => {
+    try {
+      const rec = await idbOp('readonly', s => s.get('e2ee'));
+      if (!rec) return;
+      if (rec.kind === 'pbkdf2' && rec.key) {
+        await deriveE2eeKey(rec.key, new Uint8Array(16), 1, ['encrypt']);
+        e2eeKey = rec.key; e2eeStorageMode = 'idb-pbkdf2';
+      } else if (rec.kind === 'wrapped' && rec.wrapKey && rec.ct) {
+        const c = getWebCrypto(), ptBuf = await c.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(rec.iv) }, rec.wrapKey, b64ToBytes(rec.ct));
+        e2eeKey = await importPbkdf2Key(new TextDecoder().decode(ptBuf));
+        e2eeStorageMode = 'idb-wrapped';
+      }
+    } catch (e) {}
+  })();
+  return e2eeLoadPromise;
+}
 
 // 3. STATE, LOADER, BATCH INVENTORY & NUTRITION ENGINE
 function emptyStock() {
@@ -308,8 +423,9 @@ function loadState() {
   const rawPer = parsed.personnel || parsed.members, personnel = Array.isArray(rawPer) && rawPer.length ? rawPer.map(normPerson) : clone(DEF_PERSONNEL);
 
   const calendar = {};
+  const isISO = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
   if (parsed.calendar && typeof parsed.calendar === 'object' && !Array.isArray(parsed.calendar)) each(parsed.calendar, (iso, d) => {
-    if (!d || typeof d !== 'object') return;
+    if (!isISO(iso) || !d || typeof d !== 'object') return;
     const bf = {};
     if (d.breakfast && typeof d.breakfast === 'object') {
       if (d.breakfast.kind === 'yogurt') personnel.filter(m => m.eatYogurt).forEach(m => {
@@ -333,7 +449,7 @@ function loadState() {
 
   const rawC = parsed.cycles || parsed.sessions || [];
   const cycles = Array.isArray(rawC) && rawC.length ? rawC.map(c => {
-    const nc = createCycleObj(c.start || todayISO(0), c.end || todayISO(13)), sel = {}, vegMap = {}, bought = {}, carryBoxes = {};
+    const nc = createCycleObj(isISO(c.start) ? c.start : todayISO(0), isISO(c.end) ? c.end : todayISO(13)), sel = {}, vegMap = {}, bought = {}, carryBoxes = {};
     each(c.sel, (rid, v) => { if (R[rid] && num(v) > 0) sel[rid] = num(v); });
     each(c.vegMap, (rid, v) => { if (Array.isArray(v)) vegMap[rid] = v.map(mapOldItem).filter(x => VEG_KEYS.includes(x)); });
     each(c.bought, (ok, rec) => { const k = mapOldItem(ok); if (ITEMS[k] && !ITEMS[k].untracked && rec) bought[k] = { qty: num(rec.qty), cost: num(rec.cost), mode: rec.mode || (ITEMS[k].isWeighed ? 'base' : 'pack') }; });
@@ -987,21 +1103,21 @@ const CANCEL = B('ghost', 'closeModal()', '取消');
 const modalFoot = (p, uF, uL, sF, sL) => G2(p ? B('red', uF, uL) : CANCEL, B('', sF, sL), 'mt8');
 const STEP_ROW = (id, val, onIn, onChg, negs, poss, sFn, ph = '') =>
   RW(`${negs.map(([d, l, p]) => BG(sFn(d), l, `style="padding:${p || '9px 6px'}"`)).join('')}<input id="${id}" type="number" inputmode="decimal" step="any" class="inp tc b"${ph ? ` placeholder="${ph}"` : ''} value="${val}" oninput="${act(onIn)}"${onChg ? ` onchange="${act(onChg)}"` : ''}>${poss.map(([d, l, p]) => BG(sFn(d), l, `style="padding:${p || '9px 6px'}"`)).join('')}`, '', 'style="gap:5px"');
-const cycleActHtml = (c, st) => { const id = esc(c.id); return c.archived ? BG(`openModal('unarchive','${id}')`, '↩️ 反归档') + BS(`cloneCycle('${id}')`, '📋 复用新建') : B(`xs${st.allDone ? '' : ' soft'}`, `tryArchive('${id}')`, '📦 归档'); };
+const cycleActHtml = (c, st) => { const id = jsArg(c.id); return c.archived ? BG(`openModal('unarchive','${id}')`, '↩️ 反归档') + BS(`cloneCycle('${id}')`, '📋 复用新建') : B(`xs${st.allDone ? '' : ' soft'}`, `tryArchive('${id}')`, '📦 归档'); };
 
 function render() {
   try {
     const brand = $('brand-btn'), ht = $('home-tabs'), sw = $('subwrap'), sb = $('subbar'), app = $('app'), sBtn = $('sync-btn');
     if (!app) return;
     const auth = getGhAuth();
-    if (sBtn) sBtn.innerHTML = auth.token && auth.id ? '<span class="cloud-dot"></span>已连云' : '☁️ 同步';
+    if (sBtn) sBtn.innerHTML = syncLocked ? '<span class="cr">🔒 需解锁</span>' : (auth.token && auth.id ? `<span class="cloud-dot"></span>${hasE2eeKey() ? '🔐 已加密' : '已连云'}` : '☁️ 同步');
     const c = curCycle();
     if (!c) {
       ui.activeCycleId = null; brand.textContent = '🥗 备菜助手'; sw.style.display = 'none';
       if (ht) { ht.style.display = 'grid'; if ($('htab-cal')) $('htab-cal').className = ui.homeTab === 'cal' ? 'active' : ''; if ($('htab-cycles')) $('htab-cycles').className = ui.homeTab === 'cycles' ? 'active' : ''; }
       app.innerHTML = ui.homeTab === 'cal' ? renderCalendar() : renderHome();
     } else {
-      const d = calcCycle(c), st = getTabStatus(c, d), cid = esc(c.id);
+      const d = calcCycle(c), st = getTabStatus(c, d), cid = jsArg(c.id);
       brand.textContent = '← 主页'; if (ht) ht.style.display = 'none'; sw.style.display = 'block';
       sb.innerHTML = FL(`${c.archived ? `<b class="f13">📅 ${fmtRange(c.start, c.end)} (${c.days}天)</b>` : `<button type="button" class="date-edit-btn" onclick="APP.openModal('edit_date','${cid}')">📅 ${fmtRange(c.start, c.end)} (${c.days}天) ✏️</button>`}${T(c.archived ? 'w' : st.allDone ? 'g' : '', c.archived ? '🔒 已归档·只读' : st.allDone ? '✓ 全部就绪' : '进行中')}`, 'f1') + FL(cycleActHtml(c, st));
       [['menu', '🥘 选菜', st.menuDone], ['shop', '🛒 采购', st.shopDone], ['cook', '🍳 烹饪', st.cookDone], ['pack', '🍱 分装', st.packDone]].forEach(([k, l, dn]) => {
@@ -1073,7 +1189,7 @@ function renderCalendar() {
           const lk = isSlotLocked(e), isS = sel?.iso === iso && sel?.slot === sk, mList = getSlotMembers(e.byMember);
           const rows = mList.map(sm => {
             const mdn = !!sm.entry?.done, cv = sm.entry ? `flex:${sm.entry.id}` : 'none:';
-            return RW(`<span class="b f12 sh0" style="min-width:34px">${esc(sm.name)}</span>` + (mdn ? D('f1', `<span class="strike f12">${mealInfo(sm.entry).label}</span> ${T('g', '已核销')}`) : `<select class="inp sm-i f1" style="padding:4px 6px;font-size:12px" onchange="APP.setCalEditMemberMeal('${iso}','${sk}','${esc(sm.id)}',this.value)">${flexOnlyOpts(cv)}</select>`), '', 'style="gap:6px"');
+            return RW(`<span class="b f12 sh0" style="min-width:34px">${esc(sm.name)}</span>` + (mdn ? D('f1', `<span class="strike f12">${mealInfo(sm.entry).label}</span> ${T('g', '已核销')}`) : `<select class="inp sm-i f1" style="padding:4px 6px;font-size:12px" onchange="APP.setCalEditMemberMeal('${iso}','${sk}','${jsArg(sm.id)}',this.value)">${flexOnlyOpts(cv)}</select>`), '', 'style="gap:6px"');
           }).join('');
           const head = RW(FL(T('a', '👤 按成员分开', 'font-size:10.5px')) + FL(!lk ? BG(`unsplitCalEditSlot('${iso}','${sk}')`, '👥 同吃') + B(`xs ${isS ? 'amber' : 'ghost'}`, `clickSwapCalSlot('${iso}','${sk}')`, isS ? '选中' : '↔️') : T('g', '含已核销')));
           return D(`cal-slot${isS ? ' swap-sel' : ''}`, `<span class="cal-lbl" style="padding-top:4px">${l}</span>${D('f1', head + rows, 'style="display:flex;flex-direction:column;gap:5px"')}`, 'style="align-items:flex-start"');
@@ -1082,7 +1198,7 @@ function renderCalendar() {
         const isS = sel?.iso === iso && sel?.slot === sk, { free } = getUnallocBoxes(merged, iso, sk);
         return D(`cal-slot${isS ? ' swap-sel' : ''}`, `<span class="cal-lbl">${l}</span><select class="inp sm-i f1" style="padding:5px 6px;font-size:12.5px" onchange="APP.setCalEditSlot('${iso}','${sk}',this.value)">${mealOpts(e, free)}</select>${BG(`splitCalEditSlot('${iso}','${sk}')`, '👤', 'title="按成员分开"')}${B(`xs ${isS ? 'amber' : 'ghost'}`, `clickSwapCalSlot('${iso}','${sk}')`, isS ? '选中' : '↔️')}`);
       };
-      return CD(RW(`<b class="f13">📅 ${fmtDayLabel(iso)}</b>${isT ? T('g', '今天') : ''}`, 'mb6') + FL(`<span class="cal-lbl">早</span>` + getBfMembers(day).map(bm => { const lk = !!bm.entry?.done; return C(!!bm.entry, `toggleCalEditBreakfast('${iso}','${esc(bm.id)}')`, `${lk ? '✓ ' : bm.entry ? '🥣 ' : ''}${esc(bm.name)}`, lk ? 'disabled' : ''); }).join(''), 'mb6', 'style="gap:5px"') + slotR('lunch', '午') + slotR('dinner', '晚') + renderDayNutrHtml(iso, day, false), `cal-day${isT ? ' today' : ''}`);
+      return CD(RW(`<b class="f13">📅 ${fmtDayLabel(iso)}</b>${isT ? T('g', '今天') : ''}`, 'mb6') + FL(`<span class="cal-lbl">早</span>` + getBfMembers(day).map(bm => { const lk = !!bm.entry?.done; return C(!!bm.entry, `toggleCalEditBreakfast('${iso}','${jsArg(bm.id)}')`, `${lk ? '✓ ' : bm.entry ? '🥣 ' : ''}${esc(bm.name)}`, lk ? 'disabled' : ''); }).join(''), 'mb6', 'style="gap:5px"') + slotR('lunch', '午') + slotR('dinner', '晚') + renderDayNutrHtml(iso, day, false), `cal-day${isT ? ' today' : ''}`);
     };
     return CD(RW(`<b class="f14">✏️ 调整未来排期 (${allD.length}天)</b>` + FL(BG('cancelCalEdit()', '取消') + B('xs', 'saveCalEdit()', '✅ 保存排期', val.ok ? '' : 'disabled'))) + SM(sel ? '💡 已选中一顿餐食，点另一顿的「↔️」即可互换位置' : '仅显示今日及未来未核销餐次（过去已打勾的请在历史日期单餐修改）；点「👤」可按成员分开自由餐，点「↔️」互换。', 'mt6') + (val.ok ? SM(`<b>✓ 数量校验通过</b>${val.surplus.length ? ` · 未排保留库存：${val.surplus.join('、')}` : ''}`, 'mt6 cg') : SM(`<b>❌ 校验未通过：</b><br/>${val.errors.map(esc).join('<br/>')}`, 'mt6 cr')), val.ok ? 'soft' : 'err') + allD.map(dayEdit).join('');
   }
@@ -1092,17 +1208,17 @@ function renderCalendar() {
     const allIt = dayEntries(day), tot = allIt.length, dnC = allIt.filter(e => e.done).length;
     const cyc = day.cycleId ? cycById(day.cycleId) : null;
     const bfH = bfM.map(bm => {
-      const e = bm.entry, dn = !!e?.done, fn = `openCalMealModal('${iso}','breakfast','${esc(bm.id)}')`;
-      return RW(FL(`${e ? CHK(dn, `toggleCalBreakfast('${iso}','${esc(bm.id)}')`, 'style="width:21px;height:21px;font-size:11px"') : '<span class="chk-box" style="width:21px;height:21px;opacity:.25;border-style:dashed"></span>'}${D('f1 ptr', `<span class="b f12${dn ? ' strike' : ''}">${esc(bm.name)}</span><span class="sm" style="margin-left:4px">${e ? '🥣 酸奶碗' : '— 不吃'}</span>`, `onclick="APP.${fn}"`)}`, 'f1 nw', 'style="gap:7px"') + BG(fn, '✏️', 'style="padding:3px 7px"'), '', 'style="gap:6px"');
+      const e = bm.entry, dn = !!e?.done, fn = `openCalMealModal('${iso}','breakfast','${jsArg(bm.id)}')`;
+      return RW(FL(`${e ? CHK(dn, `toggleCalBreakfast('${iso}','${jsArg(bm.id)}')`, 'style="width:21px;height:21px;font-size:11px"') : '<span class="chk-box" style="width:21px;height:21px;opacity:.25;border-style:dashed"></span>'}${D('f1 ptr', `<span class="b f12${dn ? ' strike' : ''}">${esc(bm.name)}</span><span class="sm" style="margin-left:4px">${e ? '🥣 酸奶碗' : '— 不吃'}</span>`, `onclick="APP.${fn}"`)}`, 'f1 nw', 'style="gap:7px"') + BG(fn, '✏️', 'style="padding:3px 7px"'), '', 'style="gap:6px"');
     }).join('');
     const mH = ms.map(([sk, l]) => {
       const e = day[sk];
       if (e?.kind === 'split') {
         const sRows = getSlotMembers(e.byMember).map(sm => {
-          const me = sm.entry, mdn = !!me?.done, mi = me ? mealInfo(me) : null, mfn = `openCalMealModal('${iso}','${sk}','${esc(sm.id)}')`;
+          const me = sm.entry, mdn = !!me?.done, mi = me ? mealInfo(me) : null, mfn = `openCalMealModal('${iso}','${sk}','${jsArg(sm.id)}')`;
           const isEo = me?.kind === 'flex' && me.id === 'flex_eatout', eo = isEo ? normEatout(me.eatout) : null;
           const mTxt = isEo ? (eo ? `🍽️ ${eo.label ? esc(eo.label) + ' · ' : '外食 · '}${eo.kcal}kcal` : `🍽️ 外出就餐 ${T('a', '📝 补录', 'font-size:10px;padding:0 5px')}`) : (mi ? mi.label : '— 不吃');
-          return RW(FL(`${me ? CHK(mdn, `toggleCalMemberMeal('${iso}','${sk}','${esc(sm.id)}')`, 'style="width:21px;height:21px;font-size:11px"') : '<span class="chk-box" style="width:21px;height:21px;opacity:.25;border-style:dashed"></span>'}${D('f1 ptr', `<span class="b f12${mdn ? ' strike' : ''}">${esc(sm.name)}</span><span class="sm" style="margin-left:4px">${mTxt}</span>`, `onclick="APP.${mfn}"`)}`, 'f1 nw', 'style="gap:7px"') + BG(mfn, '✏️', 'style="padding:3px 7px"'), '', 'style="gap:6px"');
+          return RW(FL(`${me ? CHK(mdn, `toggleCalMemberMeal('${iso}','${sk}','${jsArg(sm.id)}')`, 'style="width:21px;height:21px;font-size:11px"') : '<span class="chk-box" style="width:21px;height:21px;opacity:.25;border-style:dashed"></span>'}${D('f1 ptr', `<span class="b f12${mdn ? ' strike' : ''}">${esc(sm.name)}</span><span class="sm" style="margin-left:4px">${mTxt}</span>`, `onclick="APP.${mfn}"`)}`, 'f1 nw', 'style="gap:7px"') + BG(mfn, '✏️', 'style="padding:3px 7px"'), '', 'style="gap:6px"');
         }).join('');
         return D('cal-slot', `<span class="cal-lbl" style="padding-top:4px">${l}</span>${D('f1', sRows, 'style="display:flex;flex-direction:column;gap:5px"')}`, 'style="align-items:flex-start"');
       }
@@ -1129,7 +1245,7 @@ function renderCalendar() {
 function renderHome() {
   const totS = state.cycles.reduce((a, c) => a + num(c.spend), 0), actC = state.cycles.filter(c => !c.archived), arcC = state.cycles.filter(c => c.archived);
   const card = c => {
-    const d = calcCycle(c), st = getTabStatus(c, d), cid = esc(c.id), paid = c.spend || d.boughtPaid;
+    const d = calcCycle(c), st = getTabStatus(c, d), cid = jsArg(c.id), paid = c.spend || d.boughtPaid;
     return CD(RW(D('', D('b', `📅 ${fmtRange(c.start, c.end)} <span class="mu">(${c.days}天)</span>`) + SM(`盒饭 ${d.boxMealsTotal}顿(${d.totBox}盒) · 灵活餐 ${d.flexMealsTotal}顿 · ${d.mem.length}人`, 'mt4')) + D('tr', D('b cp', `$${(paid || d.estCost).toFixed(2)}`) + SM(paid ? '实付' : '预估')), 'ptr', `onclick="APP.openCycle('${cid}')"`)
       + FL([['选菜', st.menuDone], ['采购', st.shopDone], ['烹饪', st.cookDone], ['分装', st.packDone]].map(([n, ok]) => `<span class="mini-pill${ok ? ' done' : ''}">${ok ? '✓ ' : ''}${n}</span>`).join(''), 'mt8')
       + RW(T(c.archived ? 'w' : st.allDone ? 'g' : '', c.archived ? '🔒 已归档·只读' : st.allDone ? '✓ 全部就绪' : '🟢 进行中') + FL(BG(`openCycle('${cid}')`, '进入 ›') + cycleActHtml(c, st) + B('xs red', `deleteCycle('${cid}')`, '🗑️')), 'mt8', 'style="padding-top:8px;border-top:1px solid var(--bd)"'));
@@ -1147,7 +1263,7 @@ function renderMenu(c, d, st) {
       + (cnt > 0 ? D('veg-bar', FL(`<span class="sm">配菜：</span>${VEG_KEYS.map(vk => C(vegs.includes(vk), `toggleVeg('${r.id}','${vk}')`, VEG_SHORT[vk], dis)).join('')}`) + (!ro ? BG(`randVeg('${r.id}')`, '🎲 换菜') : '')) + (sr ? D('mt6', sr.groupDetails.map(g => SM(`<b class="ct">${esc(g.names.join('、'))}</b>：<b>${g.kcal}kcal</b> · 蛋白${g.p}g · 脂肪${g.f}g · 碳水${g.c}g · 钠${g.na}mg`, 'cp', 'style="line-height:1.55"')).join(''), 'style="padding-top:5px;border-top:1px dashed var(--bd)"') : '') : ''), '', `style="${cnt ? 'border-color:var(--p);background:#f9fcf9;' : ''}padding:10px 11px"`);
   };
   const ovLast = getOverlapCalLast(c), ovNext = ovLast ? addDaysISO(ovLast, 1) : '';
-  const ovBanner = ovLast ? CD(RW(D('f1', D('b f12 cr', `⚠️ 周期起始日 (${c.start}) 与未核销日历重叠（排至 ${ovLast}）`) + SM(`期前待吃余量仅扣减 ${c.start} 之前的餐次；建议将本期顺延至 ${ovNext} 开始。`, 'mt4')) + B('xs amber sh0', `shiftCycleAfterCal('${esc(c.id)}','${ovNext}')`, `📅 改至${ovNext.slice(5)}`), '', 'style="gap:8px"'), 'err') : '';
+  const ovBanner = ovLast ? CD(RW(D('f1', D('b f12 cr', `⚠️ 周期起始日 (${c.start}) 与未核销日历重叠（排至 ${ovLast}）`) + SM(`期前待吃余量仅扣减 ${c.start} 之前的餐次；建议将本期顺延至 ${ovNext} 开始。`, 'mt4')) + B('xs amber sh0', `shiftCycleAfterCal('${jsArg(c.id)}','${ovNext}')`, `📅 改至${ovNext.slice(5)}`), '', 'style="gap:8px"'), 'err') : '';
   const availCarry = ro ? null : getBoxStockSummary(c.start, c.id);
   const sigM = obj => keys(obj).filter(k => num(obj[k]) > 0).sort().map(k => `${k}:${num(obj[k])}`).join(',');
   const carryDiff = !ro && sigM(fromEnt((availCarry?.items || []).map(x => [x.id, x.cnt]))) !== sigM(c.carryBoxes || {});
@@ -1170,7 +1286,7 @@ function renderMenu(c, d, st) {
 
 function renderShop(c, d, st) {
   const ovLast = getOverlapCalLast(c), ovNext = ovLast ? addDaysISO(ovLast, 1) : '';
-  const ovBanner = ovLast ? CD(RW(D('f1', D('b f12 cr', `⚠️ 周期起始日 (${c.start}) 与未核销日历重叠（排至 ${ovLast}）`) + SM(`期前待吃余量仅扣减 ${c.start} 之前的餐次；建议顺延至 ${ovNext} 开始。`, 'mt4')) + B('xs amber sh0', `shiftCycleAfterCal('${esc(c.id)}','${ovNext}')`, `📅 改至${ovNext.slice(5)}`), '', 'style="gap:8px"'), 'err') : '';
+  const ovBanner = ovLast ? CD(RW(D('f1', D('b f12 cr', `⚠️ 周期起始日 (${c.start}) 与未核销日历重叠（排至 ${ovLast}）`) + SM(`期前待吃余量仅扣减 ${c.start} 之前的餐次；建议顺延至 ${ovNext} 开始。`, 'mt4')) + B('xs amber sh0', `shiftCycleAfterCal('${jsArg(c.id)}','${ovNext}')`, `📅 改至${ovNext.slice(5)}`), '', 'style="gap:8px"'), 'err') : '';
   const row = (i, en) => {
     const rec = i.rec, ok = !!rec, sp = ok ? num(rec.cost) : i.est, sug = !i.isWeighed && i.packSize > 1 ? ` (${i.suggestPacks}${i.packUnit})` : i.isWeighed ? ` (${(i.shortfall / 1e3).toFixed(2)}kg)` : '';
     const sub = en ? `需 ${i.need}${i.unit} · 预计期初库存 ${i.baseStock}${i.unit}${i.pendingPre > 0 ? `（现${i.curStock}−周期前待吃${i.pendingPre}）` : ''}（充足，点此可额外囤货）` : `需 ${i.need}${i.unit} · 预计期初库存 ${i.baseStock}${i.unit}${i.pendingPre > 0 ? `（周期前待吃−${i.pendingPre}）` : ''} → <b>建议买 ${i.shortfall}${i.unit}${sug}</b>`;
@@ -1205,7 +1321,7 @@ function renderCook(c, d, st) {
       else if (item.kind === 'rice' && dn && c.riceDeducted?.[s.id]) sub = D('mt4', T('g', `✅ 已扣生米库存 ${c.riceDeducted[s.id].deducted}g`));
       return D(`cook-step${dn ? ' done-step' : ''}`, CHK(dn, fn, dis) + D('f1', D(`b f13${dn ? ' strike' : ''}`, s.t) + SM(s.d, 'mt4 ct') + sub + (eb ? FL(eb, 'mt6') : '')));
     };
-    return CD(`<button type="button" class="cook-head" onclick="APP.toggleCookCard('${esc(item.id)}')">${D('f1', FL(`<b class="f14">${item.emoji} ${item.name}</b>${T(allD ? 'g' : '', `${allD ? '✓ ' : ''}${dnC}/${item.steps.length}步`)}${bdg.join('')}`) + SM(item.summary, 'mt4'))}<span class="chev${open ? ' open' : ''}">▸</span></button>${open ? D('cook-body', (r?.method === 'teriyaki' && !ro ? FL(`<span class="sm">烤制方式：</span>${C(c.btMode === 'oven', "setBtMode('oven')", '🔥 烤箱 220°C')}${C(c.btMode === 'af', "setBtMode('af')", '🌀 空炸 200°C')}`, 'mt8 mb6') : '') + item.steps.map(sH).join('')) : ''}`, `cook-card${allD ? ' green' : ''}`);
+    return CD(`<button type="button" class="cook-head" onclick="APP.toggleCookCard('${jsArg(item.id)}')">${D('f1', FL(`<b class="f14">${item.emoji} ${item.name}</b>${T(allD ? 'g' : '', `${allD ? '✓ ' : ''}${dnC}/${item.steps.length}步`)}${bdg.join('')}`) + SM(item.summary, 'mt4'))}<span class="chev${open ? ' open' : ''}">▸</span></button>${open ? D('cook-body', (r?.method === 'teriyaki' && !ro ? FL(`<span class="sm">烤制方式：</span>${C(c.btMode === 'oven', "setBtMode('oven')", '🔥 烤箱 220°C')}${C(c.btMode === 'af', "setBtMode('af')", '🌀 空炸 200°C')}`, 'mt8 mb6') : '') + item.steps.map(sH).join('')) : ''}`, `cook-card${allD ? ' green' : ''}`);
   };
   return CD(RW(D('b f13', `🍳 本期烹饪清单 (${dnS}/${d.cookSteps.length} 步)`) + (eIds.length ? BG(`toggleAllCookCards(${!anyO})`, anyO ? '全部收起' : '全部展开') : '')) + SM('点开每道菜按步打钩：第一步填实际用肉量并实时扣库存（取消即恢复），最后一步填熟重自动换算分装克数。', 'mt6'), st.cookDone ? 'green' : 'soft')
     + (!d.cookPlan.length ? CD('请先在「🥘 选菜」页选择盒饭菜谱', 'mu tc', 'style="padding:22px"') : d.cookPlan.map(rCard).join(''))
@@ -1354,10 +1470,10 @@ function renderEatoutEditor(f, eoMems) {
   const curM = byId(eoMems, curMid) || eoMems[0], cur = f.eatout?.[curMid] || {};
   const pills = eoMems.map(m => {
     const eo = normEatout(f.eatout?.[m.id]);
-    return C(m.id === curMid, `selectEatoutMid('${esc(m.id)}')`, `${esc(m.name)} ${eo ? `✓${eo.kcal}` : '待填'}`);
+    return C(m.id === curMid, `selectEatoutMid('${jsArg(m.id)}')`, `${esc(m.name)} ${eo ? `✓${eo.kcal}` : '待填'}`);
   }).join('');
   const presets = EATOUT_PRESETS.map(p => C(false, `applyEatoutPreset('${p.id}')`, p.label)).join('');
-  const nf = (k, lbl) => D('', `<span class="sm">${lbl}</span><input type="number" inputmode="decimal" class="inp sm-i" value="${cur[k] ?? ''}" placeholder="0" oninput="APP.setEatoutField('${esc(curMid)}','${k}',this.value)">`);
+  const nf = (k, lbl) => D('', `<span class="sm">${lbl}</span><input type="number" inputmode="decimal" class="inp sm-i" value="${cur[k] ?? ''}" placeholder="0" oninput="APP.setEatoutField('${jsArg(curMid)}','${k}',this.value)">`);
   return CD(
     RW(`<b class="f13 cab">🍽️ 外食热量补录（按成员分开）</b>` + BG('copyEatoutPrompt()', '📋 复制AI提问词'), 'mb6')
     + FL(pills, 'mb6', 'style="gap:5px"')
@@ -1366,7 +1482,7 @@ function renderEatoutEditor(f, eoMems) {
       + `<textarea id="eo-paste" class="inp sm-i" rows="2" placeholder="粘贴 AI 回复（如：总计：热量 780 kcal，蛋白 32g，脂肪 28g，碳水 96g，钠 1850mg）"></textarea>`
       + FL(B('xs', 'parseEatoutPaste()', '✨ 自动解析填入') + (eoMems.length > 1 ? BG('copyEatoutToAll()', '📋 复制给其他外食成员') : '') + BG('clearEatoutMember()', '清空'), 'mt6 mb6')
       + FL(`<span class="sm">快捷档位：</span>` + presets, 'mb6', 'style="gap:4px"')
-      + D('mb6', `<span class="sm">餐名备注（可选，如拉面/麦当劳）</span><input class="inp sm-i" value="${esc(cur.label || '')}" placeholder="选填" oninput="APP.setEatoutField('${esc(curMid)}','label',this.value)">`)
+      + D('mb6', `<span class="sm">餐名备注（可选，如拉面/麦当劳）</span><input class="inp sm-i" value="${esc(cur.label || '')}" placeholder="选填" oninput="APP.setEatoutField('${jsArg(curMid)}','label',this.value)">`)
       + D('g3', nf('kcal', '卡路里(kcal)') + nf('p', '蛋白(g)') + nf('f', '脂肪(g)'))
       + D('g2 mt6', nf('c', '碳水(g)') + nf('na', '钠(mg)'))
     ), 'amber mt8', 'style="margin-bottom:0"');
@@ -1387,7 +1503,7 @@ function renderCalEditMealBody() {
   const slotMems = getSlotMembers(orig?.kind === 'split' ? orig.byMember : null);
   const splitUI = !isSplit ? '' : D('', slotMems.map(m => {
     const cv = f.byMember?.[m.id] || 'none:', hi = f.focusMid === m.id;
-    return RW(FL(`<b class="f12">${esc(m.name)}</b>${m.entry?.done ? T('g', '已核销', 'font-size:10px;padding:0 5px') : ''}`, 'sh0', 'style="min-width:48px"') + `<select class="inp sm-i f1" onchange="APP.setCalDraftMemberMeal('${esc(m.id)}',this.value)">${flexOnlyOpts(cv)}</select>`, '', `style="gap:8px;padding:6px${hi ? ';background:var(--ps);border-radius:8px' : ''}"`);
+    return RW(FL(`<b class="f12">${esc(m.name)}</b>${m.entry?.done ? T('g', '已核销', 'font-size:10px;padding:0 5px') : ''}`, 'sh0', 'style="min-width:48px"') + `<select class="inp sm-i f1" onchange="APP.setCalDraftMemberMeal('${jsArg(m.id)}',this.value)">${flexOnlyOpts(cv)}</select>`, '', `style="gap:8px;padding:6px${hi ? ';background:var(--ps);border-radius:8px' : ''}"`);
   }).join('')) + SM('💡 盒饭、烤肉、火锅按全家同吃计，需选这些请切回「全家同吃」', 'mt6');
   const eoMems = isBf ? [] : isSplit ? slotMems.filter(m => f.byMember?.[m.id] === 'flex:flex_eatout') : (f.kind === 'flex' && f.id === 'flex_eatout' ? slotMems : []);
   return CD(D('b', `📅 ${fmtDayLabel(f.iso)} · ${slotLbl}`) + SM(infoMsg, 'mt4'), 'soft')
@@ -1405,7 +1521,7 @@ function renderArchiveWarnBody(cid) {
   return CD(D('b', '检测到当前周期仍有未完成的环节！') + SM('归档后将锁定为只读、把新做盒饭入库并生成每日餐单日历（酸奶碗与灵活餐将在日历打勾时核销）。', 'mt4 cr'), 'err')
     + CD([['🥘 选菜', st.menuDone, st.menuReason], ['🛒 采购', st.shopDone, st.shopReason], ['🍳 烹饪', st.cookDone, st.cookReason], ['🍱 分装', st.packDone, st.packReason]].map(([l, ok, rs]) => RW(`<b class="f13">${ok ? '✅' : '❌'} ${l}</b><span class="sm b ${ok ? 'cg' : 'cr'}">${rs}</span>`, 'bb')).join(''))
     + CD(D('b f13', '📉 本期归档原料结算预览') + (ded || SM('原料已全部在烹饪/分装阶段扣减', 'mt4')) + SM('💡 酸奶碗原料、成品盒饭与灵活餐半成品不会在归档时扣除，将在日历打勾吃掉时核销。', 'mt6 cp'))
-    + G2(B('ghost', 'closeModal()', '返回继续完成'), B('amber', `proceedArchive('${esc(c.id)}', false)`, '⚠️ 确认仍要归档'), 'mt8');
+    + G2(B('ghost', 'closeModal()', '返回继续完成'), B('amber', `proceedArchive('${jsArg(c.id)}', false)`, '⚠️ 确认仍要归档'), 'mt8');
 }
 
 function renderNewCycleBoxBanner(s) {
@@ -1417,8 +1533,8 @@ const dateForm = (p, s, e, days, fn, onS = '') => FL([7, 14, 21].map(d => C(days
 
 const MODALS = {
   new() { const s = defaultNextCycleStart(); return { title: '➕ 新建备餐周期', body: D('', renderNewCycleBoxBanner(s), 'id="ns-carry-wrap"') + dateForm('ns', s, addDaysISO(s, 13), 14, 'setNewDays', 'onNewStartChange(this.value)') + B('full mt8', 'createNewCycle()', '创建并进入选菜 →') }; },
-  edit_date() { const c = cycById(ui.mdata); return { title: '📅 调整备餐日期', body: c ? dateForm('ed', c.start, c.end, c.days, 'setEditDays') + '<label class="flex sm mt8 ptr ct"><input id="ed-yog" type="checkbox" checked>同步调整每日酸奶碗早餐天数</label>' + G2(CANCEL, B('', `saveEditDate('${esc(c.id)}')`, '保存日期'), 'mt8') : '' }; },
-  unarchive() { const c = cycById(ui.mdata); return { title: '↩️ 确认反归档', body: c ? CD(D('b cab', `确定要将「${fmtRange(c.start, c.end)} (${c.days}天)」恢复为进行中吗？`) + SM('反归档后将解除只读锁定、清除归档快照，可重新编辑日期、选菜、采购、分装与时间线。', 'mt4 cad'), 'amber') + '<label class="flex sm mt8 ptr ct"><input id="ua-restore" type="checkbox" checked>同时回退归档时扣减的库存（推荐，避免再次归档重复扣减）</label>' + G2(CANCEL, B('amber', `executeUnarchive('${esc(c.id)}')`, '↩️ 确认反归档'), 'mt8') : '' }; },
+  edit_date() { const c = cycById(ui.mdata); return { title: '📅 调整备餐日期', body: c ? dateForm('ed', c.start, c.end, c.days, 'setEditDays') + '<label class="flex sm mt8 ptr ct"><input id="ed-yog" type="checkbox" checked>同步调整每日酸奶碗早餐天数</label>' + G2(CANCEL, B('', `saveEditDate('${jsArg(c.id)}')`, '保存日期'), 'mt8') : '' }; },
+  unarchive() { const c = cycById(ui.mdata); return { title: '↩️ 确认反归档', body: c ? CD(D('b cab', `确定要将「${fmtRange(c.start, c.end)} (${c.days}天)」恢复为进行中吗？`) + SM('反归档后将解除只读锁定、清除归档快照，可重新编辑日期、选菜、采购、分装与时间线。', 'mt4 cad'), 'amber') + '<label class="flex sm mt8 ptr ct"><input id="ua-restore" type="checkbox" checked>同时回退归档时扣减的库存（推荐，避免再次归档重复扣减）</label>' + G2(CANCEL, B('amber', `executeUnarchive('${jsArg(c.id)}')`, '↩️ 确认反归档'), 'mt8') : '' }; },
   buy: () => ({ title: '🛒 采购登记', body: renderBuyModalBody() }),
   cook_raw: () => ({ title: '🥩 确认实际用肉量', body: renderCookRawModalBody() }),
   cook_weigh: () => ({ title: '⚖️ 填入出锅熟重', body: renderCookWeighModalBody() }),
@@ -1435,7 +1551,7 @@ const MODALS = {
       title: '📦 全局库存与默认单价 (AUD)',
       body: RW('<span class="sm">采购入库 · 烹饪/日历打勾扣减（可为负）</span>' + BG('resetDefPrices()', '恢复默认单价'), 'mb6')
         + SC('🍱 成品盒饭冷冻库存 (按顿计 · 先进先出)', `<span class="sm">正库存 ${bs.total} 顿${schedBox > 0 ? ` · 已排待吃 ${schedBox} · 未排结余 ${bsLeft.total}` : ''}</span>`, 'style="margin-top:4px"')
-        + CD((batches.length ? batches.map(b => { const r = R[b.rid], dt = fmtBatchDate(b.createdAt), pt = fmtPortionsShort(b.portions); return RW(D('f1', FL(`<b class="f12">${r.emoji} ${r.name}</b>${REDT(r)}${dt ? T('a', esc(dt), 'font-size:10px;padding:1px 6px') : ''}`) + SM(`🥦 ${esc((b.vegs || []).map(v => VEG_SHORT[v]).join('+'))}${b.vegUmami === false ? ' (无味精)' : ''}`, 'mt4') + (pt ? SM(esc(pt), '', 'style="font-size:10.5px"') : '')) + NI(b.cnt, `setBoxBatchCnt('${esc(b.id)}',this.value)`, 'sm-i tc sh0', `style="width:68px;${neg(b.cnt)}"`), '', 'style="padding:6px 0;border-bottom:1px dashed var(--pb);align-items:flex-start"'); }).join('') : SM('当前无成品盒饭库存（归档备餐后自动入库）')) + RW(`<select id="add-box-sel" class="inp sm-i f1">${RECIPES.map(r => `<option value="${r.id}">${r.emoji} ${r.name}</option>`).join('')}</select>${BS('incBoxStock()', '+1顿')}`, 'mt6', 'style="gap:6px"'), 'soft')
+        + CD((batches.length ? batches.map(b => { const r = R[b.rid], dt = fmtBatchDate(b.createdAt), pt = fmtPortionsShort(b.portions); return RW(D('f1', FL(`<b class="f12">${r.emoji} ${r.name}</b>${REDT(r)}${dt ? T('a', esc(dt), 'font-size:10px;padding:1px 6px') : ''}`) + SM(`🥦 ${esc((b.vegs || []).map(v => VEG_SHORT[v]).join('+'))}${b.vegUmami === false ? ' (无味精)' : ''}`, 'mt4') + (pt ? SM(esc(pt), '', 'style="font-size:10.5px"') : '')) + NI(b.cnt, `setBoxBatchCnt('${jsArg(b.id)}',this.value)`, 'sm-i tc sh0', `style="width:68px;${neg(b.cnt)}"`), '', 'style="padding:6px 0;border-bottom:1px dashed var(--pb);align-items:flex-start"'); }).join('') : SM('当前无成品盒饭库存（归档备餐后自动入库）')) + RW(`<select id="add-box-sel" class="inp sm-i f1">${RECIPES.map(r => `<option value="${r.id}">${r.emoji} ${r.name}</option>`).join('')}</select>${BS('incBoxStock()', '+1顿')}`, 'mt6', 'style="gap:6px"'), 'soft')
         + SC('🧊 周末半成品冷冻库存', '', 'style="margin-top:4px"')
         + CD(entries(SEMI_ITEMS).map(([k, sp]) => { const ps = num(pendAll.semiStock[k]); return RW(D('f1', `<b class="f12">${sp.name}</b>` + (ps > 0 ? SM(`已排待吃 −${ps}${sp.unit} · 预计余 ${rnd((state.semiStock[k] || 0) - ps)}${sp.unit}`, 'ca') : '')) + NI(state.semiStock[k], `setSemi('${k}',this.value)`, 'sm-i tc', `style="width:68px;${neg(state.semiStock[k])}"`), '', 'style="padding:6px 0;border-bottom:1px dashed var(--ad)"'); }).join(''), 'amber')
         + STORES.map(sn => { const ks = keys(ITEMS).filter(k => ITEMS[k].store === sn && !ITEMS[k].untracked); return ks.length ? SC(`🏪 ${sn}`, `<span class="sm">${ks.length}项</span>`) + ks.map(k => { const it = ITEMS[k], ps = round(pendAll.stock[k] || 0); return CD(`<b class="f12">${it.name}</b>` + (ps > 0 ? SM(`已排待吃 −${ps}${it.unit} · 预计余 ${round((state.stock[k] || 0) - ps)}${it.unit}`, 'mt4 ca') : '') + G2(D('', `<span class="sm">库存(${it.unit})</span>` + NI(state.stock[k], `setInv('${k}',this.value)`, 'sm-i', neg(state.stock[k]) ? `style="${neg(state.stock[k])}"` : '')), D('', `<span class="sm">$/${it.packUnit}</span>` + NI(state.prices[k], `setPrice('${k}',this.value)`, 'sm-i', 'step="0.01"')), 'mt4'), '', 'style="padding:8px 10px;margin-bottom:6px"'); }).join('') : ''; }).join(''),
@@ -1455,11 +1571,37 @@ const MODALS = {
     };
   },
   sync() {
-    const auth = getGhAuth();
+    const auth = getGhAuth(), d = ui.syncDraft || {}, hasTk = Boolean(auth.token), hasKey = hasE2eeKey();
+    const editingTk = Boolean(d.editingTk), editingPass = Boolean(d.editingPass), showTk = Boolean(d.showTk), showPass = Boolean(d.showPass);
+    const tkVal = d.draftTk !== undefined ? d.draftTk : (editingTk ? '' : auth.token);
+    const pVal = d.draftPass !== undefined ? d.draftPass : '', pConf = d.draftConf !== undefined ? d.draftConf : '';
+    const modeLabel = e2eeStorageMode === 'idb-pbkdf2' ? 'IndexedDB 不可导出密钥' : (e2eeStorageMode === 'idb-wrapped' ? 'IndexedDB 设备密钥加密封装' : (e2eeStorageMode === 'memory' ? '仅本次会话内存有效' : ''));
+    const card1 = (hasTk && !editingTk)
+      ? CD(RW(D('f1', D('b f12 cg', '☁️ 1. 云端连接 · Token 已保存') + SM(`${syncLocked ? '🔴 云端已加密，等待下方输入口令' : (auth.id ? '🟢 云端同步已就绪' : '🔵 点下方「上传」或「拉取」完成绑定')}<br/>Gist ID：${esc(auth.id || '首次拉取自动查找 / 上传自动创建')}${auth.last ? ` · 上次：${esc(auth.last)}` : ''}`, 'mt4', 'style="word-break:break-all"')) + D('sh0', BG('toggleEditGhToken(true)', '更换 Token') + (auth.id ? D('mt4 tr', BG('clearGistId()', '清除 ID')) : ''))), 'soft')
+      : CD(RW(D('b f12', '☁️ 1. 云端连接（GitHub Token）') + FL(BG("toggleSyncVis('showTk')", showTk ? '🙈 隐藏' : '👁️ 显示') + (hasTk ? BG('toggleEditGhToken(false)', '取消') : '')), 'mb6')
+        + `<input id="g-tk" type="${showTk ? 'text' : 'password'}" autocomplete="off" class="inp sm-i" placeholder="粘贴 ghp_... 或 github_pat_...（仅勾选 gist 权限）" value="${esc(tkVal)}">`
+        + SM(hasTk ? '同账号更换新 Token 不会影响已有加密口令或历史数据。' : '仅存本机浏览器独立键，上传与导出均自动脱敏并正则熔断。', 'mt6')
+        + (hasTk ? B('full mt8', 'saveGhToken()', '💾 保存新 Token') : ''), 'soft');
+    const card2 = syncLocked
+      ? CD(RW(D('b f12 cr', '🔒 2. 输入共享加密口令解锁') + BG("toggleSyncVis('showPass')", showPass ? '🙈 隐藏' : '👁️ 显示'), 'mb6')
+        + SM('云端备菜数据已开启端到端加密（本地数据未被改动），输入口令一次即可恢复同步：', 'mb6 cr')
+        + `<input id="g-e2ee" type="${showPass ? 'text' : 'password'}" autocomplete="current-password" class="inp sm-i" placeholder="输入共享加密口令" value="${esc(pVal)}">`
+        + B('full mt8', 'gistPull()', '🔓 解锁并拉取云端数据'), 'err')
+      : (hasKey && !editingPass)
+        ? CD(RW(D('f1', D('b f12 cg', '🔐 2. 云端内容加密 · 已启用') + SM(`${esc(modeLabel)} · 本机不存明文不回显；换 Token 无需改此口令。`, 'mt4')) + B('xs ghost sh0', 'toggleEditE2eePass(true)', '🔑 修改口令')), 'soft')
+        : (!hasKey && !editingPass)
+          ? CD(RW(D('f1', D('b f12', '🔐 2. 云端内容加密（AES-256-GCM · 可选）') + SM('当前为明文同步；开启后云端仅存密文，不丢历史数据。', 'mt4')) + B('xs soft sh0', 'toggleEditE2eePass(true)', '🔐 开启加密')), 'soft')
+          : CD(RW(D('b f12', `🔐 2. ${hasKey ? '修改端到端加密口令' : '开启端到端加密'}`) + FL(BG("toggleSyncVis('showPass')", showPass ? '🙈 隐藏' : '👁️ 显示') + BG('toggleEditE2eePass(false)', '取消')), 'mb6')
+            + `<input id="g-e2ee" type="${showPass ? 'text' : 'password'}" autocomplete="new-password" class="inp sm-i" placeholder="${hasKey ? '输入新加密口令（至少 6 位）' : '设置共享加密口令（至少 6 位）'}" value="${esc(pVal)}">`
+            + `<input id="g-e2ee-confirm" type="${showPass ? 'text' : 'password'}" autocomplete="new-password" class="inp sm-i mt6" placeholder="再次输入确认口令（防止打错）" value="${esc(pConf)}">`
+            + SM(hasKey ? '将验证旧密钥后，用新口令重加密上传（不动 GitHub Token）。' : '开启后将用 AES-256-GCM 加密覆盖原 Gist，历史数据一条不丢。', 'mt6')
+            + SM('⚠️ 口令转为不可导出密钥存在本机，<b>忘记口令无法解密云端密文</b>，请存入 iPhone 密码本。', 'mt4 cab')
+            + B('full mt8', 'gistPush()', `🔐 ${hasKey ? '保存新口令并重加密上传' : '开启加密并上传云端'}`), 'soft');
     return {
       title: '☁️ GitHub 私有 Gist 云同步',
-      body: CD('🔒 <b>安全隔离</b>：Token 仅存本机独立键，上传 Gist 与导出 JSON 均自动脱敏并触发正则熔断，绝不泄漏。', 'green cg', 'style="padding:9px 11px;font-size:12px"')
-        + CD(D('b', 'GitHub Token (仅勾选 gist 权限)') + `<input id="g-tk" type="password" class="inp mt6" placeholder="粘贴 ghp_... Token" value="${esc(auth.token)}">` + RW(SM(`Gist ID：${esc(auth.id || '自动创建')}<br/>上次同步：${esc(auth.last || '未同步')}`, 'f1', 'style="word-break:break-all"') + (auth.id ? BG('clearGistId()', '清除 Gist ID') : ''), 'mt6') + G2(B('', 'gistPush()', '保存并上传'), B('soft', 'gistPull()', '从云端拉取'), 'mt8'))
+      body: CD('🔒 <b>双层隔离保护</b>：1 号卡管通道（仅需 gist 权限 Token），2 号卡管内容加密（AES-256-GCM 口令），完全独立、互不影响。', 'green cg', 'style="padding:9px 11px;font-size:12px"')
+        + card1 + card2
+        + G2(B('', 'gistPush()', `⬆️ 保存并${hasKey ? '加密' : ''}上传`), B('soft', 'gistPull()', '🔄 从云端拉取'), 'mb6')
         + CD(B('ghost', 'exportJSON()', '导出 JSON') + B('ghost', "!document.getElementById('imp-f').click()", '导入 JSON') + '<input id="imp-f" type="file" accept=".json" style="display:none" onchange="APP.importJSON(this)">', 'g2')
         + B('red full mt6', 'hardReset()', '🗑️ 重置本地全部数据')
         + RW(`<span>备菜助手版本：${APP_VERSION}</span>` + BG('forceRefreshApp()', '🔄 强制刷新最新版本'), 'sm mt8', 'style="padding:4px 2px 2px"'),
@@ -1475,39 +1617,85 @@ function renderModal() {
   mask.classList.add('open');
 }
 
-// 8. GITHUB GIST SYNC
-const ghErr = (r, p) => r.status === 401 ? 'Token 已失效或被撤销，请在 GitHub 重新生成仅勾选 gist 权限的新 Token' : r.status === 404 ? (p ? '云端 Gist 不存在，请先点「清除 Gist ID」再试' : '云端 Gist 不存在，可点「清除 Gist ID」后重新上传自动新建') : null;
-async function ghFetch(url, token, isPull, silent, opt = {}) {
-  const res = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', ...(opt.body ? { 'Content-Type': 'application/json' } : {}) } });
-  const err = ghErr(res, isPull); if (err) { if (!silent) showToast(err, 'err'); return null; }
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  return res.json();
+// 8. GITHUB GIST SYNC (WITH OPTIONAL E2EE)
+const ghErr = (r, p) => r.status === 401 ? 'Token 已失效或被撤销，请在 GitHub 重新生成仅勾选 gist 权限的新 Token' : r.status === 403 ? '权限不足或触发限流，请确认 Token 勾选了 gist 权限' : r.status === 404 ? (p ? '云端 Gist 不存在，请先点「清除 ID」再试' : '云端 Gist 不存在，可点「清除 ID」后重新上传自动新建') : null;
+async function fetchRemoteGist(auth) {
+  const headers = { Authorization: 'Bearer ' + auth.token, Accept: 'application/vnd.github+json' };
+  let url = auth.id ? 'https://api.github.com/gists/' + auth.id : null, fid = auth.id;
+  if (!url) {
+    const res = await fetch('https://api.github.com/gists', { headers, cache: 'no-store' });
+    const err = ghErr(res, true); if (err) return { error: err };
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const list = await res.json();
+    const f = (Array.isArray(list) ? list.filter(g => g.files?.[GIST_FILENAME]).sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''))) : [])[0];
+    if (!f) return { notFound: true, error: '未找到云端备份' };
+    url = f.url || ('https://api.github.com/gists/' + f.id); fid = f.id;
+  }
+  const detRes = await fetch(url, { headers, cache: 'no-store' });
+  const err = ghErr(detRes, true); if (err) return { error: err };
+  if (!detRes.ok) throw new Error('HTTP ' + detRes.status);
+  const det = await detRes.json(), fObj = det.files?.[GIST_FILENAME];
+  if (!fObj) return { error: '云端备份内容为空' };
+  let content = fObj.content;
+  if (fObj.truncated && fObj.raw_url) {
+    const rawRes = await fetch(fObj.raw_url, { headers, cache: 'no-store' });
+    if (!rawRes.ok) throw new Error('拉取大文件失败 HTTP ' + rawRes.status);
+    content = await rawRes.text();
+  }
+  return { id: fid || det.id || auth.id, content };
 }
-async function pushGist(silent) {
+async function pushGist(silent, prevKey = null) {
+  await ensureE2eeLoaded();
   const auth = getGhAuth(); if (!auth.token) return;
+  const curKey = e2eeKey;
   try {
-    const data = await ghFetch('https://api.github.com/gists' + (auth.id ? '/' + auth.id : ''), auth.token, false, silent, { method: auth.id ? 'PATCH' : 'POST', body: JSON.stringify({ description: 'Meal Prep PWA Sync', public: false, files: { 'meal_prep_sync_data.json': { content: serializeSafe(state) } } }) });
-    if (!data) return;
-    setGhAuth({ id: data.id, last: new Date().toLocaleString() }); render();
-    if (!silent) showToast('☁️ 云端安全同步成功', 'ok');
-  } catch (e) { if (!silent) showToast('同步失败: ' + e.message, 'err'); }
+    if (auth.id && (!curKey || prevKey)) {
+      let rem = null;
+      try { rem = await fetchRemoteGist(auth); } catch (e) {}
+      if (rem && !rem.error && rem.content) {
+        const unpacked = await unpackCloudContent(rem.content, curKey, prevKey);
+        if (unpacked.encrypted && !curKey) { const e = new Error('云端数据已加密，禁止明文覆盖，请先输入共享加密口令'); e.code = 'E2EE_REQUIRED'; throw e; }
+      }
+    }
+    const safeContent = serializeSafe(state);
+    const uploadContent = curKey ? await encryptCloudPayload(safeContent, curKey) : safeContent;
+    const res = await fetch('https://api.github.com/gists' + (auth.id ? '/' + auth.id : ''), {
+      method: auth.id ? 'PATCH' : 'POST',
+      headers: { Authorization: 'Bearer ' + auth.token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ description: 'Meal Prep PWA Sync', public: false, files: { [GIST_FILENAME]: { content: uploadContent } } }),
+    });
+    const err = ghErr(res, false); if (err) { if (!silent) showToast(err, 'err'); return; }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    syncLocked = false; lockHintShown = false; ui.syncDraft = {};
+    setGhAuth({ id: data.id || auth.id, last: new Date().toLocaleString() }); render();
+    if (!silent) showToast(curKey ? '🔐 私有云端加密同步成功' : '☁️ 云端安全同步成功', 'ok');
+  } catch (e) {
+    if (e && (e.code === 'E2EE_REQUIRED' || e.code === 'E2EE_WRONG_PASS')) {
+      syncLocked = true; render();
+      if (!silent) showToast(e.message, 'err');
+      else if (!lockHintShown) { lockHintShown = true; showToast('🔒 云端数据已加密，请点右上角输入共享口令解锁', 'err'); }
+    } else if (!silent) showToast('同步失败: ' + e.message, 'err');
+  }
 }
 async function pullGist() {
+  await ensureE2eeLoaded();
   const auth = getGhAuth(); if (!auth.token) return showToast('请先填写 Token', 'err');
   try {
-    let url = auth.id ? 'https://api.github.com/gists/' + auth.id : null, fid = auth.id;
-    if (!url) {
-      const list = await ghFetch('https://api.github.com/gists', auth.token, true, false); if (!list) return;
-      const matches = Array.isArray(list) ? list.filter(g => g.files?.['meal_prep_sync_data.json']).sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''))) : [];
-      const f = matches[0]; if (!f) return showToast('未找到云端备份', 'err');
-      url = f.url; fid = f.id;
-    }
-    const det = await ghFetch(url, auth.token, true, false); if (!det) return;
-    const fObj = det.files?.['meal_prep_sync_data.json']; if (!fObj?.content) return showToast('云端备份内容为空', 'err');
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeForCloud(JSON.parse(fObj.content))));
-    loadState(); setGhAuth({ id: fid || det.id, last: new Date().toLocaleString() });
-    ui.modal = null; render(); showToast('☁️ 已拉取云端数据', 'ok');
-  } catch (e) { showToast('拉取失败: ' + e.message, 'err'); }
+    const rem = await fetchRemoteGist(auth);
+    if (!rem || rem.error) return showToast(rem?.error || '拉取失败', 'err');
+    const unpacked = await unpackCloudContent(rem.content, e2eeKey);
+    syncLocked = false; lockHintShown = false; ui.syncDraft = {};
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeForCloud(unpacked.data)));
+    loadState(); setGhAuth({ id: rem.id, last: new Date().toLocaleString() });
+    ui.modal = null; render();
+    showToast(unpacked.encrypted ? '🔐 已解密并拉取云端数据' : '☁️ 已拉取云端数据', 'ok');
+  } catch (e) {
+    if (e && (e.code === 'E2EE_REQUIRED' || e.code === 'E2EE_WRONG_PASS')) {
+      syncLocked = true; render();
+      showToast(e.message, 'err');
+    } else showToast('拉取失败: ' + e.message, 'err');
+  }
 }
 
 // 9. PUBLIC API (window.APP)
@@ -1579,7 +1767,7 @@ window.APP = {
   openCycle(id) { ui.activeCycleId = id; ui.tab = 'menu'; ui.expandedCook = {}; render(); window.scrollTo(0, 0); },
   setTab(t) { ui.tab = t; render(); window.scrollTo(0, 0); },
   openModal(n, d) { openM(n, d || null); },
-  closeModal() { ui.modal = ui.buyDraft = ui.cookDraft = ui.calDraft = ui.archCalDraft = null; renderModal(); },
+  closeModal() { ui.modal = ui.buyDraft = ui.cookDraft = ui.calDraft = ui.archCalDraft = null; ui.syncDraft = {}; renderModal(); },
   toggleEnough() { ui.showEnough = !ui.showEnough; render(); },
   togglePastCal() { ui.showPastCal = !ui.showPastCal; render(); },
   setNewDays(d, el) { setPresetDays('ns', d, el); },
@@ -2014,9 +2202,48 @@ window.APP = {
   addMem() { state.personnel.push({ id: 'm' + Date.now(), name: '新成员', cookedRice: 126, meat: 120, veg: 150, eatYogurt: true, yogurt: { ...DEF_YOGURT } }); commit(); },
   delMem(i) { if (state.personnel.length > 1) { state.personnel.splice(i, 1); commit(); } },
 
-  gistPush() { const tk = ($('g-tk').value || '').trim(); setGhAuth({ token: tk }); if (!tk) return showToast('请先填写 GitHub Token', 'err'); return pushGist(false); },
-  gistPull() { const tk = ($('g-tk').value || '').trim(); if (tk) setGhAuth({ token: tk }); return pullGist(); },
-  clearGistId() { setGhAuth({ id: '' }); renderModal(); showToast('已清除 Gist ID'); },
+  _stashSyncDraft() {
+    if (ui.modal !== 'sync') return;
+    ui.syncDraft = ui.syncDraft || {};
+    if ($('g-tk')) ui.syncDraft.draftTk = $('g-tk').value;
+    if ($('g-e2ee')) ui.syncDraft.draftPass = $('g-e2ee').value;
+    if ($('g-e2ee-confirm')) ui.syncDraft.draftConf = $('g-e2ee-confirm').value;
+  },
+  toggleEditGhToken(on) { if (ui.modal !== 'sync') return; this._stashSyncDraft(); Object.assign(ui.syncDraft, { editingTk: Boolean(on), showTk: false, draftTk: '' }); renderModal(); },
+  saveGhToken() {
+    const tk = ($('g-tk')?.value || '').trim();
+    if (!tk) return showToast('请先粘贴新的 GitHub Token', 'err');
+    setGhAuth({ token: tk }); Object.assign(ui.syncDraft, { editingTk: false, showTk: false, draftTk: '' });
+    render(); showToast('✅ 已更新 GitHub Token（加密口令不受影响）', 'ok');
+  },
+  toggleEditE2eePass(on) { if (ui.modal !== 'sync') return; this._stashSyncDraft(); Object.assign(ui.syncDraft, { editingPass: Boolean(on), showPass: false, draftPass: '', draftConf: '' }); renderModal(); },
+  toggleSyncVis(k) { if (ui.modal !== 'sync') return; this._stashSyncDraft(); ui.syncDraft[k] = !ui.syncDraft[k]; renderModal(); },
+  async gistPush() {
+    await ensureE2eeLoaded();
+    const tk = ($('g-tk')?.value || '').trim() || getGhAuth().token;
+    if (!tk) return showToast('请先填写 GitHub Token', 'err');
+    const prevKey = e2eeKey, prevMode = e2eeStorageMode, prevRec = await idbOp('readonly', s => s.get('e2ee')).catch(() => null);
+    const typedPass = ($('g-e2ee')?.value || '').trim(), confPass = ($('g-e2ee-confirm')?.value || '').trim();
+    if (typedPass) {
+      if (typedPass.length < 6) return showToast('加密口令至少需要 6 位字符', 'err');
+      if (confPass !== typedPass) return showToast('首次开启或修改加密口令时，请在确认框再输一遍相同口令', 'err');
+      await saveE2eePassphrase(typedPass);
+    }
+    setGhAuth({ token: tk });
+    await pushGist(false, typedPass ? prevKey : null);
+    if (syncLocked && typedPass) await restoreE2eeKeyObj(prevKey, prevMode, prevRec);
+  },
+  async gistPull() {
+    await ensureE2eeLoaded();
+    const tk = ($('g-tk')?.value || '').trim() || getGhAuth().token;
+    if (tk) setGhAuth({ token: tk });
+    const prevKey = e2eeKey, prevMode = e2eeStorageMode, prevRec = await idbOp('readonly', s => s.get('e2ee')).catch(() => null);
+    const typedPass = ($('g-e2ee')?.value || '').trim();
+    if (typedPass) await saveE2eePassphrase(typedPass);
+    await pullGist();
+    if (syncLocked && typedPass) await restoreE2eeKeyObj(prevKey, prevMode, prevRec);
+  },
+  clearGistId() { setGhAuth({ id: '' }); syncLocked = false; renderModal(); showToast('已清除 Gist ID'); },
   exportJSON() { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([serializeSafe(state)], { type: 'application/json' })); a.download = `meal_prep_${todayISO(0)}.json`; a.click(); showToast('✅ 已安全导出 JSON', 'ok'); } catch (e) { showToast(e.message, 'err'); } },
   importJSON(input) {
     const f = input.files?.[0]; if (!f) return;
@@ -2069,6 +2296,7 @@ async function checkAppUpdate(force = false) {
 function init() {
   try {
     loadState(); const res = autoCheckPastMeals(); render();
+    ensureE2eeLoaded().then(() => { if (hasE2eeKey()) render(); }).catch(() => {});
     if (res.count > 0) showToast(res.shortages.length ? `✅ 已自动核销 ${res.count} 顿（部分库存不足）` : `✅ 已自动核销未打钩的 ${res.count} 顿餐食`, res.shortages.length ? 'err' : 'ok');
     if (location.protocol === 'https:' && location.hostname !== 'mealprep.test') {
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
