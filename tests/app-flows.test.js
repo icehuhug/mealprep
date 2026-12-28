@@ -724,7 +724,9 @@ describe('APP UI & workflow flows', () => {
       $('g-e2ee-confirm').value = 'rotated-pass-99';
       await APP.gistPush();
       assert.equal(T.isEncryptedEnvelope(JSON.parse(cloudContent)), true);
-      assert.ok(text('modal-card').includes('已启用'));
+      const syncTxt = text('modal-card');
+      assert.ok(syncTxt.includes('已启用'));
+      assert.ok(!/AES-256-GCM|IndexedDB|双层隔离|正则熔断/.test(syncTxt));
     } finally { appA.close(); }
 
     // Device B: fresh device with token + gistId, NO passphrase yet

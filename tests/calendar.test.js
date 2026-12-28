@@ -239,7 +239,7 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       assert.equal(vBad.ok, false);
       APP.saveCalEdit();
       assert.ok(T.ui.calEdit); // still in edit mode!
-      assert.match(app.toast(), /校验未通过/);
+      assert.match(app.toast(), /库存不足/);
 
       // Fix lunch back to chicken_taco -> save succeeds!
       APP.setCalEditSlot('2026-03-02', 'lunch', 'box:chicken_taco');
@@ -1071,7 +1071,7 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       assert.ok(calHtml.includes('白灼羊肉'));
       assert.ok(calHtml.includes('部分成员含外出未计'));
       assert.ok(calHtml.includes('(含外出)'));
-      assert.ok(calHtml.includes('0/7 已核销')); // 3 bf + 3 split lunch + 1 dinner box
+      assert.ok(calHtml.includes('0/7 已吃')); // 3 bf + 3 split lunch + 1 dinner box
 
       // Verify per-member daily nutrition reflects distinct meals
       const nutr = T.calcDayNutrition(T.state.calendar['2026-03-05']);
@@ -1346,7 +1346,7 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       // 2. Inventory modal shows scheduled pending & projected remaining for boxes, semi-stock & yogurt
       APP.openModal('inv');
       const invTxt = text('modal-card');
-      assert.ok(invTxt.includes('正库存 5 顿 · 已排待吃 4 · 未排结余 1'));
+      assert.ok(invTxt.includes('共 5 顿 · 已排待吃 4 · 未排结余 1'));
       assert.ok(invTxt.includes('已排待吃 −1份 · 预计余 1份')); // semi_bbq_beef: 2 - 1 = 1
       assert.ok(invTxt.includes('已排待吃 −4份 · 预计余 2份')); // semi_beef_roll: 6 - 4 = 2
       assert.ok(invTxt.includes('已排待吃 −400g · 预计余 1600g')); // yogurt: 2000 - 400 = 1600
@@ -1357,7 +1357,7 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       assert.equal($('ns-a').value, '2026-03-14');
       assert.equal($('ns-b').value, '2026-03-27');
       const newTxt = text('modal-card');
-      assert.ok(newTxt.includes('预计期初还有 1 顿盒饭结余（现库 5 顿 − 周期前已排未核销 4 顿'));
+      assert.ok(newTxt.includes('预计期初还有 1 顿盒饭结余（现库 5 顿 − 周期前待吃 4 顿'));
       assert.ok(newTxt.includes('卤牛肉 ×1顿'));
 
       APP.createNewCycle();
@@ -1398,11 +1398,11 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       // 7. If user sets start date overlapping existing calendar (03-10), warning banner & 1-click shift fix it!
       nc.start = '2026-03-10'; nc.end = '2026-03-23';
       APP.setTab('menu');
-      assert.ok(text().includes('与未核销日历重叠（排至 2026-03-13）'));
+      assert.ok(text().includes('与待吃日历重叠（排至 2026-03-13）'));
       APP.shiftCycleAfterCal(nc.id, '2026-03-14');
       assert.equal(nc.start, '2026-03-14');
       assert.equal(nc.end, '2026-03-27');
-      assert.ok(!text().includes('与未核销日历重叠'));
+      assert.ok(!text().includes('与待吃日历重叠'));
     } finally { app.close(); }
   });
 

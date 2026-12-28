@@ -137,7 +137,7 @@ const keys = Object.keys, vals = Object.values, entries = Object.entries, fromEn
 const each = (o, fn) => entries(o || {}).forEach(([k, v]) => fn(k, v));
 
 // 1. CONSTANTS & DATA TABLES
-const APP_VERSION = '2026.12.28-r4', SHELL_CACHE = 'meal-prep-shell-v1';
+const APP_VERSION = '2026.12.28-r5', SHELL_CACHE = 'meal-prep-shell-v1';
 const STORAGE_KEY = 'meal_prep_pwa_v14', TOKEN_KEY = 'meal_prep_gh_token', GIST_KEY = 'meal_prep_gh_gist_id', LAST_SYNC_KEY = 'meal_prep_last_sync';
 const E2EE_TAG = 'mealprep-e2ee-v1', E2EE_ITER = 200000, E2EE_IDB_NAME = 'meal_prep_keystore_v1', GIST_FILENAME = 'meal_prep_sync_data.json';
 const AUTH_KEYS = { token: TOKEN_KEY, id: GIST_KEY, last: LAST_SYNC_KEY };
@@ -256,7 +256,7 @@ const dateRangeISOs = (a, b) => Array.from({ length: diffDays(a, b) }, (_, i) =>
 const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 function showToast(msg, type = '') { const el = $('toast'); if (!el) return; el.textContent = msg; el.className = 'show' + (type ? ' ' + type : ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.className = ''; }, 3000); }
-function renderError(err) { const app = $('app'); if (app) app.innerHTML = `<div class="card err"><div class="b">⚠️ 应用运行异常</div><div class="sm mt6 cr" style="word-break:break-all">${esc(err?.message ?? err)}</div><div class="flex mt8"><button type="button" class="btn xs ghost" onclick="APP.safeRetry()">刷新重试</button><button type="button" class="btn xs red" onclick="APP.hardReset()">重置本地缓存</button></div></div>`; }
+function renderError(err) { const app = $('app'); if (app) app.innerHTML = `<div class="card err"><div class="b">⚠️ 应用运行异常</div><div class="sm mt6 cr" style="word-break:break-all">${esc(err?.message ?? err)}</div><div class="flex mt8"><button type="button" class="btn xs ghost" onclick="APP.safeRetry()">刷新重试</button><button type="button" class="btn xs red" onclick="APP.hardReset()">重置数据</button></div></div>`; }
 window.onerror = (m, s, l) => { renderError(m + ' (Line ' + l + ')'); return false; };
 window.addEventListener('unhandledrejection', e => renderError(e.reason || 'Promise Error'));
 
@@ -859,14 +859,14 @@ function calcCycle(c) {
   selectedRecipes.forEach(r => {
     const g = r.actualMeatG, pId = `cook_${r.id}_`, sc = fmtSeason(r, g), scT = sc ? `${sc}（${r.rawRec ? `实投 ${g}g` : `计划 ${r.rMeatG}g`}，打勾改实际肉重会自动重算调料）。` : '';
     const raw = (t, d, ex = {}) => ({ id: pId + 'prep', kind: 'raw', rid: r.id, ...ex, t, d }), steps = [];
-    if (r.method === 'pressure') steps.push(raw('预处理：切块备料', `计划用肉 ${r.rMeatG}g（打勾确认实际用肉量并自动扣减库存）。`), stp(pId + 'blanch', `灶台冷水焯水 (${g}g · 30分)`, '冷水下锅焯水30分钟去血水，捞出洗净。', { m: 30 }), stp(pId + 'braise', `高压锅压制 (${g}g · 50分)`, '建议等全部米饭煮完后进高压锅压50分钟，不串味。', { m: 50 }));
+    if (r.method === 'pressure') steps.push(raw('预处理：切块备料', `计划用肉 ${r.rMeatG}g`), stp(pId + 'blanch', `灶台冷水焯水 (${g}g · 30分)`, '冷水下锅焯水30分钟去血水，捞出洗净。', { m: 30 }), stp(pId + 'braise', `高压锅压制 (${g}g · 50分)`, '建议等全部米饭煮完后进高压锅压50分钟，不串味。', { m: 50 }));
     else if (r.method === 'teriyaki' && bt) {
       steps.push(raw('预处理：切2cm粒 + 腌制锁水 (15分)', `按 ${bt.g}g 换算：只加 ${bt.mMl}ml (${bt.mT}汤匙) Daisho酱 + ${bt.stT}汤匙玉米淀粉 + ${bt.oT}汤匙油抓匀（不加盐糖蒜粉黑胡椒）。`, { m: 15 }),
         ...(c.btMode === 'oven' ? [stp(pId + 'oven', `烤箱高温烤 (${bt.g}g · 8–10分)`, '烤盘铺烘焙纸，烤箱220°C（热风200°C）烤8–10分至微焦八九分熟。', { m: 10 })] : afSteps(pId + 'af', bt.g, 7, 4, (b, nb, bw) => `空炸 第${b}/${nb}批 (${bw}g · 7分，第4分翻面)`, '200°C烤6–8分，第4分钟翻面。')),
         stp(pId + 'glaze', '出炉趁热淋酱（不复烤防焦黑）', `趁热淋入 ${bt.gMin}–${bt.gMax}ml Daisho烤肉酱翻拌均匀即可。`, { m: 3 }));
     } else if (r.method === 'airfryer') steps.push(raw('预处理：切块 + 调味腌制', scT || `计划用肉 ${r.rMeatG}g · ${r.desc}`), ...afSteps(pId + 'af', g, r.mins, r.flip, (b, nb, bw) => `空炸 第${b}/${nb}批 (${bw}g · ${r.mins}分，第${r.flip}分翻面)`, `500g/批烤${r.mins}分，第${r.flip}分钟翻面。`));
-    else if (r.method === 'stove') steps.push(raw('预处理：切配 + 腌制备料', scT || `计划用肉 ${r.rMeatG}g（打勾确认实际用肉量并自动扣减库存）。`), stp(pId + 'cook', `${r.short} (${g}g · ${r.mins}分)`, sc ? `${sc} · ${r.desc}` : r.desc, { m: r.mins }));
-    else steps.push(raw('预处理：开罐沥干称重', `计划用量 ${r.rMeatG}g（打勾确认实际用量并自动扣减库存）。`), stp(pId + 'mix', `${r.short} (${g}g)`, r.desc, { m: r.mins }));
+    else if (r.method === 'stove') steps.push(raw('预处理：切配 + 腌制备料', scT || `计划用肉 ${r.rMeatG}g`), stp(pId + 'cook', `${r.short} (${g}g · ${r.mins}分)`, sc ? `${sc} · ${r.desc}` : r.desc, { m: r.mins }));
+    else steps.push(raw('预处理：开罐沥干称重', `计划用量 ${r.rMeatG}g`), stp(pId + 'mix', `${r.short} (${g}g)`, r.desc, { m: r.mins }));
     steps.push({ id: pId + 'weigh', kind: 'weigh', rid: r.id, t: r.method === 'nocook' ? '确认沥干可分装总重' : '出锅称熟重', d: '打勾填入总熟重，自动按各人肉量比例换算分装页每盒熟重。' });
     cookPlan.push({ id: r.id, kind: 'recipe', emoji: r.emoji, name: r.name, recipe: r, summary: `${r.short} · 共 ${r.cnt * mem.length} 盒`, steps });
   });
@@ -878,7 +878,7 @@ function calcCycle(c) {
 
   if (totalPlannedMeals > 0 || semiBeefRec) {
     const np = [addRoll > 0 && `火锅牛肉片 ${addRoll}包`, addBbq > 0 && `烧烤牛肉片 ${addBbq}包`].filter(Boolean), needS = addBeef > 0;
-    cookPlan.push({ id: 'semi_beef', kind: 'semi_beef', emoji: '🔪', name: '切片牛肉 / 烧烤牛肉片', semiBeefRec, semiBeefSug, required: needS, summary: needS ? `建议补切：${np.join(' + ')}（约需生牛肉 ${addBeef}g）` : '可选备料 · 可随时将生牛肉切为火锅片(100g) / 烧烤片(500g)入库', steps: [{ id: 'cook_semi_beef', kind: 'semi_beef', required: needS, t: '切片分装（火锅牛肉片 100g/包 · 烧烤牛肉片 500g/包）', d: needS ? `建议补切 ${np.join(' + ')}（约 ${addBeef}g 生牛肉）。打勾填入实际消耗生牛肉与产出包数，自动结算库存转换；取消打勾即恢复库存。` : '当前半成品库存充足；如需切片囤货，打勾填入消耗生牛肉与产出包数即可完成库存转换。' }] });
+    cookPlan.push({ id: 'semi_beef', kind: 'semi_beef', emoji: '🔪', name: '切片牛肉 / 烧烤牛肉片', semiBeefRec, semiBeefSug, required: needS, summary: needS ? `建议补切：${np.join(' + ')}（约需生牛肉 ${addBeef}g）` : '可选备料 · 可随时切火锅片(100g) / 烧烤片(500g)入库', steps: [{ id: 'cook_semi_beef', kind: 'semi_beef', required: needS, t: '切片分装（火锅牛肉片 100g/包 · 烧烤牛肉片 500g/包）', d: needS ? `建议补切 ${np.join(' + ')}（约 ${addBeef}g 生牛肉），打勾填写实际用肉与产出包数。` : '当前半成品充足，如需囤货可打勾记录切肉分装。' }] });
   }
   if (newBoxMeals > 0) {
     const vd = vegS.batches.filter((_, i) => !!c.vegBatchesDone?.[i]).length;
@@ -1119,7 +1119,7 @@ function render() {
     } else {
       const d = calcCycle(c), st = getTabStatus(c, d), cid = jsArg(c.id);
       brand.textContent = '← 主页'; if (ht) ht.style.display = 'none'; sw.style.display = 'block';
-      sb.innerHTML = FL(`${c.archived ? `<b class="f13">📅 ${fmtRange(c.start, c.end)} (${c.days}天)</b>` : `<button type="button" class="date-edit-btn" onclick="APP.openModal('edit_date','${cid}')">📅 ${fmtRange(c.start, c.end)} (${c.days}天) ✏️</button>`}${T(c.archived ? 'w' : st.allDone ? 'g' : '', c.archived ? '🔒 已归档·只读' : st.allDone ? '✓ 全部就绪' : '进行中')}`, 'f1') + FL(cycleActHtml(c, st));
+      sb.innerHTML = FL(`${c.archived ? `<b class="f13">📅 ${fmtRange(c.start, c.end)} (${c.days}天)</b>` : `<button type="button" class="date-edit-btn" onclick="APP.openModal('edit_date','${cid}')">📅 ${fmtRange(c.start, c.end)} (${c.days}天) ✏️</button>`}${T(c.archived ? 'w' : st.allDone ? 'g' : '', c.archived ? '🔒 已归档' : st.allDone ? '✓ 全部就绪' : '进行中')}`, 'f1') + FL(cycleActHtml(c, st));
       [['menu', '🥘 选菜', st.menuDone], ['shop', '🛒 采购', st.shopDone], ['cook', '🍳 烹饪', st.cookDone], ['pack', '🍱 分装', st.packDone]].forEach(([k, l, dn]) => {
         const el = $('tab-' + k); if (el) { el.className = (ui.tab === k ? 'active' : '') + (dn ? ' done' : ''); el.innerHTML = `<span>${l}</span>${dn ? '<span class="tab-chk">✓</span>' : ''}`; }
       });
@@ -1189,18 +1189,18 @@ function renderCalendar() {
           const lk = isSlotLocked(e), isS = sel?.iso === iso && sel?.slot === sk, mList = getSlotMembers(e.byMember);
           const rows = mList.map(sm => {
             const mdn = !!sm.entry?.done, cv = sm.entry ? `flex:${sm.entry.id}` : 'none:';
-            return RW(`<span class="b f12 sh0" style="min-width:34px">${esc(sm.name)}</span>` + (mdn ? D('f1', `<span class="strike f12">${mealInfo(sm.entry).label}</span> ${T('g', '已核销')}`) : `<select class="inp sm-i f1" style="padding:4px 6px;font-size:12px" onchange="APP.setCalEditMemberMeal('${iso}','${sk}','${jsArg(sm.id)}',this.value)">${flexOnlyOpts(cv)}</select>`), '', 'style="gap:6px"');
+            return RW(`<span class="b f12 sh0" style="min-width:34px">${esc(sm.name)}</span>` + (mdn ? D('f1', `<span class="strike f12">${mealInfo(sm.entry).label}</span> ${T('g', '已吃')}`) : `<select class="inp sm-i f1" style="padding:4px 6px;font-size:12px" onchange="APP.setCalEditMemberMeal('${iso}','${sk}','${jsArg(sm.id)}',this.value)">${flexOnlyOpts(cv)}</select>`), '', 'style="gap:6px"');
           }).join('');
-          const head = RW(FL(T('a', '👤 按成员分开', 'font-size:10.5px')) + FL(!lk ? BG(`unsplitCalEditSlot('${iso}','${sk}')`, '👥 同吃') + B(`xs ${isS ? 'amber' : 'ghost'}`, `clickSwapCalSlot('${iso}','${sk}')`, isS ? '选中' : '↔️') : T('g', '含已核销')));
+          const head = RW(FL(T('a', '👤 按成员分开', 'font-size:10.5px')) + FL(!lk ? BG(`unsplitCalEditSlot('${iso}','${sk}')`, '👥 同吃') + B(`xs ${isS ? 'amber' : 'ghost'}`, `clickSwapCalSlot('${iso}','${sk}')`, isS ? '选中' : '↔️') : T('g', '含已吃')));
           return D(`cal-slot${isS ? ' swap-sel' : ''}`, `<span class="cal-lbl" style="padding-top:4px">${l}</span>${D('f1', head + rows, 'style="display:flex;flex-direction:column;gap:5px"')}`, 'style="align-items:flex-start"');
         }
-        if (e?.done) return D('cal-slot done-dim', `<span class="cal-lbl">${l}</span>` + D('f1', `<b class="strike f12">${mealInfo(e).label}</b> ${T('g', '已核销·锁定')}`));
+        if (e?.done) return D('cal-slot done-dim', `<span class="cal-lbl">${l}</span>` + D('f1', `<b class="strike f12">${mealInfo(e).label}</b> ${T('g', '已吃')}`));
         const isS = sel?.iso === iso && sel?.slot === sk, { free } = getUnallocBoxes(merged, iso, sk);
         return D(`cal-slot${isS ? ' swap-sel' : ''}`, `<span class="cal-lbl">${l}</span><select class="inp sm-i f1" style="padding:5px 6px;font-size:12.5px" onchange="APP.setCalEditSlot('${iso}','${sk}',this.value)">${mealOpts(e, free)}</select>${BG(`splitCalEditSlot('${iso}','${sk}')`, '👤', 'title="按成员分开"')}${B(`xs ${isS ? 'amber' : 'ghost'}`, `clickSwapCalSlot('${iso}','${sk}')`, isS ? '选中' : '↔️')}`);
       };
       return CD(RW(`<b class="f13">📅 ${fmtDayLabel(iso)}</b>${isT ? T('g', '今天') : ''}`, 'mb6') + FL(`<span class="cal-lbl">早</span>` + getBfMembers(day).map(bm => { const lk = !!bm.entry?.done; return C(!!bm.entry, `toggleCalEditBreakfast('${iso}','${jsArg(bm.id)}')`, `${lk ? '✓ ' : bm.entry ? '🥣 ' : ''}${esc(bm.name)}`, lk ? 'disabled' : ''); }).join(''), 'mb6', 'style="gap:5px"') + slotR('lunch', '午') + slotR('dinner', '晚') + renderDayNutrHtml(iso, day, false), `cal-day${isT ? ' today' : ''}`);
     };
-    return CD(RW(`<b class="f14">✏️ 调整未来排期 (${allD.length}天)</b>` + FL(BG('cancelCalEdit()', '取消') + B('xs', 'saveCalEdit()', '✅ 保存排期', val.ok ? '' : 'disabled'))) + SM(sel ? '💡 已选中一顿餐食，点另一顿的「↔️」即可互换位置' : '仅显示今日及未来未核销餐次（过去已打勾的请在历史日期单餐修改）；点「👤」可按成员分开自由餐，点「↔️」互换。', 'mt6') + (val.ok ? SM(`<b>✓ 数量校验通过</b>${val.surplus.length ? ` · 未排保留库存：${val.surplus.join('、')}` : ''}`, 'mt6 cg') : SM(`<b>❌ 校验未通过：</b><br/>${val.errors.map(esc).join('<br/>')}`, 'mt6 cr')), val.ok ? 'soft' : 'err') + allD.map(dayEdit).join('');
+    return CD(RW(`<b class="f14">✏️ 调整未来排期 (${allD.length}天)</b>` + FL(BG('cancelCalEdit()', '取消') + B('xs', 'saveCalEdit()', '✅ 保存排期', val.ok ? '' : 'disabled'))) + SM(sel ? '💡 已选中一顿餐食，点另一顿的「↔️」即可互换位置' : '点「👤」可按成员分开自由餐，点「↔️」可互换餐次。', 'mt6') + (val.ok ? SM(`<b>✓ 库存充足</b>${val.surplus.length ? ` · 未排保留：${val.surplus.join('、')}` : ''}`, 'mt6 cg') : SM(`<b>❌ 库存不足：</b><br/>${val.errors.map(esc).join('<br/>')}`, 'mt6 cr')), val.ok ? 'soft' : 'err') + allD.map(dayEdit).join('');
   }
   const pastD = allD.filter(i => i < today), curD = allD.filter(i => i >= today);
   const rDay = iso => {
@@ -1231,13 +1231,13 @@ function renderCalendar() {
       const eoTag = isUniEo && eoFilled < eoList.length ? T('a', eoFilled > 0 ? `📝 补录(${eoFilled}/${eoList.length})` : '📝 补录热量', 'font-size:10px;padding:1px 6px') : '';
       return D('cal-slot', `<span class="cal-lbl">${l}</span>${e ? CHK(dn, `toggleCalMeal('${iso}','${sk}')`) : '<span class="chk-box" style="opacity:.25;border-style:dashed"></span>'}${D('f1 ptr', FL(`<b class="f13${dn ? ' strike' : ''}">${info.label}</b>${info.tag ? T(info.cls, info.tag) : ''}${eoTag}`) + (bv?.length ? SM(`🥦 配菜：${bv.map(v => VEG_SHORT[v]).join(' + ')}${df ? ' ' + T('a', esc(df), 'font-size:10px;padding:0 5px') : ''}`, '', 'style="margin-top:2px"') : '') + eoSub, `onclick="APP.${fn}"`)}${BG(fn, '✏️')}`);
     }).join('');
-    return CD(RW(FL(`<b style="font-size:13.5px">📅 ${fmtDayLabel(iso)}</b>${isT ? T('g', '今天') : isP ? T('w', '已过') : ''}`) + T(tot && dnC === tot ? 'g' : 'w', `${dnC}/${tot} 已核销`), 'mb6') + D('cal-slot', `<span class="cal-lbl" style="padding-top:4px">早</span>${D('f1', bfH, 'style="display:flex;flex-direction:column;gap:5px"')}`, 'style="align-items:flex-start"') + mH + renderDayNutrHtml(iso, day, true), `cal-day ${isT ? 'today' : isP ? 'past' : ''}`, `id="cal-day-${iso}"`);
+    return CD(RW(FL(`<b style="font-size:13.5px">📅 ${fmtDayLabel(iso)}</b>${isT ? T('g', '今天') : isP ? T('w', '已过') : ''}`) + T(tot && dnC === tot ? 'g' : 'w', `${dnC}/${tot} 已吃`), 'mb6') + D('cal-slot', `<span class="cal-lbl" style="padding-top:4px">早</span>${D('f1', bfH, 'style="display:flex;flex-direction:column;gap:5px"')}`, 'style="align-items:flex-start"') + mH + renderDayNutrHtml(iso, day, true), `cal-day ${isT ? 'today' : isP ? 'past' : ''}`, `id="cal-day-${iso}"`);
   };
   const pendAll = getPendingCalConsumption(null), bsLeft = getBoxStockSummary(null), schedBox = RECIPES.reduce((s, r) => s + num(pendAll.boxStock[r.id]), 0);
   const chips = bs.items.length ? FL(bs.items.map(x => { const pc = num(pendAll.boxStock[x.id]), rc = max(0, x.cnt - pc); return T(x.recipe.type === 'red' ? 'r' : 'w', `${x.recipe.emoji}${x.recipe.name} ×${x.cnt}顿${x.batchCnt > 1 ? `(${x.batchCnt}批)` : ''}${pc > 0 ? `·余${rc}` : ''}`); }).join(''), 'mt6') : SM('当前冰箱无成品盒饭库存', 'mt4');
-  if (!allD.length) return CD(D('b f14', `🍱 成品盒饭库存 (${bs.total}顿 · 红${bs.red}:白${bs.white})`) + chips, 'soft') + CD(D('b f15', '📅 还没有每日餐单日历') + SM('在「📋 备餐周期」完成备餐并归档后，将自动按红白肉错开与周末自由餐生成每日餐单，并在打勾时自动核销库存。', 'mt6') + B('mt8', "setHomeTab('cycles')", '前往「📋 备餐周期」→'), 'tc', 'style="padding:24px 16px"');
+  if (!allD.length) return CD(D('b f14', `🍱 成品盒饭库存 (${bs.total}顿 · 红${bs.red}:白${bs.white})`) + chips, 'soft') + CD(D('b f15', '📅 还没有每日餐单日历') + SM('在「📋 备餐周期」完成备餐并归档后，将自动生成每日餐单。', 'mt6') + B('mt8', "setHomeTab('cycles')", '前往「📋 备餐周期」→'), 'tc', 'style="padding:24px 16px"');
   const showP = ui.showPastCal || !curD.length;
-  return CD(RW(D('', D('b f14', `🍱 盒饭库存：${bs.total} 顿 (红${bs.red}:白${bs.white})${schedBox > 0 ? ` · 已排待吃 ${schedBox} · 未排结余 ${bsLeft.total}` : ''}`) + SM('打勾即核销盒饭/酸奶/灵活餐库存；每晚 23:00 自动核销次日及更早未勾三餐。', 'mt4')) + B('xs', 'startCalEdit()', '✏️ 调整排期')) + chips, 'soft')
+  return CD(RW(D('', D('b f14', `🍱 盒饭库存：${bs.total} 顿 (红${bs.red}:白${bs.white})${schedBox > 0 ? ` · 已排待吃 ${schedBox} · 未排结余 ${bsLeft.total}` : ''}`) + SM('打勾记为已吃并扣库存 · 每晚 23:00 自动标记当日三餐', 'mt4')) + B('xs', 'startCalEdit()', '✏️ 调整排期')) + chips, 'soft')
     + (pastD.length ? SC(`📜 历史日期 (${pastD.length}天 · 可点击单餐修改)`, curD.length ? BG('togglePastCal()', showP ? '收起' : '展开') : '') + (showP ? pastD.map(rDay).join('') : '') : '')
     + (curD.length ? SC(`📆 今日与后续排餐 (${curD.length}天)`) + curD.map(rDay).join('') : '');
 }
@@ -1248,11 +1248,11 @@ function renderHome() {
     const d = calcCycle(c), st = getTabStatus(c, d), cid = jsArg(c.id), paid = c.spend || d.boughtPaid;
     return CD(RW(D('', D('b', `📅 ${fmtRange(c.start, c.end)} <span class="mu">(${c.days}天)</span>`) + SM(`盒饭 ${d.boxMealsTotal}顿(${d.totBox}盒) · 灵活餐 ${d.flexMealsTotal}顿 · ${d.mem.length}人`, 'mt4')) + D('tr', D('b cp', `$${(paid || d.estCost).toFixed(2)}`) + SM(paid ? '实付' : '预估')), 'ptr', `onclick="APP.openCycle('${cid}')"`)
       + FL([['选菜', st.menuDone], ['采购', st.shopDone], ['烹饪', st.cookDone], ['分装', st.packDone]].map(([n, ok]) => `<span class="mini-pill${ok ? ' done' : ''}">${ok ? '✓ ' : ''}${n}</span>`).join(''), 'mt8')
-      + RW(T(c.archived ? 'w' : st.allDone ? 'g' : '', c.archived ? '🔒 已归档·只读' : st.allDone ? '✓ 全部就绪' : '🟢 进行中') + FL(BG(`openCycle('${cid}')`, '进入 ›') + cycleActHtml(c, st) + B('xs red', `deleteCycle('${cid}')`, '🗑️')), 'mt8', 'style="padding-top:8px;border-top:1px solid var(--bd)"'));
+      + RW(T(c.archived ? 'w' : st.allDone ? 'g' : '', c.archived ? '🔒 已归档' : st.allDone ? '✓ 全部就绪' : '🟢 进行中') + FL(BG(`openCycle('${cid}')`, '进入 ›') + cycleActHtml(c, st) + B('xs red', `deleteCycle('${cid}')`, '🗑️')), 'mt8', 'style="padding-top:8px;border-top:1px solid var(--bd)"'));
   };
   return CD(D('', D('b f15', '备餐周期记录') + SM(`累计已归档花费 <b class="cp">$${totS.toFixed(2)} AUD</b> · 共 ${state.cycles.length} 期`, 'mt4')) + B('', "openModal('new')", '＋ 新建备餐'), 'soft row')
     + SC(`🟢 进行中 (${actC.length})`) + (actC.length ? actC.map(card).join('') : CD('点击右上角 <b>＋ 新建备餐</b> 开始新周期', 'mu tc', 'style="padding:18px"'))
-    + SC(`📜 已归档 · 纯历史 (${arcC.length})`) + (arcC.length ? arcC.map(card).join('') : CD('归档后自动扣减库存并冻结人员与单价快照', 'mu tc', 'style="padding:16px"'));
+    + SC(`📜 已归档 (${arcC.length})`) + (arcC.length ? arcC.map(card).join('') : CD('归档后自动结算库存并生成每日餐单', 'mu tc', 'style="padding:16px"'));
 }
 
 function renderMenu(c, d, st) {
@@ -1263,13 +1263,13 @@ function renderMenu(c, d, st) {
       + (cnt > 0 ? D('veg-bar', FL(`<span class="sm">配菜：</span>${VEG_KEYS.map(vk => C(vegs.includes(vk), `toggleVeg('${r.id}','${vk}')`, VEG_SHORT[vk], dis)).join('')}`) + (!ro ? BG(`randVeg('${r.id}')`, '🎲 换菜') : '')) + (sr ? D('mt6', sr.groupDetails.map(g => SM(`<b class="ct">${esc(g.names.join('、'))}</b>：<b>${g.kcal}kcal</b> · 蛋白${g.p}g · 脂肪${g.f}g · 碳水${g.c}g · 钠${g.na}mg`, 'cp', 'style="line-height:1.55"')).join(''), 'style="padding-top:5px;border-top:1px dashed var(--bd)"') : '') : ''), '', `style="${cnt ? 'border-color:var(--p);background:#f9fcf9;' : ''}padding:10px 11px"`);
   };
   const ovLast = getOverlapCalLast(c), ovNext = ovLast ? addDaysISO(ovLast, 1) : '';
-  const ovBanner = ovLast ? CD(RW(D('f1', D('b f12 cr', `⚠️ 周期起始日 (${c.start}) 与未核销日历重叠（排至 ${ovLast}）`) + SM(`期前待吃余量仅扣减 ${c.start} 之前的餐次；建议将本期顺延至 ${ovNext} 开始。`, 'mt4')) + B('xs amber sh0', `shiftCycleAfterCal('${jsArg(c.id)}','${ovNext}')`, `📅 改至${ovNext.slice(5)}`), '', 'style="gap:8px"'), 'err') : '';
+  const ovBanner = ovLast ? CD(RW(D('f1', D('b f12 cr', `⚠️ 周期起始日 (${c.start}) 与待吃日历重叠（排至 ${ovLast}）`) + SM(`建议将本期顺延至 ${ovNext} 开始。`, 'mt4')) + B('xs amber sh0', `shiftCycleAfterCal('${jsArg(c.id)}','${ovNext}')`, `📅 改至${ovNext.slice(5)}`), '', 'style="gap:8px"'), 'err') : '';
   const availCarry = ro ? null : getBoxStockSummary(c.start, c.id);
   const sigM = obj => keys(obj).filter(k => num(obj[k]) > 0).sort().map(k => `${k}:${num(obj[k])}`).join(',');
   const carryDiff = !ro && sigM(fromEnt((availCarry?.items || []).map(x => [x.id, x.cnt]))) !== sigM(c.carryBoxes || {});
   const carryCard = d.carryBoxTotal > 0
-    ? CD(RW(`<b class="f12 cab">🍱 已计入冰箱结余盒饭 (${d.carryBoxTotal}顿 · 红${d.carryRedM}:白${d.carryWhiteM})</b>` + (!ro ? FL((carryDiff && availCarry.total > 0 ? BS('applyCarryBoxes()', `🔄 同步(${availCarry.total}顿)`) : '') + BG('clearCarryBoxes()', '不计入结余')) : '')) + FL(d.carryList.map(x => T(x.type === 'red' ? 'r' : 'w', `${x.emoji} ${x.name} ×${x.cnt}顿`)).join(''), 'mt6') + SM(carryDiff ? (availCarry.total > 0 ? `⚠️ 日历/库存变动后，期初预计结余已变为 ${availCarry.total} 顿（现库${availCarry.rawTotal}−周期前待吃${availCarry.pendingTotal}），可点上方同步。` : '⚠️ 现库盒饭已全排入周期前日历，期初暂无结余，建议点「不计入结余」。') : '结余盒饭无需采购/烹饪/分装，换搭配时自动补齐红白肉比例。', 'mt4 cad'), 'amber')
-    : (!ro && availCarry?.total > 0 ? CD(RW(D('f1', D('b f12 cab', `🍱 检测到冰箱预计结余 ${availCarry.total} 顿盒饭${availCarry.pendingTotal > 0 ? `（现库${availCarry.rawTotal}−周期前待吃${availCarry.pendingTotal}）` : ''} · 红${availCarry.red}:白${availCarry.white}`)) + B('xs amber sh0', 'applyCarryBoxes()', '✨ 计入本期计划'), '', 'style="gap:8px"') + FL(availCarry.items.map(x => T(x.recipe.type === 'red' ? 'r' : 'w', `${x.recipe.emoji} ${x.recipe.name} ×${x.cnt}顿`)).join(''), 'mt6') + SM('计入后自动顺延到本期日历并免重复采购/烹饪，点「换搭配」会自动补齐剩余红白肉。', 'mt4 cad'), 'amber') : '');
+    ? CD(RW(`<b class="f12 cab">🍱 已计入冰箱结余盒饭 (${d.carryBoxTotal}顿 · 红${d.carryRedM}:白${d.carryWhiteM})</b>` + (!ro ? FL((carryDiff && availCarry.total > 0 ? BS('applyCarryBoxes()', `🔄 同步(${availCarry.total}顿)`) : '') + BG('clearCarryBoxes()', '不计入结余')) : '')) + FL(d.carryList.map(x => T(x.type === 'red' ? 'r' : 'w', `${x.emoji} ${x.name} ×${x.cnt}顿`)).join(''), 'mt6') + SM(carryDiff ? (availCarry.total > 0 ? `⚠️ 日历/库存变动后，期初预计结余已变为 ${availCarry.total} 顿（现库${availCarry.rawTotal}−周期前待吃${availCarry.pendingTotal}），可点上方同步。` : '⚠️ 现库盒饭已全排入周期前日历，期初暂无结余，建议点「不计入结余」。') : '结余不重复采购烹饪，换搭配自动补齐红白肉。', 'mt4 cad'), 'amber')
+    : (!ro && availCarry?.total > 0 ? CD(RW(D('f1', D('b f12 cab', `🍱 检测到冰箱预计结余 ${availCarry.total} 顿盒饭${availCarry.pendingTotal > 0 ? `（现库${availCarry.rawTotal}−周期前待吃${availCarry.pendingTotal}）` : ''} · 红${availCarry.red}:白${availCarry.white}`)) + B('xs amber sh0', 'applyCarryBoxes()', '✨ 计入本期计划'), '', 'style="gap:8px"') + FL(availCarry.items.map(x => T(x.recipe.type === 'red' ? 'r' : 'w', `${x.recipe.emoji} ${x.recipe.name} ×${x.cnt}顿`)).join(''), 'mt6') + SM('结余不重复采购烹饪，换搭配自动补齐红白肉。', 'mt4 cad'), 'amber') : '');
   const semiTxt = f => {
     if (!f.semi) return '';
     const sp = SEMI_ITEMS[f.semi], have = state.semiStock[f.semi] || 0, ps = ro ? 0 : num(d.pendSemi?.[f.semi]), base = have - ps;
@@ -1280,21 +1280,21 @@ function renderMenu(c, d, st) {
     + SC(`🥩 肉菜菜单 (${RECIPES.length}道 · 点击看详情)`, `<span class="sm">${RECIPES.filter(r => r.type === 'red').length}红肉 / ${RECIPES.filter(r => r.type === 'white').length}白肉</span>`) + RECIPES.map(rCard).join('')
     + SC('🔥 空白餐 / 周末灵活餐安排', d.gap > 0 && !ro ? B('xs amber', 'fillGap()', `✨ 一键填满缺口(${d.gap}顿)`) : T('a', `已排 ${d.flexMealsTotal} 顿`))
     + CD(FLEX_TYPES.map(f => RW(D('f1', D('b f12', f.name) + SM(`${f.desc}${semiTxt(f)}`)) + STP(c.flex?.[f.id] || 0, `adjFlex('${f.id}',-1)`, `adjFlex('${f.id}',1)`, dis), '', 'style="padding:7px 0;border-bottom:1px dashed var(--ad)"')).join(''), 'amber')
-    + CD(D('', D('b f13', `🥣 每日酸奶碗早餐天数 (${d.yEaters.length}人吃)`) + SM('自动计入采购与营养', 'mt4')) + FL(BG("openModal('mem')", '👥 调每人配方') + STP(c.yogurtDays, 'adjYogurtDays(-1)', 'adjYogurtDays(1)', dis)), 'soft row mt8')
+    + CD(D('b f13', `🥣 每日酸奶碗早餐天数 (${d.yEaters.length}人吃)`) + FL(BG("openModal('mem')", '👥 调每人配方') + STP(c.yogurtDays, 'adjYogurtDays(-1)', 'adjYogurtDays(1)', dis)), 'soft row mt8')
     + B('full mt8', "setTab('shop')", '确认方案并进入采购 →', 'style="padding:12px"');
 }
 
 function renderShop(c, d, st) {
   const ovLast = getOverlapCalLast(c), ovNext = ovLast ? addDaysISO(ovLast, 1) : '';
-  const ovBanner = ovLast ? CD(RW(D('f1', D('b f12 cr', `⚠️ 周期起始日 (${c.start}) 与未核销日历重叠（排至 ${ovLast}）`) + SM(`期前待吃余量仅扣减 ${c.start} 之前的餐次；建议顺延至 ${ovNext} 开始。`, 'mt4')) + B('xs amber sh0', `shiftCycleAfterCal('${jsArg(c.id)}','${ovNext}')`, `📅 改至${ovNext.slice(5)}`), '', 'style="gap:8px"'), 'err') : '';
+  const ovBanner = ovLast ? CD(RW(D('f1', D('b f12 cr', `⚠️ 周期起始日 (${c.start}) 与待吃日历重叠（排至 ${ovLast}）`) + SM(`建议顺延至 ${ovNext} 开始。`, 'mt4')) + B('xs amber sh0', `shiftCycleAfterCal('${jsArg(c.id)}','${ovNext}')`, `📅 改至${ovNext.slice(5)}`), '', 'style="gap:8px"'), 'err') : '';
   const row = (i, en) => {
     const rec = i.rec, ok = !!rec, sp = ok ? num(rec.cost) : i.est, sug = !i.isWeighed && i.packSize > 1 ? ` (${i.suggestPacks}${i.packUnit})` : i.isWeighed ? ` (${(i.shortfall / 1e3).toFixed(2)}kg)` : '';
-    const sub = en ? `需 ${i.need}${i.unit} · 预计期初库存 ${i.baseStock}${i.unit}${i.pendingPre > 0 ? `（现${i.curStock}−周期前待吃${i.pendingPre}）` : ''}（充足，点此可额外囤货）` : `需 ${i.need}${i.unit} · 预计期初库存 ${i.baseStock}${i.unit}${i.pendingPre > 0 ? `（周期前待吃−${i.pendingPre}）` : ''} → <b>建议买 ${i.shortfall}${i.unit}${sug}</b>`;
+    const sub = en ? `需 ${i.need}${i.unit} · 期初 ${i.baseStock}${i.unit}${i.pendingPre > 0 ? ` [待吃−${i.pendingPre}]` : ''}（充足，可额外囤货）` : `需 ${i.need}${i.unit} · 期初 ${i.baseStock}${i.unit}${i.pendingPre > 0 ? `（待吃−${i.pendingPre}）` : ''} → <b>建议买 ${i.shortfall}${i.unit}${sug}</b>`;
     return `<button type="button" class="shop-row-btn ${ok ? 'bought' : en ? 'enough' : ''}" onclick="APP.openBuyModal('${i.id}')">${RW(FL(`<span class="chk-box${ok ? ' on' : ''}">${ok ? '✓' : ''}</span>` + D('f1', D(`b${ok ? ' strike' : ''}`, i.name) + SM(sub, 'mt4') + (i.formula ? SM(`📐 ${i.formula}`, 'mt4 cp') : '') + (i.semiNote ? SM(`🧊 ${i.semiNote}`, 'mt4 ca') : '') + (ok ? D('mt6', T('g', `✅ 已购入库 ${rec.qty}${i.unit} · 实付 $${num(rec.cost).toFixed(2)} · 现库存 ${i.curStock}${i.unit}`)) : '')), 'f1 nw', 'style="align-items:flex-start;gap:10px"') + D('tr sh0', D(`b ${ok ? 'ca' : 'cp'}`, `$${sp.toFixed(2)}`) + SM(`参考$${i.up}/${i.packUnit}`)), '', 'style="align-items:flex-start"')}</button>`;
   };
   const extraSemi = d.semiPlan.filter(x => !byId(d.allRows, SEMI_ITEMS[x.id].rawItem));
   const semiInfoCard = extraSemi.length ? CD(D('b f12 cab', '🧊 周末半成品库存已覆盖本期需求（无需补购生肉）') + extraSemi.map(x => SM(`${x.name}：需${x.req}${x.unit} · 期初${x.baseHave}${x.unit}${x.pendingSemi > 0 ? `（现${x.have}−周期前待吃${x.pendingSemi}）` : ''}`, 'mt4 cad')).join(''), 'amber') : '';
-  return ovBanner + CD(D('g3', ST(`$${d.estCost.toFixed(2)}`, '预计总支出') + ST(`$${d.boughtPaid.toFixed(2)}`, '已勾实付总计', 'ca') + ST(`${d.boughtCnt}/${d.needToBuyList.length}`, '已购进度')) + SM('💡 点击打钩即实时入库（取消勾选自动回退）；归档时自动扣减本期全部消耗。', 'mt8 cp'), st.shopDone ? 'green' : 'soft')
+  return ovBanner + CD(D('g3', ST(`$${d.estCost.toFixed(2)}`, '预计总支出') + ST(`$${d.boughtPaid.toFixed(2)}`, '已勾实付总计', 'ca') + ST(`${d.boughtCnt}/${d.needToBuyList.length}`, '已购进度')) + SM('点击商品记账并入库，归档后自动结算消耗。', 'mt8 cp'), st.shopDone ? 'green' : 'soft')
     + (!d.allRows.length && !extraSemi.length ? CD('请先在「🥘 选菜」页选择菜谱', 'mu tc', 'style="padding:22px"') : '')
     + (d.needToBuyList.length ? STORES.map(sn => { const l = d.needToBuyList.filter(i => i.store === sn); return l.length ? SC(`🛒 ${sn}`, `<span class="sm">${l.length}项</span>`) + l.map(i => row(i, false)).join('') : ''; }).join('') : d.allRows.length ? CD('🎉 本期所有原料库存均充足！', 'green tc cg') : '')
     + semiInfoCard
@@ -1323,7 +1323,7 @@ function renderCook(c, d, st) {
     };
     return CD(`<button type="button" class="cook-head" onclick="APP.toggleCookCard('${jsArg(item.id)}')">${D('f1', FL(`<b class="f14">${item.emoji} ${item.name}</b>${T(allD ? 'g' : '', `${allD ? '✓ ' : ''}${dnC}/${item.steps.length}步`)}${bdg.join('')}`) + SM(item.summary, 'mt4'))}<span class="chev${open ? ' open' : ''}">▸</span></button>${open ? D('cook-body', (r?.method === 'teriyaki' && !ro ? FL(`<span class="sm">烤制方式：</span>${C(c.btMode === 'oven', "setBtMode('oven')", '🔥 烤箱 220°C')}${C(c.btMode === 'af', "setBtMode('af')", '🌀 空炸 200°C')}`, 'mt8 mb6') : '') + item.steps.map(sH).join('')) : ''}`, `cook-card${allD ? ' green' : ''}`);
   };
-  return CD(RW(D('b f13', `🍳 本期烹饪清单 (${dnS}/${d.cookSteps.length} 步)`) + (eIds.length ? BG(`toggleAllCookCards(${!anyO})`, anyO ? '全部收起' : '全部展开') : '')) + SM('点开每道菜按步打钩：第一步填实际用肉量并实时扣库存（取消即恢复），最后一步填熟重自动换算分装克数。', 'mt6'), st.cookDone ? 'green' : 'soft')
+  return CD(RW(D('b f13', `🍳 本期烹饪清单 (${dnS}/${d.cookSteps.length} 步)`) + (eIds.length ? BG(`toggleAllCookCards(${!anyO})`, anyO ? '全部收起' : '全部展开') : '')) + SM('按步打钩：第一步填实际用肉量，最后一步填熟重自动换算每盒克数。', 'mt6'), st.cookDone ? 'green' : 'soft')
     + (!d.cookPlan.length ? CD('请先在「🥘 选菜」页选择盒饭菜谱', 'mu tc', 'style="padding:22px"') : d.cookPlan.map(rCard).join(''))
     + (d.cookPlan.length ? B('full mt8', "setTab('pack')", '烹饪完成，进入分装 →', 'style="padding:12px"') : '');
 }
@@ -1341,11 +1341,10 @@ function renderPack(c, d, st) {
     + D('b mt8 cp', '2. 万能蒜香干料粉（电子秤3列称重表）', 'style="font-size:12px"')
     + `<table class="veg-tbl"><thead><tr><th>调料名称</th><th>每 1 kg 用量</th><th>本期总重 (${vs.diyKg} kg)</th></tr></thead><tbody>${vegTbl.map(([n, u, g]) => `<tr><td>${n}</td><td>${u}</td><td><b>${g.toFixed(1)} g</b></td></tr>`).join('')}<tr class="tot"><td>干料粉总重</td><td>${vs.umami ? '17.8 g' : '13.8 g'}</td><td>${vs.totalDryG.toFixed(1)} g (约 ${round(vs.totalDryG)} g)</td></tr></tbody></table>`
     + SM(D('b cp', '3. 电子秤极简2步操作法（不解冻、不焯水）') + `① 小碗放电子秤去皮，一次称出全部干料（共约 <b>${round(vs.totalDryG)} g</b>）彻底搅匀。<br/>② 每批硬冻蔬菜入大深盆 → 淋对应克数油掂 5 秒挂膜 → 撒对应克数干料粉摇 10 秒 → 立刻称重装盒冷冻。`, 'mt8 note')
-    + SM('💡 点击下方批次打钩即实时扣减冻菜库存（取消打钩自动恢复）：', 'mt8 cp')
-    + FL(vs.batches.map((b, i) => C(c.vegBatchesDone[i], `toggleVegBatch(${i})`, `${c.vegBatchesDone[i] ? '✓ ' : ''}${b.label} #${i + 1} (${b.kg}kg · ${b.oilG}g${b.isBean ? '黄油' : '油'}+${b.dryG}g粉)`, dis)).join(''), 'mt6'), '', 'style="border-color:var(--pb);background:#f9fcf9"') : '';
-  return CD(D('g3', ST(d.totBox, '总盒饭数') + ST(`${d.rawRice}g`, `生米(${d.ricePots}锅)`) + ST(`${d.cookedRice}g`, '熟米(1200:2520)')) + (!ro && (d.selectedRecipes.length || vs.batches.length) ? B(`xs ${st.packDone ? 'ghost' : ''} full mt8`, 'toggleAllPack()', st.packDone ? '↩️ 取消全部分装打钩' : '✅ 全部标为已分装') : ''), st.packDone ? 'green' : 'soft')
-    + CD(D('b f13 cp', '💰 本期实际消耗成本（不含囤货库存）') + D('g3 mt6', ST(`$${d.consumedCost.toFixed(2)}`, '本期消耗总计') + ST(`$${d.avgHomeMeal.toFixed(2)}`, `均/顿 (${d.homeMeals}顿)`, 'ca') + ST(`$${(d.mem.length > 0 ? d.avgHomeMeal / d.mem.length : 0).toFixed(2)}`, `均/人·顿 (${d.mem.length}人)`)) + SM('按本期实际用量 × 实付折合单价（未购或用旧库存按参考单价）摊算；分母不含外出就餐。', 'mt6'))
-    + vegCard + SC('📦 盒饭分装与营养明细', '<span class="sm">同配比已合并</span>')
+    + FL(vs.batches.map((b, i) => C(c.vegBatchesDone[i], `toggleVegBatch(${i})`, `${c.vegBatchesDone[i] ? '✓ ' : ''}${b.label} #${i + 1} (${b.kg}kg · ${b.oilG}g${b.isBean ? '黄油' : '油'}+${b.dryG}g粉)`, dis)).join(''), 'mt8'), '', 'style="border-color:var(--pb);background:#f9fcf9"') : '';
+  return CD(D('g3', ST(d.totBox, '总盒饭数') + ST(`${d.rawRice}g`, `生米(${d.ricePots}锅)`) + ST(`${d.cookedRice}g`, '预计熟米')) + (!ro && (d.selectedRecipes.length || vs.batches.length) ? B(`xs ${st.packDone ? 'ghost' : ''} full mt8`, 'toggleAllPack()', st.packDone ? '↩️ 取消全部分装打钩' : '✅ 全部标为已分装') : ''), st.packDone ? 'green' : 'soft')
+    + CD(D('b f13 cp', '💰 本期实际消耗成本（不含囤货库存）') + D('g3 mt6', ST(`$${d.consumedCost.toFixed(2)}`, '本期消耗总计') + ST(`$${d.avgHomeMeal.toFixed(2)}`, `均/顿 (${d.homeMeals}顿)`, 'ca') + ST(`$${(d.mem.length > 0 ? d.avgHomeMeal / d.mem.length : 0).toFixed(2)}`, `均/人·顿 (${d.mem.length}人)`)) + SM('按本期实际用量分摊（不含外出就餐）', 'mt6'))
+    + vegCard + SC('📦 盒饭分装与营养明细')
     + (d.selectedRecipes.length ? CD(SM(pool.join(' · '), 'ct') + (readyN.length ? SM(`✨ <b>当前可立即分装 (${readyN.length}道)</b>：${readyN.join('、')}`, 'mt4 cab') : '') + (tipL ? RW(SM(tipL, 'f1 cp') + (!ro ? BG('jumpToVegCard()', '去调味 ↑') : ''), 'mt4') : ''), readyN.length ? 'amber' : 'soft', 'style="padding:9px 11px"') : '')
     + (!d.selectedRecipes.length ? CD('本期未选盒饭菜谱', 'mu tc') : d.selectedRecipes.map(r => {
       const dn = !!c.packed?.[r.id], wb = FL(r.cookedMeatG ? T('g', `⚖️ 总熟重 ${r.cookedMeatG}g (实投生肉 ${r.actualMeatG}g · 出成率 ${r.yieldPct}%)`) : T('w', `${r.rawRec ? `实投生肉 ${r.actualMeatG}g` : `计划生肉 ${r.rMeatG}g`} · 尚未填熟重`) + (!ro ? BS(`!event.stopPropagation();APP.openCookWeighModal('${r.id}')`, '⚖️ 填熟重') : ''), 'mt6');
@@ -1393,7 +1392,7 @@ function renderCookRawModalBody() {
     + CD(RW('<span class="b f13">本次实际投料生重 (g)</span>', 'mb6')
       + FL(BS(`setCookDraftQty(${r.rMeatG})`, `填计划量 ${r.rMeatG}g`) + (bought > 0 && bought !== r.rMeatG ? BS(`setCookDraftQty(${bought})`, `填已购 ${bought}g`) : '') + (avail > 0 && avail !== r.rMeatG && avail !== bought ? BG(`setCookDraftQty(${avail})`, `全用库存 ${avail}g`) : ''), 'mb6')
       + STEP_ROW('cr-qty', f.qty, 'onCookRawInput(this.value)', '', [[-500, '-500'], [-100, '-100']], [[100, '+100'], [500, '+500']], d => `stepCookDraftQty(${d})`)
-      + SM(`扣减库存预览：${avail}g → −${qty}g → <b>剩余 ${after}g</b>${after < 0 ? '（库存将变为负数）' : ''}`, `mt6 ${after < 0 ? 'cr' : 'cp'}`, 'id="cr-preview"')
+      + SM(`扣减库存预览：${avail}g → −${qty}g → <b>剩余 ${after}g</b>`, `mt6 ${after < 0 ? 'cr' : 'cp'}`, 'id="cr-preview"')
       + (r.seasonPerKg ? SM(`⚖️ ${esc(fmtSeason(r, qty))}`, 'mt6 cp', 'id="cr-season" style="padding:7px 9px;border-radius:9px;background:var(--ps)"') : ''))
     + modalFoot(r.rawRec, `uncheckCookRaw('${r.id}', true)`, '↩️ 取消打勾（恢复库存）', 'saveCookRaw()', r.rawRec ? '✅ 更新用量并调整库存' : '✅ 确认用量并扣库存');
 }
@@ -1416,19 +1415,19 @@ function renderCookWeighModalBody() {
 function semiBeefPreviewHtml(c, rawG, rolls, bbq) {
   const p = c.cookSemiBeef, avail = rnd((state.stock.beef || 0) + num(p?.deducted)), bR = (state.semiStock.semi_beef_roll || 0) - num(p?.rolls), bB = (state.semiStock.semi_bbq_beef || 0) - num(p?.bbq);
   const g = max(0, rnd(rawG)), rC = max(0, rnd(rolls)), bC = max(0, rnd(bbq)), after = rnd(avail - g);
-  return `生牛肉库存：${avail}g → −${g}g → <b${after < 0 ? ' class="cr"' : ''}>余 ${after}g</b>${after < 0 ? '（将变为负数）' : ''}<br/>产出入库：火锅片 ${bR}→<b>${bR + rC}包</b> · 烧烤片 ${bB}→<b>${bB + bC}包</b>（折合 ${rC * 100 + bC * 500}g）`;
+  return `生牛肉库存：${avail}g → −${g}g → <b${after < 0 ? ' class="cr"' : ''}>余 ${after}g</b><br/>产出入库：火锅片 ${bR}→<b>${bR + rC}包</b> · 烧烤片 ${bB}→<b>${bB + bC}包</b>（折合 ${rC * 100 + bC * 500}g）`;
 }
 function renderCookSemiBeefModalBody() {
   const f = ui.cookDraft, c = curCycle(); if (!f || !c) return '';
   const d = calcCycle(c), sug = d.semiBeefSug, prev = c.cookSemiBeef, avail = rnd((state.stock.beef || 0) + num(prev?.deducted));
   const pR = num(d.pendSemi?.semi_beef_roll), pB = num(d.pendSemi?.semi_bbq_beef), pendNote = pR > 0 || pB > 0 ? SM(`周期前日历待吃：火锅片 −${pR}包 · 烧烤片 −${pB}包（已从建议补切中扣除）`, 'mt4 ca') : '';
   const sbF = (id, k, title, cls, right, negs, poss) => RW(`<span class="b f13">${title}</span>${right}`, cls) + STEP_ROW(id, f[k], `onSemiBeefInput('${k}',this.value)`, '', negs, poss, d => `stepSemiBeefField('${k}',${d})`);
-  return CD(D('b', '🔪 切片牛肉 / 烧烤牛肉片 · 库存转换') + SM(`当前可用生牛肉：<b>${avail}g</b>${sug.rawG > 0 ? ` · 本期建议补切：火锅片 ${sug.rolls}包 + 烧烤片 ${sug.bbq}包（约 ${sug.rawG}g）` : ''}`, 'mt4') + pendNote, 'soft')
+  return CD(D('b', '🔪 切片牛肉 / 烧烤牛肉片分装') + SM(`当前可用生牛肉：<b>${avail}g</b>${sug.rawG > 0 ? ` · 本期建议补切：火锅片 ${sug.rolls}包 + 烧烤片 ${sug.bbq}包（约 ${sug.rawG}g）` : ''}`, 'mt4') + pendNote, 'soft')
     + CD(sbF('sb-raw', 'rawG', '消耗生牛肉原料 (g)', 'mb6', FL((sug.rawG > 0 ? BS(`setSemiBeefField('rawG',${sug.rawG})`, `填建议 ${sug.rawG}g`) : '') + (avail > 0 ? BG(`setSemiBeefField('rawG',${avail})`, '全用库存') : '')), [[-500, '-500'], [-100, '-100']], [[100, '+100'], [500, '+500']])
       + sbF('sb-rolls', 'rolls', '产出 火锅牛肉片 (100g/包)', 'mt8 mb6', sug.rolls > 0 ? BS(`setSemiBeefField('rolls',${sug.rolls})`, `填建议 ${sug.rolls}包`) : '', [[-5, '-5', '9px 8px'], [-1, '−1', '9px 10px']], [[1, '+1', '9px 10px'], [5, '+5', '9px 8px']])
       + sbF('sb-bbq', 'bbq', '产出 烧烤牛肉片 (500g/包)', 'mt8 mb6', sug.bbq > 0 ? BS(`setSemiBeefField('bbq',${sug.bbq})`, `填建议 ${sug.bbq}包`) : '', [[-1, '−1', '9px 12px']], [[1, '+1', '9px 12px']])
       + SM(semiBeefPreviewHtml(c, f.rawG, f.rolls, f.bbq), 'mt8 cp', 'id="sb-preview" style="line-height:1.6"'))
-    + modalFoot(prev, 'uncheckSemiBeef(true)', '↩️ 取消打勾（恢复库存）', 'saveSemiBeef()', prev ? '✅ 更新库存转换' : '✅ 确认分装并转换库存');
+    + modalFoot(prev, 'uncheckSemiBeef(true)', '↩️ 取消打勾（恢复库存）', 'saveSemiBeef()', prev ? '✅ 更新分装记录' : '✅ 确认分装');
 }
 
 function renderArchiveCalBody() {
@@ -1447,7 +1446,7 @@ function checkSingleCalMealEdit(iso, slot, next, mid) {
   let blockReason = '';
   if (next?.kind === 'box' && R[next.id]) {
     const rid = next.id, r = R[rid], cur = num(state.boxStock?.[rid]), fC = free[rid] || 0, sC = scheduled[rid] || 0;
-    if (!wasD && fC < 1) blockReason = sC > 0 ? `盒饭「${r.name}」无未排库存（现库 ${cur} 顿，已全部排入其他 ${sC} 顿）。请先将其他日期改为自由餐，或点「✏️ 调整排期」互换。` : `盒饭「${r.name}」当前库存不足（现库 ${cur} 顿），无法排入未核销餐单。`;
+    if (!wasD && fC < 1) blockReason = sC > 0 ? `盒饭「${r.name}」无未排库存（现库 ${cur} 顿，已全部排入其他 ${sC} 顿）。请先将其他日期改为自由餐，或点「✏️ 调整排期」互换。` : `盒饭「${r.name}」当前库存不足（现库 ${cur} 顿），无法排入待吃餐单。`;
     else if (wasD && sC > 0 && fC < 1) blockReason = `盒饭「${r.name}」现库 ${cur} 顿已全部排入后续 ${sC} 顿，若改此餐将导致后续排期不足。请先在「✏️ 调整排期」中调整。`;
   }
   return { blockReason, shortages: next ? checkSlotShortages(next, slotDeductedSum(orig)) : [], free };
@@ -1478,7 +1477,7 @@ function renderEatoutEditor(f, eoMems) {
     RW(`<b class="f13 cab">🍽️ 外食热量补录（按成员分开）</b>` + BG('copyEatoutPrompt()', '📋 复制AI提问词'), 'mb6')
     + FL(pills, 'mb6', 'style="gap:5px"')
     + D('note',
-      SM(`正在编辑 <b>${esc(curM.name)}</b>：拍照问 AI 后直接粘贴回复，点「自动解析」即可填入（已核销的历史餐也可随时补录）。`, 'mb6')
+      SM(`正在编辑 <b>${esc(curM.name)}</b>：拍照问 AI 后粘贴回复，点「自动解析」填入。`, 'mb6')
       + `<textarea id="eo-paste" class="inp sm-i" rows="2" placeholder="粘贴 AI 回复（如：总计：热量 780 kcal，蛋白 32g，脂肪 28g，碳水 96g，钠 1850mg）"></textarea>`
       + FL(B('xs', 'parseEatoutPaste()', '✨ 自动解析填入') + (eoMems.length > 1 ? BG('copyEatoutToAll()', '📋 复制给其他外食成员') : '') + BG('clearEatoutMember()', '清空'), 'mt6 mb6')
       + FL(`<span class="sm">快捷档位：</span>` + presets, 'mb6', 'style="gap:4px"')
@@ -1497,14 +1496,14 @@ function renderCalEditMealBody() {
   const { blockReason, shortages, free } = checkSingleCalMealEdit(f.iso, f.slot, next, f.mid);
   const oldIts = slotEntries(orig), doneC = oldIts.filter(e => e.done).length, partialDone = orig?.kind === 'split' && doneC > 0 && doneC < oldIts.length;
   const infoMsg = orig?.kind === 'split'
-    ? (doneC > 0 ? (isSplit ? `✅ 已有 ${doneC} 位成员核销：保存将自动回退并同步调整已核销成员库存（外食可随时补录热量）。` : partialDone ? `⚠️ 已有 ${doneC}/${oldIts.length} 位成员核销：切回全家同吃保存后将回退已核销库存并重设为未核销。` : '✅ 全部成员已核销：保存将自动回退原库存并核销新餐库存。') : '尚未核销：各成员打勾时单独扣减对应库存。')
-    : (orig?.done ? '✅ 该餐已核销：保存修改将自动保持核销状态并同步调整库存（外食可随时补录热量）。' : '尚未核销：打勾时才会扣减对应库存。');
-  const warn = blockReason ? CD(D('b', '❌ 无法保存（排期超出可用库存）') + SM(esc(blockReason), 'mt4 cr'), 'err mt8', 'style="margin-bottom:0;padding:8px 10px"') : shortages.length ? CD(D('b', '⚠️ 库存不足提醒（扣减后将变为负数）') + SM(shortages.map(esc).join('<br/>'), 'mt4 cr'), 'err mt8', 'style="margin-bottom:0;padding:8px 10px"') : next ? SM('✓ 可排库存充足', 'mt6 cg') : '';
+    ? (doneC > 0 ? (isSplit ? `已有 ${doneC} 位成员已吃，保存后将自动调整库存` : partialDone ? `已有 ${doneC}/${oldIts.length} 位已吃，切回同吃后将重置为未吃` : '全部成员已吃，保存后将自动调整库存') : '尚未标记已吃')
+    : (orig?.done ? '该餐已吃，保存后将自动调整库存' : '尚未标记已吃');
+  const warn = blockReason ? CD(D('b', '❌ 无法保存（排期超出可用库存）') + SM(esc(blockReason), 'mt4 cr'), 'err mt8', 'style="margin-bottom:0;padding:8px 10px"') : shortages.length ? CD(D('b', '⚠️ 库存不足') + SM(shortages.map(esc).join('<br/>'), 'mt4 cr'), 'err mt8', 'style="margin-bottom:0;padding:8px 10px"') : next ? SM('✓ 库存充足', 'mt6 cg') : '';
   const slotMems = getSlotMembers(orig?.kind === 'split' ? orig.byMember : null);
   const splitUI = !isSplit ? '' : D('', slotMems.map(m => {
     const cv = f.byMember?.[m.id] || 'none:', hi = f.focusMid === m.id;
-    return RW(FL(`<b class="f12">${esc(m.name)}</b>${m.entry?.done ? T('g', '已核销', 'font-size:10px;padding:0 5px') : ''}`, 'sh0', 'style="min-width:48px"') + `<select class="inp sm-i f1" onchange="APP.setCalDraftMemberMeal('${jsArg(m.id)}',this.value)">${flexOnlyOpts(cv)}</select>`, '', `style="gap:8px;padding:6px${hi ? ';background:var(--ps);border-radius:8px' : ''}"`);
-  }).join('')) + SM('💡 盒饭、烤肉、火锅按全家同吃计，需选这些请切回「全家同吃」', 'mt6');
+    return RW(FL(`<b class="f12">${esc(m.name)}</b>${m.entry?.done ? T('g', '已吃', 'font-size:10px;padding:0 5px') : ''}`, 'sh0', 'style="min-width:48px"') + `<select class="inp sm-i f1" onchange="APP.setCalDraftMemberMeal('${jsArg(m.id)}',this.value)">${flexOnlyOpts(cv)}</select>`, '', `style="gap:8px;padding:6px${hi ? ';background:var(--ps);border-radius:8px' : ''}"`);
+  }).join('')) + SM('💡 盒饭、烤肉、火锅需切回「全家同吃」', 'mt6');
   const eoMems = isBf ? [] : isSplit ? slotMems.filter(m => f.byMember?.[m.id] === 'flex:flex_eatout') : (f.kind === 'flex' && f.id === 'flex_eatout' ? slotMems : []);
   return CD(D('b', `📅 ${fmtDayLabel(f.iso)} · ${slotLbl}`) + SM(infoMsg, 'mt4'), 'soft')
     + CD((isBf ? SEG([[f.kind === 'yogurt', "setCalDraftMeal('yogurt:')", '🥣 酸奶碗'], [f.kind === 'none', "setCalDraftMeal('none:')", '— 不吃 / 跳过']]) : SEG([[!isSplit, "setCalDraftMode('all')", '👥 全家同吃'], [isSplit, "setCalDraftMode('split')", '👤 按成员分开']], 'mb6') + (isSplit ? splitUI : D('b mb6 f13', '选择餐食（可自由切换为盒饭或自由餐）') + `<select class="inp" onchange="APP.setCalDraftMeal(this.value)">${mealOpts(next, free)}</select>`)) + renderEatoutEditor(f, eoMems) + warn)
@@ -1518,15 +1517,15 @@ function renderArchiveWarnBody(cid) {
     const l = d.allRows.filter(r => (r.archiveNeed > 0 || r.cookDeducted > 0) && r.cat === cat);
     return l.length ? SM(cat, 'b mt6 cp') + l.map(r => { const left = round(r.curStock - r.archiveNeed); return RW(`<span>${r.name}${r.cookDeducted > 0 ? ` (已扣${r.cookDeducted}${r.unit})` : ''}</span><span>${r.curStock} → −${r.archiveNeed} → <b${left < 0 ? ' class="cr"' : ''}>${left}${r.unit}</b></span>`, 'sm', 'style="padding:2px 0"'); }).join('') : '';
   }).join('');
-  return CD(D('b', '检测到当前周期仍有未完成的环节！') + SM('归档后将锁定为只读、把新做盒饭入库并生成每日餐单日历（酸奶碗与灵活餐将在日历打勾时核销）。', 'mt4 cr'), 'err')
+  return CD(D('b', '检测到当前周期仍有未完成的环节！') + SM('归档后新做盒饭将入库并生成每日餐单，酸奶碗和灵活餐在日历打勾时扣库存。', 'mt4 cr'), 'err')
     + CD([['🥘 选菜', st.menuDone, st.menuReason], ['🛒 采购', st.shopDone, st.shopReason], ['🍳 烹饪', st.cookDone, st.cookReason], ['🍱 分装', st.packDone, st.packReason]].map(([l, ok, rs]) => RW(`<b class="f13">${ok ? '✅' : '❌'} ${l}</b><span class="sm b ${ok ? 'cg' : 'cr'}">${rs}</span>`, 'bb')).join(''))
-    + CD(D('b f13', '📉 本期归档原料结算预览') + (ded || SM('原料已全部在烹饪/分装阶段扣减', 'mt4')) + SM('💡 酸奶碗原料、成品盒饭与灵活餐半成品不会在归档时扣除，将在日历打勾吃掉时核销。', 'mt6 cp'))
+    + CD(D('b f13', '📉 本期归档原料结算预览') + (ded || SM('原料已全部在烹饪/分装阶段扣减', 'mt4')))
     + G2(B('ghost', 'closeModal()', '返回继续完成'), B('amber', `proceedArchive('${jsArg(c.id)}', false)`, '⚠️ 确认仍要归档'), 'mt8');
 }
 
 function renderNewCycleBoxBanner(s) {
   const bs = getBoxStockSummary(s); if (bs.total <= 0) return '';
-  const sub = bs.pendingTotal > 0 ? `（现库 ${bs.rawTotal} 顿 − 周期前已排未核销 ${bs.pendingTotal} 顿 · 红${bs.red}:白${bs.white}）` : `（红肉 ${bs.red} 顿 · 白肉 ${bs.white} 顿）`;
+  const sub = bs.pendingTotal > 0 ? `（现库 ${bs.rawTotal} 顿 − 周期前待吃 ${bs.pendingTotal} 顿 · 红${bs.red}:白${bs.white}）` : `（红肉 ${bs.red} 顿 · 白肉 ${bs.white} 顿）`;
   return CD(D('b cab', `🍱 预计期初还有 ${bs.total} 顿盒饭结余${sub}`) + FL(bs.items.map(x => T(x.recipe.type === 'red' ? 'r' : 'w', `${x.recipe.emoji} ${x.recipe.name} ×${x.cnt}顿`)).join(''), 'mt6') + '<label class="flex sm mt8 ptr cad"><input id="ns-carry" type="checkbox" checked>计入本期计划（自动扣除对应红/白肉新做顿数，保持红白肉平衡）</label>', 'amber mb6');
 }
 const dateForm = (p, s, e, days, fn, onS = '') => FL([7, 14, 21].map(d => C(days === d, `${fn}(${d}, this)`, `${d}天`)).join(''), 'mb6') + G2(D('', SM('开始日期') + `<input id="${p}-a" type="date" class="inp mt4" value="${esc(s)}"${onS ? ` onchange="APP.${onS}"` : ''}>`), D('', SM('结束日期') + `<input id="${p}-b" type="date" class="inp mt4" value="${esc(e)}">`));
@@ -1534,7 +1533,7 @@ const dateForm = (p, s, e, days, fn, onS = '') => FL([7, 14, 21].map(d => C(days
 const MODALS = {
   new() { const s = defaultNextCycleStart(); return { title: '➕ 新建备餐周期', body: D('', renderNewCycleBoxBanner(s), 'id="ns-carry-wrap"') + dateForm('ns', s, addDaysISO(s, 13), 14, 'setNewDays', 'onNewStartChange(this.value)') + B('full mt8', 'createNewCycle()', '创建并进入选菜 →') }; },
   edit_date() { const c = cycById(ui.mdata); return { title: '📅 调整备餐日期', body: c ? dateForm('ed', c.start, c.end, c.days, 'setEditDays') + '<label class="flex sm mt8 ptr ct"><input id="ed-yog" type="checkbox" checked>同步调整每日酸奶碗早餐天数</label>' + G2(CANCEL, B('', `saveEditDate('${jsArg(c.id)}')`, '保存日期'), 'mt8') : '' }; },
-  unarchive() { const c = cycById(ui.mdata); return { title: '↩️ 确认反归档', body: c ? CD(D('b cab', `确定要将「${fmtRange(c.start, c.end)} (${c.days}天)」恢复为进行中吗？`) + SM('反归档后将解除只读锁定、清除归档快照，可重新编辑日期、选菜、采购、分装与时间线。', 'mt4 cad'), 'amber') + '<label class="flex sm mt8 ptr ct"><input id="ua-restore" type="checkbox" checked>同时回退归档时扣减的库存（推荐，避免再次归档重复扣减）</label>' + G2(CANCEL, B('amber', `executeUnarchive('${jsArg(c.id)}')`, '↩️ 确认反归档'), 'mt8') : '' }; },
+  unarchive() { const c = cycById(ui.mdata); return { title: '↩️ 确认反归档', body: c ? CD(D('b cab', `确定要将「${fmtRange(c.start, c.end)} (${c.days}天)」恢复为进行中吗？`) + SM('恢复为进行中后，可重新编辑本期菜谱、采购、烹饪和分装。', 'mt4 cad'), 'amber') + '<label class="flex sm mt8 ptr ct"><input id="ua-restore" type="checkbox" checked>同时恢复归档时扣减的库存（推荐）</label>' + G2(CANCEL, B('amber', `executeUnarchive('${jsArg(c.id)}')`, '↩️ 确认反归档'), 'mt8') : '' }; },
   buy: () => ({ title: '🛒 采购登记', body: renderBuyModalBody() }),
   cook_raw: () => ({ title: '🥩 确认实际用肉量', body: renderCookRawModalBody() }),
   cook_weigh: () => ({ title: '⚖️ 填入出锅熟重', body: renderCookWeighModalBody() }),
@@ -1549,8 +1548,8 @@ const MODALS = {
     const batches = (state.boxBatches || []).filter(b => b && R[b.rid] && num(b.cnt) !== 0), neg = v => num(v) < 0 ? 'border-color:var(--r);color:var(--r);font-weight:700;' : '';
     return {
       title: '📦 全局库存与默认单价 (AUD)',
-      body: RW('<span class="sm">采购入库 · 烹饪/日历打勾扣减（可为负）</span>' + BG('resetDefPrices()', '恢复默认单价'), 'mb6')
-        + SC('🍱 成品盒饭冷冻库存 (按顿计 · 先进先出)', `<span class="sm">正库存 ${bs.total} 顿${schedBox > 0 ? ` · 已排待吃 ${schedBox} · 未排结余 ${bsLeft.total}` : ''}</span>`, 'style="margin-top:4px"')
+      body: RW('<span class="sm">采购入库 · 烹饪和日历打勾自动扣减</span>' + BG('resetDefPrices()', '恢复默认单价'), 'mb6')
+        + SC('🍱 成品盒饭库存 (按顿计)', `<span class="sm">共 ${bs.total} 顿${schedBox > 0 ? ` · 已排待吃 ${schedBox} · 未排结余 ${bsLeft.total}` : ''}</span>`, 'style="margin-top:4px"')
         + CD((batches.length ? batches.map(b => { const r = R[b.rid], dt = fmtBatchDate(b.createdAt), pt = fmtPortionsShort(b.portions); return RW(D('f1', FL(`<b class="f12">${r.emoji} ${r.name}</b>${REDT(r)}${dt ? T('a', esc(dt), 'font-size:10px;padding:1px 6px') : ''}`) + SM(`🥦 ${esc((b.vegs || []).map(v => VEG_SHORT[v]).join('+'))}${b.vegUmami === false ? ' (无味精)' : ''}`, 'mt4') + (pt ? SM(esc(pt), '', 'style="font-size:10.5px"') : '')) + NI(b.cnt, `setBoxBatchCnt('${jsArg(b.id)}',this.value)`, 'sm-i tc sh0', `style="width:68px;${neg(b.cnt)}"`), '', 'style="padding:6px 0;border-bottom:1px dashed var(--pb);align-items:flex-start"'); }).join('') : SM('当前无成品盒饭库存（归档备餐后自动入库）')) + RW(`<select id="add-box-sel" class="inp sm-i f1">${RECIPES.map(r => `<option value="${r.id}">${r.emoji} ${r.name}</option>`).join('')}</select>${BS('incBoxStock()', '+1顿')}`, 'mt6', 'style="gap:6px"'), 'soft')
         + SC('🧊 周末半成品冷冻库存', '', 'style="margin-top:4px"')
         + CD(entries(SEMI_ITEMS).map(([k, sp]) => { const ps = num(pendAll.semiStock[k]); return RW(D('f1', `<b class="f12">${sp.name}</b>` + (ps > 0 ? SM(`已排待吃 −${ps}${sp.unit} · 预计余 ${rnd((state.semiStock[k] || 0) - ps)}${sp.unit}`, 'ca') : '')) + NI(state.semiStock[k], `setSemi('${k}',this.value)`, 'sm-i tc', `style="width:68px;${neg(state.semiStock[k])}"`), '', 'style="padding:6px 0;border-bottom:1px dashed var(--ad)"'); }).join(''), 'amber')
@@ -1561,7 +1560,7 @@ const MODALS = {
     const yF = [['yogurt', 'Chobani酸奶'], ['oats', '燕麦片'], ['chia', '奇亚籽'], ['blueberry', '冻蓝莓'], ['cocoa', '可可粉']];
     return {
       title: '👥 人员与每人酸奶碗配方',
-      body: SM('修改仅影响「进行中」周期；已归档历史受快照保护不会改变。', 'mb6') + state.personnel.map((m, i) => {
+      body: SM('修改仅影响进行中的周期，不影响历史记录。', 'mb6') + state.personnel.map((m, i) => {
         const y = m.yogurt || DEF_YOGURT, mac = calcYogurtMacros(y), rawR = round(num(m.cookedRice) / RICE_RATIO);
         return CD(RW(`<input class="inp sm-i b" style="width:110px" value="${esc(m.name)}" onchange="APP.setMemField(${i},'name',this.value)">${state.personnel.length > 1 ? B('xs red', `delMem(${i})`, '删除') : ''}`, 'mb6')
           + SM(`🍱 盒饭每顿配比 (熟米 ${m.cookedRice}g ≈ 生米 ${rawR}g)`, 'b mb6 cp')
@@ -1575,32 +1574,28 @@ const MODALS = {
     const editingTk = Boolean(d.editingTk), editingPass = Boolean(d.editingPass), showTk = Boolean(d.showTk), showPass = Boolean(d.showPass);
     const tkVal = d.draftTk !== undefined ? d.draftTk : (editingTk ? '' : auth.token);
     const pVal = d.draftPass !== undefined ? d.draftPass : '', pConf = d.draftConf !== undefined ? d.draftConf : '';
-    const modeLabel = e2eeStorageMode === 'idb-pbkdf2' ? 'IndexedDB 不可导出密钥' : (e2eeStorageMode === 'idb-wrapped' ? 'IndexedDB 设备密钥加密封装' : (e2eeStorageMode === 'memory' ? '仅本次会话内存有效' : ''));
     const card1 = (hasTk && !editingTk)
-      ? CD(RW(D('f1', D('b f12 cg', '☁️ 1. 云端连接 · Token 已保存') + SM(`${syncLocked ? '🔴 云端已加密，等待下方输入口令' : (auth.id ? '🟢 云端同步已就绪' : '🔵 点下方「上传」或「拉取」完成绑定')}<br/>Gist ID：${esc(auth.id || '首次拉取自动查找 / 上传自动创建')}${auth.last ? ` · 上次：${esc(auth.last)}` : ''}`, 'mt4', 'style="word-break:break-all"')) + D('sh0', BG('toggleEditGhToken(true)', '更换 Token') + (auth.id ? D('mt4 tr', BG('clearGistId()', '清除 ID')) : ''))), 'soft')
+      ? CD(RW(D('f1', D('b f12 cg', '☁️ 1. 云端连接 · 已配置') + SM(`${syncLocked ? '🔴 云端已加密，请在下方输入口令解锁' : (auth.id ? '🟢 已连接云端' : '🔵 点下方「上传」或「拉取」开始同步')}${auth.last ? `<br/>上次同步：${esc(auth.last)}` : ''}`, 'mt4')) + D('sh0', BG('toggleEditGhToken(true)', '更换 Token') + (auth.id ? D('mt4 tr', BG('clearGistId()', '重置连接')) : ''))), 'soft')
       : CD(RW(D('b f12', '☁️ 1. 云端连接（GitHub Token）') + FL(BG("toggleSyncVis('showTk')", showTk ? '🙈 隐藏' : '👁️ 显示') + (hasTk ? BG('toggleEditGhToken(false)', '取消') : '')), 'mb6')
-        + `<input id="g-tk" type="${showTk ? 'text' : 'password'}" autocomplete="off" class="inp sm-i" placeholder="粘贴 ghp_... 或 github_pat_...（仅勾选 gist 权限）" value="${esc(tkVal)}">`
-        + SM(hasTk ? '同账号更换新 Token 不会影响已有加密口令或历史数据。' : '仅存本机浏览器独立键，上传与导出均自动脱敏并正则熔断。', 'mt6')
-        + (hasTk ? B('full mt8', 'saveGhToken()', '💾 保存新 Token') : ''), 'soft');
+        + `<input id="g-tk" type="${showTk ? 'text' : 'password'}" autocomplete="off" class="inp sm-i" placeholder="粘贴 GitHub Token（仅需 gist 权限）" value="${esc(tkVal)}">`
+        + (hasTk ? SM('更换 Token 不会影响已有加密口令或云端数据。', 'mt6') + B('full mt8', 'saveGhToken()', '💾 保存新 Token') : ''), 'soft');
     const card2 = syncLocked
       ? CD(RW(D('b f12 cr', '🔒 2. 输入共享加密口令解锁') + BG("toggleSyncVis('showPass')", showPass ? '🙈 隐藏' : '👁️ 显示'), 'mb6')
-        + SM('云端备菜数据已开启端到端加密（本地数据未被改动），输入口令一次即可恢复同步：', 'mb6 cr')
+        + SM('云端数据已加密，输入共享口令即可恢复同步：', 'mb6 cr')
         + `<input id="g-e2ee" type="${showPass ? 'text' : 'password'}" autocomplete="current-password" class="inp sm-i" placeholder="输入共享加密口令" value="${esc(pVal)}">`
         + B('full mt8', 'gistPull()', '🔓 解锁并拉取云端数据'), 'err')
       : (hasKey && !editingPass)
-        ? CD(RW(D('f1', D('b f12 cg', '🔐 2. 云端内容加密 · 已启用') + SM(`${esc(modeLabel)} · 本机不存明文不回显；换 Token 无需改此口令。`, 'mt4')) + B('xs ghost sh0', 'toggleEditE2eePass(true)', '🔑 修改口令')), 'soft')
+        ? CD(RW(D('f1', D('b f12 cg', '🔐 2. 云端加密 · 已启用') + SM('云端数据已加密保存，换 Token 无需重设口令。', 'mt4')) + B('xs ghost sh0', 'toggleEditE2eePass(true)', '🔑 修改口令')), 'soft')
         : (!hasKey && !editingPass)
-          ? CD(RW(D('f1', D('b f12', '🔐 2. 云端内容加密（AES-256-GCM · 可选）') + SM('当前为明文同步；开启后云端仅存密文，不丢历史数据。', 'mt4')) + B('xs soft sh0', 'toggleEditE2eePass(true)', '🔐 开启加密')), 'soft')
-          : CD(RW(D('b f12', `🔐 2. ${hasKey ? '修改端到端加密口令' : '开启端到端加密'}`) + FL(BG("toggleSyncVis('showPass')", showPass ? '🙈 隐藏' : '👁️ 显示') + BG('toggleEditE2eePass(false)', '取消')), 'mb6')
-            + `<input id="g-e2ee" type="${showPass ? 'text' : 'password'}" autocomplete="new-password" class="inp sm-i" placeholder="${hasKey ? '输入新加密口令（至少 6 位）' : '设置共享加密口令（至少 6 位）'}" value="${esc(pVal)}">`
-            + `<input id="g-e2ee-confirm" type="${showPass ? 'text' : 'password'}" autocomplete="new-password" class="inp sm-i mt6" placeholder="再次输入确认口令（防止打错）" value="${esc(pConf)}">`
-            + SM(hasKey ? '将验证旧密钥后，用新口令重加密上传（不动 GitHub Token）。' : '开启后将用 AES-256-GCM 加密覆盖原 Gist，历史数据一条不丢。', 'mt6')
-            + SM('⚠️ 口令转为不可导出密钥存在本机，<b>忘记口令无法解密云端密文</b>，请存入 iPhone 密码本。', 'mt4 cab')
-            + B('full mt8', 'gistPush()', `🔐 ${hasKey ? '保存新口令并重加密上传' : '开启加密并上传云端'}`), 'soft');
+          ? CD(RW(D('f1', D('b f12', '🔐 2. 云端加密（可选）') + SM('当前未开启加密，开启后云端仅保存密文。', 'mt4')) + B('xs soft sh0', 'toggleEditE2eePass(true)', '🔐 开启加密')), 'soft')
+          : CD(RW(D('b f12', `🔐 2. ${hasKey ? '修改加密口令' : '开启云端加密'}`) + FL(BG("toggleSyncVis('showPass')", showPass ? '🙈 隐藏' : '👁️ 显示') + BG('toggleEditE2eePass(false)', '取消')), 'mb6')
+            + `<input id="g-e2ee" type="${showPass ? 'text' : 'password'}" autocomplete="new-password" class="inp sm-i" placeholder="${hasKey ? '输入新口令（至少 6 位）' : '设置共享口令（至少 6 位）'}" value="${esc(pVal)}">`
+            + `<input id="g-e2ee-confirm" type="${showPass ? 'text' : 'password'}" autocomplete="new-password" class="inp sm-i mt6" placeholder="再次输入确认口令" value="${esc(pConf)}">`
+            + SM('⚠️ <b>忘记口令无法解密云端数据</b>，请妥善存入密码本。', 'mt6 cab')
+            + B('full mt8', 'gistPush()', `🔐 ${hasKey ? '保存新口令并上传' : '开启加密并上传'}`), 'soft');
     return {
-      title: '☁️ GitHub 私有 Gist 云同步',
-      body: CD('🔒 <b>双层隔离保护</b>：1 号卡管通道（仅需 gist 权限 Token），2 号卡管内容加密（AES-256-GCM 口令），完全独立、互不影响。', 'green cg', 'style="padding:9px 11px;font-size:12px"')
-        + card1 + card2
+      title: '☁️ 云同步',
+      body: card1 + card2
         + G2(B('', 'gistPush()', `⬆️ 保存并${hasKey ? '加密' : ''}上传`), B('soft', 'gistPull()', '🔄 从云端拉取'), 'mb6')
         + CD(B('ghost', 'exportJSON()', '导出 JSON') + B('ghost', "!document.getElementById('imp-f').click()", '导入 JSON') + '<input id="imp-f" type="file" accept=".json" style="display:none" onchange="APP.importJSON(this)">', 'g2')
         + B('red full mt6', 'hardReset()', '🗑️ 重置本地全部数据')
@@ -1618,7 +1613,7 @@ function renderModal() {
 }
 
 // 8. GITHUB GIST SYNC (WITH OPTIONAL E2EE)
-const ghErr = (r, p) => r.status === 401 ? 'Token 已失效或被撤销，请在 GitHub 重新生成仅勾选 gist 权限的新 Token' : r.status === 403 ? '权限不足或触发限流，请确认 Token 勾选了 gist 权限' : r.status === 404 ? (p ? '云端 Gist 不存在，请先点「清除 ID」再试' : '云端 Gist 不存在，可点「清除 ID」后重新上传自动新建') : null;
+const ghErr = (r, p) => r.status === 401 ? 'Token 已失效或被撤销，请在 GitHub 重新生成仅勾选 gist 权限的新 Token' : r.status === 403 ? '权限不足或触发限流，请确认 Token 勾选了 gist 权限' : r.status === 404 ? (p ? '云端备份不存在，请先点「重置连接」再试' : '云端备份不存在，可点「重置连接」后重新上传') : null;
 async function fetchRemoteGist(auth) {
   const headers = { Authorization: 'Bearer ' + auth.token, Accept: 'application/vnd.github+json' };
   let url = auth.id ? 'https://api.github.com/gists/' + auth.id : null, fid = auth.id;
@@ -1669,7 +1664,7 @@ async function pushGist(silent, prevKey = null) {
     const data = await res.json();
     syncLocked = false; lockHintShown = false; ui.syncDraft = {};
     setGhAuth({ id: data.id || auth.id, last: new Date().toLocaleString() }); render();
-    if (!silent) showToast(curKey ? '🔐 私有云端加密同步成功' : '☁️ 云端安全同步成功', 'ok');
+    if (!silent) showToast(curKey ? '🔐 云端加密同步成功' : '☁️ 云端同步成功', 'ok');
   } catch (e) {
     if (e && (e.code === 'E2EE_REQUIRED' || e.code === 'E2EE_WRONG_PASS')) {
       syncLocked = true; render();
@@ -1760,7 +1755,7 @@ window.APP = {
   hardReset() {
     try { keys(localStorage).forEach(k => { if (k.startsWith('meal_prep_pwa')) localStorage.removeItem(k); }); } catch (e) {}
     Object.assign(ui, { activeCycleId: null, homeTab: 'cal', tab: 'menu', modal: null, mdata: null, buyDraft: null, cookDraft: null, calDraft: null, calEdit: null, archCalDraft: null, expandedCook: {} });
-    state = buildDefaultState(); saveState(false); renderModal(); render(); showToast('✅ 已重置本地缓存并恢复默认数据', 'ok');
+    state = buildDefaultState(); saveState(false); renderModal(); render(); showToast('✅ 已重置数据并恢复默认', 'ok');
   },
   goHome() { ui.activeCycleId = ui.calEdit = null; render(); window.scrollTo(0, 0); },
   setHomeTab(t) { ui.homeTab = t; ui.calEdit = null; render(); window.scrollTo(0, 0); },
@@ -1926,7 +1921,7 @@ window.APP = {
     const c = curCycle(), el = $('cr-preview'), r = c && el && byId(calcCycle(c).selectedRecipes, ui.cookDraft.rid); if (!r) return;
     const avail = rnd((state.stock[r.meat] || 0) + num(r.rawRec?.deducted)), qty = max(0, rnd(v)), after = rnd(avail - qty);
     el.style.color = after < 0 ? 'var(--r)' : 'var(--p)';
-    el.innerHTML = `扣减库存预览：${avail}g → −${qty}g → <b>剩余 ${after}g</b>${after < 0 ? '（库存将变为负数）' : ''}`;
+    el.innerHTML = `扣减库存预览：${avail}g → −${qty}g → <b>剩余 ${after}g</b>`;
     const se = $('cr-season'); if (se && r.seasonPerKg) se.textContent = qty > 0 ? '⚖️ ' + fmtSeason(r, qty) : '请输入生肉克数以换算电子秤调料量';
   },
   onCookWeighInput(v) { if (!ui.cookDraft) return; ui.cookDraft.qty = v; const c = curCycle(), el = $('cw-preview'), r = c && el && byId(calcCycle(c).selectedRecipes, ui.cookDraft.rid); if (r) el.innerHTML = cookWeighPreviewHtml(r, num(v)); },
@@ -1959,7 +1954,7 @@ window.APP = {
     state.semiStock.semi_beef_roll = (state.semiStock.semi_beef_roll || 0) - num(p?.rolls) + rolls;
     state.semiStock.semi_bbq_beef = (state.semiStock.semi_bbq_beef || 0) - num(p?.bbq) + bbq;
     c.cookSemiBeef = { rawG, deducted: rawG, rolls, bbq }; ui.expandedCook.semi_beef = true;
-    finishModal(`✅ 已转换库存：生牛肉 −${rawG}g → 火锅片 +${rolls}包 · 烧烤片 +${bbq}包`, 'ok');
+    finishModal(`✅ 已分装：生牛肉 −${rawG}g → 火锅片 +${rolls}包 · 烧烤片 +${bbq}包`, 'ok');
   },
   uncheckSemiBeef(cm = false) {
     const c = activeCyc(); if (!c?.cookSemiBeef) return;
@@ -1980,9 +1975,9 @@ window.APP = {
   toggleAllPack() { mutateCycle(c => { const d = calcCycle(c), t = !getTabStatus(c, d).packDone; d.selectedRecipes.forEach(r => { c.packed[r.id] = t; }); d.vegS.batches.forEach((_, i) => setVegBatchDone(c, d, i, t)); }); },
 
   toggleCalNutrDetail(iso) { ui.expandedCalNutr = ui.expandedCalNutr || {}; ui.expandedCalNutr[iso] = !ui.expandedCalNutr[iso]; render(); },
-  toggleCalBreakfast(iso, mid) { const e = state.calendar?.[iso]?.breakfast?.[mid]; toggleCalEntry(iso, e, `✅ 已核销 ${e?.name || ''} 早餐酸奶碗库存`, `↩️ 已取消 ${e?.name || ''} 早餐打钩并恢复库存`); },
-  toggleCalMeal(iso, slot) { toggleCalEntry(iso, state.calendar?.[iso]?.[slot], '✅ 已核销库存', '↩️ 已取消打钩并恢复库存'); },
-  toggleCalMemberMeal(iso, slot, mid) { const s = state.calendar?.[iso]?.[slot], e = s?.kind === 'split' ? s.byMember?.[mid] : null; toggleCalEntry(iso, e, `✅ 已核销 ${e?.name || ''} 餐食库存`, `↩️ 已取消 ${e?.name || ''} 打钩并恢复库存`); },
+  toggleCalBreakfast(iso, mid) { const e = state.calendar?.[iso]?.breakfast?.[mid]; toggleCalEntry(iso, e, `✅ ${e?.name || ''} 早餐已吃`, `↩️ 已取消 ${e?.name || ''} 早餐打钩并恢复库存`); },
+  toggleCalMeal(iso, slot) { toggleCalEntry(iso, state.calendar?.[iso]?.[slot], '✅ 已标为已吃', '↩️ 已取消打钩并恢复库存'); },
+  toggleCalMemberMeal(iso, slot, mid) { const s = state.calendar?.[iso]?.[slot], e = s?.kind === 'split' ? s.byMember?.[mid] : null; toggleCalEntry(iso, e, `✅ ${e?.name || ''} 已吃`, `↩️ 已取消 ${e?.name || ''} 打钩并恢复库存`); },
   openCalMealModal(iso, slot, mid) {
     const day = state.calendar?.[iso]; if (!day) return;
     if (slot === 'breakfast') ui.calDraft = { iso, slot, mid, kind: day.breakfast?.[mid] ? 'yogurt' : 'none', id: '' };
@@ -2110,7 +2105,7 @@ window.APP = {
   cancelCalEdit() { ui.calEdit = null; render(); },
   clickSwapCalSlot(iso, slot) {
     const cal = ui.calEdit?.cal; if (!cal?.[iso]) return;
-    if (isSlotLocked(cal[iso][slot])) return showToast('已核销餐次不可在批量排期中互换', 'err');
+    if (isSlotLocked(cal[iso][slot])) return showToast('已吃餐次不可互换', 'err');
     const cur = ui.calEdit.swap;
     if (!cur) ui.calEdit.swap = { iso, slot };
     else if (cur.iso === iso && cur.slot === slot) ui.calEdit.swap = null;
@@ -2158,7 +2153,7 @@ window.APP = {
   saveCalEdit() {
     if (!ui.calEdit) return;
     const draft = ui.calEdit.cal, val = validateCalendarDraft(draft);
-    if (!val.ok) return showToast('❌ 校验未通过：' + val.errors[0], 'err');
+    if (!val.ok) return showToast('❌ 库存不足：' + val.errors[0], 'err');
     each(draft, (iso, nd) => {
       const od = state.calendar[iso] || { breakfast: {} }; od.breakfast = od.breakfast || {};
       new Set([...keys(od.breakfast), ...keys(nd.breakfast || {})]).forEach(mid => {
@@ -2243,7 +2238,7 @@ window.APP = {
     await pullGist();
     if (syncLocked && typedPass) await restoreE2eeKeyObj(prevKey, prevMode, prevRec);
   },
-  clearGistId() { setGhAuth({ id: '' }); syncLocked = false; renderModal(); showToast('已清除 Gist ID'); },
+  clearGistId() { setGhAuth({ id: '' }); syncLocked = false; renderModal(); showToast('已重置云端连接'); },
   exportJSON() { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([serializeSafe(state)], { type: 'application/json' })); a.download = `meal_prep_${todayISO(0)}.json`; a.click(); showToast('✅ 已安全导出 JSON', 'ok'); } catch (e) { showToast(e.message, 'err'); } },
   importJSON(input) {
     const f = input.files?.[0]; if (!f) return;
@@ -2297,7 +2292,7 @@ function init() {
   try {
     loadState(); const res = autoCheckPastMeals(); render();
     ensureE2eeLoaded().then(() => { if (hasE2eeKey()) render(); }).catch(() => {});
-    if (res.count > 0) showToast(res.shortages.length ? `✅ 已自动核销 ${res.count} 顿（部分库存不足）` : `✅ 已自动核销未打钩的 ${res.count} 顿餐食`, res.shortages.length ? 'err' : 'ok');
+    if (res.count > 0) showToast(res.shortages.length ? `✅ 已自动标为已吃 ${res.count} 顿（部分库存不足）` : `✅ 已自动标为已吃 ${res.count} 顿餐食`, res.shortages.length ? 'err' : 'ok');
     if (location.protocol === 'https:' && location.hostname !== 'mealprep.test') {
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
       checkAppUpdate(true);
