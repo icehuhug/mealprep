@@ -570,25 +570,6 @@ describe('APP UI & workflow flows', () => {
     } finally { app.close(); }
   });
 
-  it('timer updates #timer-disp in place on Cook tab without rebuilding the DOM (B8)', async () => {
-    const app = await loadApp({
-      today: '2026-03-02',
-      storage: { meal_prep_pwa_v14: F.state() },
-    });
-    try {
-      const { APP, T, $ } = app;
-      APP.openCycle(T.state.cycles[0].id);
-      APP.setTab('cook');
-      APP.startPresetTimer(1, '测试计时');
-      const dispBefore = $('timer-disp');
-      assert.equal(dispBefore.textContent, '1:00');
-      await new Promise(r => setTimeout(r, 1150));
-      assert.strictEqual($('timer-disp'), dispBefore); // same DOM node, not re-rendered
-      assert.equal(dispBefore.textContent, '0:59');
-      APP.resetTimer();
-    } finally { app.close(); }
-  });
-
   it('sync modal displays APP_VERSION & forceRefreshApp button, and pullGist auto-discovery picks most recently updated Gist', async () => {
     const calls = [];
     const mockFetch = async (url) => {

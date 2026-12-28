@@ -81,7 +81,6 @@ input[type="date"]{width:100%;min-width:0;max-width:100%;font-size:13.5px}
 .cook-step{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px dashed var(--bd)}
 .cook-step:last-child{border-bottom:none;padding-bottom:2px}.cook-step.done-step{opacity:.72}
 .chev{font-size:13px;color:var(--m);transition:transform .15s;display:inline-block}.chev.open{transform:rotate(90deg)}
-.tbar{background:#1f2933;color:#fff;border-radius:14px;padding:11px 12px;margin-bottom:10px}
 .home-tabs{padding:8px 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.home-tabs button{padding:8px 6px;font-size:13px}
 .cal-day{padding:10px 11px}.cal-day.today{border:2px solid var(--p);background:#f8fcf9}.cal-day.past{opacity:.86}
 .cal-slot{gap:8px;padding:7px 6px;border-radius:10px;border-bottom:1px dashed var(--bd)}
@@ -137,7 +136,7 @@ const keys = Object.keys, vals = Object.values, entries = Object.entries, fromEn
 const each = (o, fn) => entries(o || {}).forEach(([k, v]) => fn(k, v));
 
 // 1. CONSTANTS & DATA TABLES
-const APP_VERSION = '2026.12.28-r1', SHELL_CACHE = 'meal-prep-shell-v1';
+const APP_VERSION = '2026.12.28-r2', SHELL_CACHE = 'meal-prep-shell-v1';
 const STORAGE_KEY = 'meal_prep_pwa_v14', TOKEN_KEY = 'meal_prep_gh_token', GIST_KEY = 'meal_prep_gh_gist_id', LAST_SYNC_KEY = 'meal_prep_last_sync';
 const AUTH_KEYS = { token: TOKEN_KEY, id: GIST_KEY, last: LAST_SYNC_KEY };
 const GH_SECRET_RE = /(ghp_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9_]{20,})/;
@@ -223,7 +222,7 @@ const DEF_YOGURT = { yogurt: 200, oats: 30, chia: 10, blueberry: 30, cocoa: 5 };
 const DEF_PERSONNEL = [['m1', '女A', 126, 120, 150], ['m2', '女B', 126, 120, 150], ['m3', '男A', 210, 120, 180]].map(([id, name, cookedRice, meat, veg]) => ({ id, name, cookedRice, meat, veg, eatYogurt: true, yogurt: { ...DEF_YOGURT } }));
 
 let state = null, toastTimer = null, syncDebounce = null;
-const ui = { activeCycleId: null, homeTab: 'cal', tab: 'menu', modal: null, mdata: null, buyDraft: null, cookDraft: null, calDraft: null, calEdit: null, archCalDraft: null, expandedCook: {}, expandedCalNutr: {}, showEnough: false, showPastCal: false, timer: { running: false, sec: 0, label: '', iv: null } };
+const ui = { activeCycleId: null, homeTab: 'cal', tab: 'menu', modal: null, mdata: null, buyDraft: null, cookDraft: null, calDraft: null, calEdit: null, archCalDraft: null, expandedCook: {}, expandedCalNutr: {}, showEnough: false, showPastCal: false };
 
 // 2. HELPERS, DATES & AUTH
 const $ = id => document.getElementById(id);
@@ -1080,7 +1079,7 @@ function renderShop(c, d, st) {
 }
 
 function renderCook(c, d, st) {
-  const ro = c.archived, dis = ro ? 'disabled' : '', t = ui.timer, dnS = d.cookSteps.filter(s => isCookStepDone(c, s)).length;
+  const ro = c.archived, dis = ro ? 'disabled' : '', dnS = d.cookSteps.filter(s => isCookStepDone(c, s)).length;
   const eIds = d.cookPlan.filter(x => x.kind !== 'veg').map(x => x.id), anyO = eIds.some(id => !!ui.expandedCook[id]);
   const rCard = item => {
     if (item.kind === 'veg') {
@@ -1096,12 +1095,11 @@ function renderCook(c, d, st) {
       else if (s.kind === 'weigh') { fn = dn ? `uncheckCookWeigh('${s.rid}')` : `openCookWeighModal('${s.rid}')`; if (dn && r?.cookedMeatG) { sub = D('mt4', T('g', `✅ 总熟重 ${r.cookedMeatG}g（出成率 ${r.yieldPct}%）· 已换算至分装页`)); if (!ro) eb = BG(`openCookWeighModal('${s.rid}')`, '✏️ 改熟重'); } }
       else if (s.kind === 'semi_beef') { fn = dn ? 'uncheckSemiBeef()' : 'openSemiBeefModal()'; if (dn && item.semiBeefRec) { const sb = item.semiBeefRec; sub = D('mt4', T('g', `✅ 耗生牛肉 ${sb.rawG}g (扣库存 ${sb.deducted}g) → 火锅牛肉片 +${sb.rolls}包 · 烧烤牛肉片 +${sb.bbq}包`)); if (!ro) eb = BG('openSemiBeefModal()', '✏️ 改数量'); } }
       else if (item.kind === 'rice' && dn && c.riceDeducted?.[s.id]) sub = D('mt4', T('g', `✅ 已扣生米库存 ${c.riceDeducted[s.id].deducted}g`));
-      return D(`cook-step${dn ? ' done-step' : ''}`, CHK(dn, fn, dis) + D('f1', D(`b f13${dn ? ' strike' : ''}`, s.t) + SM(s.d, 'mt4 ct') + sub + FL((s.m ? BS(`startPresetTimer(${s.flip || s.m},'${esc(item.name + ' · ' + s.t)}')`, `⏱️ 计时 (${s.flip ? s.flip + '分翻面' : s.m + '分'})`) : '') + eb, 'mt6')));
+      return D(`cook-step${dn ? ' done-step' : ''}`, CHK(dn, fn, dis) + D('f1', D(`b f13${dn ? ' strike' : ''}`, s.t) + SM(s.d, 'mt4 ct') + sub + (eb ? FL(eb, 'mt6') : '')));
     };
     return CD(`<button type="button" class="cook-head" onclick="APP.toggleCookCard('${esc(item.id)}')">${D('f1', FL(`<b class="f14">${item.emoji} ${item.name}</b>${T(allD ? 'g' : '', `${allD ? '✓ ' : ''}${dnC}/${item.steps.length}步`)}${bdg.join('')}`) + SM(item.summary, 'mt4'))}<span class="chev${open ? ' open' : ''}">▸</span></button>${open ? D('cook-body', (r?.method === 'teriyaki' && !ro ? FL(`<span class="sm">烤制方式：</span>${C(c.btMode === 'oven', "setBtMode('oven')", '🔥 烤箱 220°C')}${C(c.btMode === 'af', "setBtMode('af')", '🌀 空炸 200°C')}`, 'mt8 mb6') : '') + item.steps.map(sH).join('')) : ''}`, `cook-card${allD ? ' green' : ''}`);
   };
-  return D('tbar', RW(D('', SM(esc(t.label || '内置翻面/炖煮倒计时器'), '', 'style="color:#cbd5e1"') + D('b', `${floor(t.sec / 60)}:${String(t.sec % 60).padStart(2, '0')}`, 'id="timer-disp" style="font-size:22px"')) + FL(BS('toggleTimer()', t.running ? '暂停' : '开始') + B('xs red', 'resetTimer()', '重置'))) + FL([4, 9, 10, 19, 30, 50].map(m => BG(`startPresetTimer(${m},'${m}分钟倒计时')`, `${m}分`, 'style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.2)"')).join(''), 'mt8'))
-    + CD(RW(D('b f13', `🍳 本期烹饪清单 (${dnS}/${d.cookSteps.length} 步)`) + (eIds.length ? BG(`toggleAllCookCards(${!anyO})`, anyO ? '全部收起' : '全部展开') : '')) + SM('点开每道菜按步打钩：第一步填实际用肉量并实时扣库存（取消即恢复），最后一步填熟重自动换算分装克数。', 'mt6'), st.cookDone ? 'green' : 'soft')
+  return CD(RW(D('b f13', `🍳 本期烹饪清单 (${dnS}/${d.cookSteps.length} 步)`) + (eIds.length ? BG(`toggleAllCookCards(${!anyO})`, anyO ? '全部收起' : '全部展开') : '')) + SM('点开每道菜按步打钩：第一步填实际用肉量并实时扣库存（取消即恢复），最后一步填熟重自动换算分装克数。', 'mt6'), st.cookDone ? 'green' : 'soft')
     + (!d.cookPlan.length ? CD('请先在「🥘 选菜」页选择盒饭菜谱', 'mu tc', 'style="padding:22px"') : d.cookPlan.map(rCard).join(''))
     + (d.cookPlan.length ? B('full mt8', "setTab('pack')", '烹饪完成，进入分装 →', 'style="padding:12px"') : '');
 }
@@ -1340,14 +1338,7 @@ function renderModal() {
   mask.classList.add('open');
 }
 
-// 8. WEB AUDIO TIMER & GITHUB GIST SYNC
-function playBeep() {
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    [0, .22, .44].forEach(d => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.25, ctx.currentTime + d); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + d + .16); o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + .18); });
-  } catch (e) {}
-  if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]);
-}
+// 8. GITHUB GIST SYNC
 const ghErr = (r, p) => r.status === 401 ? 'Token 已失效或被撤销，请在 GitHub 重新生成仅勾选 gist 权限的新 Token' : r.status === 404 ? (p ? '云端 Gist 不存在，请先点「清除 Gist ID」再试' : '云端 Gist 不存在，可点「清除 Gist ID」后重新上传自动新建') : null;
 async function ghFetch(url, token, isPull, silent, opt = {}) {
   const res = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', ...(opt.body ? { 'Content-Type': 'application/json' } : {}) } });
@@ -1443,8 +1434,7 @@ window.APP = {
   safeRetry() { init(); showToast('已重新加载', 'ok'); },
   hardReset() {
     try { keys(localStorage).forEach(k => { if (k.startsWith('meal_prep_pwa')) localStorage.removeItem(k); }); } catch (e) {}
-    if (ui.timer.iv) clearInterval(ui.timer.iv);
-    Object.assign(ui, { activeCycleId: null, homeTab: 'cal', tab: 'menu', modal: null, mdata: null, buyDraft: null, cookDraft: null, calDraft: null, calEdit: null, archCalDraft: null, expandedCook: {}, timer: { running: false, sec: 0, label: '', iv: null } });
+    Object.assign(ui, { activeCycleId: null, homeTab: 'cal', tab: 'menu', modal: null, mdata: null, buyDraft: null, cookDraft: null, calDraft: null, calEdit: null, archCalDraft: null, expandedCook: {} });
     state = buildDefaultState(); saveState(false); renderModal(); render(); showToast('✅ 已重置本地缓存并恢复默认数据', 'ok');
   },
   goHome() { ui.activeCycleId = ui.calEdit = null; render(); window.scrollTo(0, 0); },
@@ -1653,18 +1643,6 @@ window.APP = {
     state.semiStock.semi_bbq_beef = (state.semiStock.semi_bbq_beef || 0) - num(p.bbq);
     c.cookSemiBeef = null; cookDone(cm, `↩️ 已取消打钩并恢复库存：生牛肉 +${p.deducted}g`);
   },
-  startPresetTimer(mins, label) {
-    if (ui.timer.iv) clearInterval(ui.timer.iv);
-    Object.assign(ui.timer, { sec: mins * 60, label, running: true });
-    ui.timer.iv = setInterval(() => {
-      if (!ui.timer.running) return;
-      if (--ui.timer.sec <= 0) { clearInterval(ui.timer.iv); Object.assign(ui.timer, { iv: null, running: false, sec: 0 }); playBeep(); showToast('🔔 倒计时结束：' + ui.timer.label, 'ok'); if (ui.tab === 'cook') render(); }
-      else if (ui.tab === 'cook') { const el = $('timer-disp'); if (el) el.textContent = `${floor(ui.timer.sec / 60)}:${String(ui.timer.sec % 60).padStart(2, '0')}`; }
-    }, 1000);
-    render();
-  },
-  toggleTimer() { if (ui.timer.sec <= 0) return showToast('请先选择下方倒计时预设', 'err'); ui.timer.running = !ui.timer.running; render(); },
-  resetTimer() { if (ui.timer.iv) clearInterval(ui.timer.iv); ui.timer = { running: false, sec: 0, label: '', iv: null }; render(); },
 
   setBtMode(m) { mutateCycle(c => { c.btMode = m; }); },
   adjVegOff(v) { mutateCycle(c => { restoreAllVegBatches(c); c.vegOffsetKg = v === 0 ? 0 : +((c.vegOffsetKg || 0) + v).toFixed(2); }); },
