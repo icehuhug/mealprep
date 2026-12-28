@@ -137,6 +137,7 @@ const keys = Object.keys, vals = Object.values, entries = Object.entries, fromEn
 const each = (o, fn) => entries(o || {}).forEach(([k, v]) => fn(k, v));
 
 // 1. CONSTANTS & DATA TABLES
+const APP_VERSION = '2026.12.28-r1', SHELL_CACHE = 'meal-prep-shell-v1';
 const STORAGE_KEY = 'meal_prep_pwa_v14', TOKEN_KEY = 'meal_prep_gh_token', GIST_KEY = 'meal_prep_gh_gist_id', LAST_SYNC_KEY = 'meal_prep_last_sync';
 const AUTH_KEYS = { token: TOKEN_KEY, id: GIST_KEY, last: LAST_SYNC_KEY };
 const GH_SECRET_RE = /(ghp_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9_]{20,})/;
@@ -1325,7 +1326,8 @@ const MODALS = {
       body: CD('🔒 <b>安全隔离</b>：Token 仅存本机独立键，上传 Gist 与导出 JSON 均自动脱敏并触发正则熔断，绝不泄漏。', 'green cg', 'style="padding:9px 11px;font-size:12px"')
         + CD(D('b', 'GitHub Token (仅勾选 gist 权限)') + `<input id="g-tk" type="password" class="inp mt6" placeholder="粘贴 ghp_... Token" value="${esc(auth.token)}">` + RW(SM(`Gist ID：${esc(auth.id || '自动创建')}<br/>上次同步：${esc(auth.last || '未同步')}`, 'f1', 'style="word-break:break-all"') + (auth.id ? BG('clearGistId()', '清除 Gist ID') : ''), 'mt6') + G2(B('', 'gistPush()', '保存并上传'), B('soft', 'gistPull()', '从云端拉取'), 'mt8'))
         + CD(B('ghost', 'exportJSON()', '导出 JSON') + B('ghost', "!document.getElementById('imp-f').click()", '导入 JSON') + '<input id="imp-f" type="file" accept=".json" style="display:none" onchange="APP.importJSON(this)">', 'g2')
-        + B('red full mt6', 'hardReset()', '🗑️ 重置本地全部数据'),
+        + B('red full mt6', 'hardReset()', '🗑️ 重置本地全部数据')
+        + RW(`<span>备菜助手版本：${APP_VERSION}</span>` + BG('forceRefreshApp()', '🔄 强制刷新最新版本'), 'sm mt8', 'style="padding:4px 2px 2px"'),
     };
   },
 };
@@ -1368,7 +1370,8 @@ async function pullGist() {
     let url = auth.id ? 'https://api.github.com/gists/' + auth.id : null, fid = auth.id;
     if (!url) {
       const list = await ghFetch('https://api.github.com/gists', auth.token, true, false); if (!list) return;
-      const f = list.find(g => g.files?.['meal_prep_sync_data.json']); if (!f) return showToast('未找到云端备份', 'err');
+      const matches = Array.isArray(list) ? list.filter(g => g.files?.['meal_prep_sync_data.json']).sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''))) : [];
+      const f = matches[0]; if (!f) return showToast('未找到云端备份', 'err');
       url = f.url; fid = f.id;
     }
     const det = await ghFetch(url, auth.token, true, false); if (!det) return;
@@ -1842,8 +1845,8 @@ window.APP = {
   addMem() { state.personnel.push({ id: 'm' + Date.now(), name: '新成员', cookedRice: 126, meat: 120, veg: 150, eatYogurt: true, yogurt: { ...DEF_YOGURT } }); commit(); },
   delMem(i) { if (state.personnel.length > 1) { state.personnel.splice(i, 1); commit(); } },
 
-  gistPush() { const tk = ($('g-tk').value || '').trim(); setGhAuth({ token: tk }); if (!tk) return showToast('请先填写 GitHub Token', 'err'); pushGist(false); },
-  gistPull() { const tk = ($('g-tk').value || '').trim(); if (tk) setGhAuth({ token: tk }); pullGist(); },
+  gistPush() { const tk = ($('g-tk').value || '').trim(); setGhAuth({ token: tk }); if (!tk) return showToast('请先填写 GitHub Token', 'err'); return pushGist(false); },
+  gistPull() { const tk = ($('g-tk').value || '').trim(); if (tk) setGhAuth({ token: tk }); return pullGist(); },
   clearGistId() { setGhAuth({ id: '' }); renderModal(); showToast('已清除 Gist ID'); },
   exportJSON() { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([serializeSafe(state)], { type: 'application/json' })); a.download = `meal_prep_${todayISO(0)}.json`; a.click(); showToast('✅ 已安全导出 JSON', 'ok'); } catch (e) { showToast(e.message, 'err'); } },
   importJSON(input) {
@@ -1852,16 +1855,64 @@ window.APP = {
     r.onload = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeForCloud(JSON.parse(r.result)))); loadState(); ui.modal = null; renderModal(); render(); showToast('✅ 导入成功', 'ok'); } catch (e) { showToast('JSON 格式无效', 'err'); } };
     r.readAsText(f);
   },
+  async forceRefreshApp() {
+    showToast('正在刷新至最新版本...');
+    try {
+      sessionStorage.removeItem('mealprep_reloaded_ver');
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.update().catch(() => {})));
+      }
+      if (typeof caches !== 'undefined') {
+        const ks = await caches.keys();
+        await Promise.all(ks.map(k => caches.delete(k)));
+      }
+      await fetch(location.pathname, { cache: 'reload' }).catch(() => {});
+      await fetch('./index.html', { cache: 'reload' }).catch(() => {});
+    } catch (e) {}
+    location.replace(location.pathname);
+  },
 };
 
-// 10. INITIALIZATION
+// 10. INITIALIZATION & iOS PWA SELF-UPDATING SHELL
+let _lastVerChk = 0;
+async function checkAppUpdate(force = false) {
+  if (location.protocol !== 'https:' || location.hostname === 'mealprep.test') return;
+  const now = Date.now();
+  if (!force && now - _lastVerChk < 30000) return;
+  _lastVerChk = now;
+  try {
+    if (location.search) fetch(location.pathname, { cache: 'reload' }).catch(() => {});
+    const res = await fetch('./index.html?_cb=' + now, { cache: 'no-store' });
+    if (!res.ok) return;
+    const text = await res.text(), m = text.match(/const APP_VERSION\s*=\s*'([^']+)'/);
+    if (m && m[1] && m[1] !== APP_VERSION && sessionStorage.getItem('mealprep_reloaded_ver') !== m[1]) {
+      sessionStorage.setItem('mealprep_reloaded_ver', m[1]);
+      await fetch(location.pathname, { cache: 'reload' }).catch(() => {});
+      if (typeof caches !== 'undefined') {
+        const cache = await caches.open(SHELL_CACHE);
+        await cache.put('./index.html', new Response(text, { status: 200, statusText: 'OK', headers: { 'Content-Type': 'text/html; charset=utf-8' } })).catch(() => {});
+      }
+      location.replace(location.pathname);
+    }
+  } catch (e) {}
+}
 function init() {
   try {
     loadState(); const res = autoCheckPastMeals(); render();
     if (res.count > 0) showToast(res.shortages.length ? `✅ 已自动核销 ${res.count} 顿（部分库存不足）` : `✅ 已自动核销未打钩的 ${res.count} 顿餐食`, res.shortages.length ? 'err' : 'ok');
+    if (location.protocol === 'https:' && location.hostname !== 'mealprep.test') {
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+      checkAppUpdate(true);
+    }
   } catch (err) { renderError(err); }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state && autoCheckPastMeals().count > 0) render(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (state && autoCheckPastMeals().count > 0) render();
+  checkAppUpdate(false);
+});
+window.addEventListener('online', () => checkAppUpdate(true));
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 </script>

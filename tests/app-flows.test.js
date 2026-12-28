@@ -588,4 +588,46 @@ describe('APP UI & workflow flows', () => {
       APP.resetTimer();
     } finally { app.close(); }
   });
+
+  it('sync modal displays APP_VERSION & forceRefreshApp button, and pullGist auto-discovery picks most recently updated Gist', async () => {
+    const calls = [];
+    const mockFetch = async (url) => {
+      calls.push(url);
+      if (url === 'https://api.github.com/gists') {
+        return {
+          ok: true, status: 200,
+          async json() {
+            return [
+              { id: 'g_old', updated_at: '2026-01-01T00:00:00Z', url: 'https://api.github.com/gists/g_old', files: { 'meal_prep_sync_data.json': {} } },
+              { id: 'g_new', updated_at: '2026-12-28T00:00:00Z', url: 'https://api.github.com/gists/g_new', files: { 'meal_prep_sync_data.json': {} } },
+            ];
+          },
+        };
+      }
+      if (url === 'https://api.github.com/gists/g_new') {
+        return {
+          ok: true, status: 200,
+          async json() {
+            return { id: 'g_new', files: { 'meal_prep_sync_data.json': { content: JSON.stringify(F.state({ stock: { ...F.state().stock, beef: 777 } })) } } };
+          },
+        };
+      }
+      return { ok: false, status: 404, async json() { return {}; } };
+    };
+    const app = await loadApp({ today: '2026-03-02', fetch: mockFetch });
+    try {
+      const { APP, T, text, $ } = app;
+      APP.openModal('sync');
+      const modalTxt = text('modal-card');
+      assert.match(modalTxt, /备菜助手版本：2026\./);
+      assert.ok(modalTxt.includes('强制刷新最新版本'));
+      assert.equal(typeof APP.forceRefreshApp, 'function');
+
+      $('g-tk').value = 'ghp_testtoken12345678901234567890';
+      await APP.gistPull();
+      assert.equal(T.getGhAuth().id, 'g_new');
+      assert.equal(T.state.stock.beef, 777);
+      assert.ok(calls.includes('https://api.github.com/gists/g_new'));
+    } finally { app.close(); }
+  });
 });
