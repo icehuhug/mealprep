@@ -136,7 +136,7 @@ const keys = Object.keys, vals = Object.values, entries = Object.entries, fromEn
 const each = (o, fn) => entries(o || {}).forEach(([k, v]) => fn(k, v));
 
 // 1. CONSTANTS & DATA TABLES
-const APP_VERSION = '2026.12.28-r2', SHELL_CACHE = 'meal-prep-shell-v1';
+const APP_VERSION = '2026.12.28-r3', SHELL_CACHE = 'meal-prep-shell-v1';
 const STORAGE_KEY = 'meal_prep_pwa_v14', TOKEN_KEY = 'meal_prep_gh_token', GIST_KEY = 'meal_prep_gh_gist_id', LAST_SYNC_KEY = 'meal_prep_last_sync';
 const AUTH_KEYS = { token: TOKEN_KEY, id: GIST_KEY, last: LAST_SYNC_KEY };
 const GH_SECRET_RE = /(ghp_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9_]{20,})/;
@@ -218,6 +218,13 @@ const FLEX_TYPES = [
 ].map(([id, name, desc, semi, perP, extra, nf, em]) => ({ id, name, desc, semi, perP: !!perP, extra, ...(nf ? { extraNutrFactor: nf } : {}), ...(em ? { extraMacros: macObj(em) } : {}) }));
 const F = fromEnt(FLEX_TYPES.map(f => [f.id, f]));
 const SPLIT_FLEX = FLEX_TYPES.filter(f => f.id !== 'flex_bbq' && f.id !== 'flex_hotpot'), SPLIT_FLEX_SET = new Set(SPLIT_FLEX.map(f => f.id));
+const EATOUT_PRESETS = [
+  { id: 'light', label: '🥗 轻食~500', name: '轻食简餐', kcal: 500, p: 30, f: 15, c: 55, na: 900 },
+  { id: 'normal', label: '🍜 正餐~750', name: '普通正餐', kcal: 750, p: 30, f: 25, c: 95, na: 1500 },
+  { id: 'heavy', label: '🍔 重口~1050', name: '重口油炸', kcal: 1050, p: 35, f: 48, c: 110, na: 1900 },
+  { id: 'feast', label: '🥩 大餐~1300', name: '聚餐大餐', kcal: 1300, p: 50, f: 65, c: 120, na: 2200 },
+];
+const EATOUT_AI_PROMPT = '请根据图片估算这顿饭的总营养，最后一行严格按此格式汇总：总计：热量 xxx kcal，蛋白质 xx g，脂肪 xx g，碳水 xx g，钠 xxx mg';
 const DEF_YOGURT = { yogurt: 200, oats: 30, chia: 10, blueberry: 30, cocoa: 5 };
 const DEF_PERSONNEL = [['m1', '女A', 126, 120, 150], ['m2', '女B', 126, 120, 150], ['m3', '男A', 210, 120, 180]].map(([id, name, cookedRice, meat, veg]) => ({ id, name, cookedRice, meat, veg, eatYogurt: true, yogurt: { ...DEF_YOGURT } }));
 
@@ -472,21 +479,108 @@ function calcFlexMacrosForMember(flexId, memCount) {
   if (f.extraNa) parts.push({ ...ZERO_MAC, na: f.extraNa });
   return { mac: sumMacros(parts), unknown: false, partial: true };
 }
+const hasEatoutVal = eo => !!(eo && MAC_KEYS.some(k => num(eo[k]) > 0));
+function normEatout(eo) {
+  if (!eo || typeof eo !== 'object') return null;
+  const o = { label: String(eo.label || '').trim().slice(0, 24) };
+  MAC_KEYS.forEach(k => { o[k] = max(0, rnd(eo[k])); });
+  return hasEatoutVal(o) ? o : null;
+}
+function parseEatoutText(raw) {
+  const txt = String(raw || '').replace(/[*`_]/g, '').replace(/(\d),(\d{3})(?!\d)/g, '$1$2').replace(/[：]/g, ':').replace(/(\d)\s*[～~—–至到]\s*(\d)/g, '$1-$2');
+  const mid = s => { const m = String(s || '').match(/(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?/); return m ? (m[2] ? (+m[1] + +m[2]) / 2 : +m[1]) : null; };
+  const out = { kcal: null, p: null, f: null, c: null, na: null };
+  // Strategy A: markdown table (header + total or single data row)
+  const lines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].includes('|')) continue;
+    const hCells = lines[i].split('|').map(x => x.trim()).filter(Boolean);
+    const cols = {};
+    hCells.forEach((h, idx) => {
+      if (/热量|卡路里|能量|kcal|cal|kj|千焦/i.test(h)) cols.kcal = { idx, kj: /kj|千焦/i.test(h) && !/kcal|大卡|千卡/i.test(h) };
+      else if (/蛋白|protein/i.test(h)) cols.p = { idx };
+      else if (/脂肪|fat/i.test(h) && !/饱和|反式|saturated|trans/i.test(h)) cols.f = { idx };
+      else if (/碳水|carb/i.test(h)) cols.c = { idx };
+      else if (/钠|sodium/i.test(h)) cols.na = { idx, isG: /(?:^|[\s(（])g(?:[\s)）]|$)|克/i.test(h) && !/mg|毫克/i.test(h) };
+    });
+    if (keys(cols).length >= 2) {
+      const dataRows = [];
+      for (let j = i + 1; j < lines.length && lines[j].includes('|'); j++) {
+        if (/^[\s|:-]+$/.test(lines[j])) continue;
+        dataRows.push(lines[j].split('|').map(x => x.trim()).filter(Boolean));
+      }
+      const totRow = [...dataRows].reverse().find(r => /总计|合计|总|total|summary/i.test(r[0] || '')) || (dataRows.length === 1 ? dataRows[0] : null);
+      if (totRow) {
+        each(cols, (k, cfg) => {
+          const cell = totRow[cfg.idx]; if (!cell) return;
+          const v = mid(cell); if (v === null) return;
+          if (k === 'kcal') out.kcal = round((cfg.kj || (/kj|千焦/i.test(cell) && !/kcal|大卡|千卡/i.test(cell))) ? v / 4.184 : v);
+          else if (k === 'na') out.na = round((cfg.isG || (/(?:^|\d)\s*(?:g|克)\b/i.test(cell) && !/mg|毫克/i.test(cell))) ? v * 1000 : v);
+          else out[k] = round(v);
+        });
+        break;
+      }
+    }
+  }
+  // Strategy B: summary section first, then full text fallback
+  const sumRe = /(?:总计|合计|总共|总热量|汇总|总结|整顿|total|overall|summary)/gi;
+  let lastSumIdx = -1, sm;
+  while ((sm = sumRe.exec(txt)) !== null) lastSumIdx = sm.index;
+  const scopes = lastSumIdx >= 0 && /\d/.test(txt.slice(lastSumIdx)) ? [txt.slice(lastSumIdx), txt] : [txt];
+  const sep = `\\s*[:约大概左右为是\\s]*`;
+  const numP = `(\\d+(?:\\.\\d+)?(?:\\s*-\\s*\\d+(?:\\.\\d+)?)?)`;
+  const runScope = s => {
+    if (out.kcal === null) {
+      const m1 = s.match(new RegExp(`(?:总热量|总卡路里|热量|卡路里|能量|calories?|energy)${sep}${numP}\\s*(kcal|千卡|大卡|卡|kj|千焦)?`, 'i'));
+      const m2 = !m1 && s.match(new RegExp(`${numP}\\s*(kcal|千卡|大卡)`, 'i'));
+      const m3 = !m1 && !m2 && s.match(new RegExp(`${numP}\\s*(kj|千焦)`, 'i'));
+      const m = m1 || m2 || m3;
+      if (m) { const v = mid(m[1]); if (v !== null) out.kcal = round(/kj|千焦/i.test(m[2] || '') ? v / 4.184 : v); }
+    }
+    if (out.p === null) {
+      const m = s.match(new RegExp(`(?:蛋白质|蛋白|protein)${sep}${numP}`, 'i')) || s.match(new RegExp(`(?<![a-z])${numP}\\s*p(?![a-z])`, 'i'));
+      if (m) { const v = mid(m[1]); if (v !== null) out.p = round(v); }
+    }
+    if (out.f === null) {
+      const m = s.match(new RegExp(`(?<!饱和|反式)(?:总脂肪|脂肪|油脂|(?<!saturated\\s|trans\\s)fat)${sep}${numP}`, 'i')) || s.match(new RegExp(`(?<![a-z])${numP}\\s*f(?![a-z])`, 'i'));
+      if (m) { const v = mid(m[1]); if (v !== null) out.f = round(v); }
+    }
+    if (out.c === null) {
+      const m = s.match(new RegExp(`(?:碳水化合物|碳水|carbohydrates?|carbs?)${sep}${numP}`, 'i')) || s.match(new RegExp(`(?<![a-z])${numP}\\s*c(?![a-z])`, 'i'));
+      if (m) { const v = mid(m[1]); if (v !== null) out.c = round(v); }
+    }
+    if (out.na === null) {
+      const m1 = s.match(new RegExp(`(?:钠含量|钠|sodium|(?<![a-z])na(?![a-z]))${sep}${numP}\\s*(mg|毫克|g|克)?`, 'i'));
+      const m2 = !m1 && s.match(new RegExp(`(?<![a-z])${numP}\\s*na(?![a-z])`, 'i'));
+      const m3 = !m1 && !m2 && s.match(new RegExp(`(?:食盐|盐分|盐|salt)${sep}${numP}\\s*(mg|毫克|g|克)?`, 'i'));
+      if (m1) { const v = mid(m1[1]); if (v !== null) out.na = round(/^(?:g|克)$/i.test(m1[2] || '') ? v * 1000 : v); }
+      else if (m2) { const v = mid(m2[1]); if (v !== null) out.na = round(v); }
+      else if (m3) { const v = mid(m3[1]); if (v !== null) out.na = round(/^(?:mg|毫克)$/i.test(m3[2] || '') ? v * 0.393 : v * 393); }
+    }
+  };
+  scopes.forEach(runScope);
+  const found = MAC_KEYS.filter(k => out[k] !== null).length;
+  if (out.kcal === null && (out.p || out.f || out.c)) out.kcal = round(num(out.p) * 4 + num(out.c) * 4 + num(out.f) * 9);
+  return { found, kcal: num(out.kcal), p: num(out.p), f: num(out.f), c: num(out.c), na: num(out.na) };
+}
 function calcDayNutrition(day) {
   const cyc = day?.cycleId ? cycById(day.cycleId) : null, snapP = cyc?.archived && Array.isArray(cyc.snapshot?.personnel) ? cyc.snapshot.personnel : null;
   const mems = state?.personnel?.length ? state.personnel : (snapP || []), bfMap = day?.breakfast || {}, ctxC = {};
-  let eatoutCount = 0, partialEatout = false, hasFlex = false, hasAnyMeal = false;
+  let eatoutCount = 0, partialEatout = false, hasEatoutEst = false, hasFlex = false, hasAnyMeal = false;
   ['lunch', 'dinner'].forEach(sk => {
     const e = day?.[sk]; if (!e) return;
-    if (e.kind === 'split') {
-      const bm = e.byMember || {}, eoM = mems.filter(m => bm[m.id]?.kind === 'flex' && bm[m.id].id === 'flex_eatout').length;
-      if (eoM > 0 && eoM === mems.length) eatoutCount++; else if (eoM > 0) partialEatout = true;
-      if (vals(bm).some(x => x?.kind === 'flex' && x.id !== 'flex_eatout' && F[x.id])) hasFlex = true;
-    } else if (e.kind === 'flex') { if (e.id === 'flex_eatout') eatoutCount++; else if (F[e.id]) hasFlex = true; }
+    if (e.kind === 'split') { if (vals(e.byMember || {}).some(x => x?.kind === 'flex' && x.id !== 'flex_eatout' && F[x.id])) hasFlex = true; }
+    else if (e.kind === 'flex') { if (e.id !== 'flex_eatout' && F[e.id]) hasFlex = true; }
     else if (e.kind === 'box' && R[e.id] && !ctxC[e.id]) ctxC[e.id] = getCycleRecCtx(cyc, e.id);
   });
   const noneM = l => ({ kind: 'none', label: l, mac: { ...ZERO_MAC }, unknown: false });
   const flexLbl = id => F[id].name.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '').replace(/\s*\(.*?\)/, '');
+  const evalEatout = eo => {
+    const n = normEatout(eo);
+    if (!n) return { kind: 'flex', label: '外出就餐', mac: { ...ZERO_MAC }, unknown: true };
+    hasEatoutEst = true;
+    return { kind: 'flex', label: n.label ? `外食·${n.label}` : '外食估算', mac: fromEnt(MAC_KEYS.map(k => [k, n[k]])), unknown: false };
+  };
   const members = mems.map(m => {
     const boxP = byId(snapP, m.id) || m;
     const bf = bfMap[m.id] ? (hasAnyMeal = true, { kind: 'yogurt', label: '酸奶碗', mac: calcYogurtMacros(m.yogurt || DEF_YOGURT), unknown: false }) : noneM('不吃');
@@ -495,6 +589,7 @@ function calcDayNutrition(day) {
       if (e.kind === 'split') {
         const me = e.byMember?.[m.id]; if (!me) return noneM('不吃');
         hasAnyMeal = true;
+        if (me.kind === 'flex' && me.id === 'flex_eatout') return evalEatout(me.eatout);
         if (me.kind === 'flex' && F[me.id]) {
           const res = calcFlexMacrosForMember(me.id, 1);
           return { kind: 'flex', label: flexLbl(me.id), mac: res.mac, unknown: res.unknown };
@@ -506,13 +601,19 @@ function calcDayNutrition(day) {
         const ctx = ctxC[e.id], bs = e.boxSpec || (e.batchId && byId(state.boxBatches, e.batchId)), vegs = bs?.vegs?.length ? bs.vegs : getBoxEntryVegs(e, cyc);
         return { kind: 'box', label: ctx.r.name, vegs, mac: sumMacros(calcBoxParts(ctx.r, bs?.portions?.[m.id] || boxP, vegs, num(bs?.rawScale) > 0 ? num(bs.rawScale) : ctx.rawScale, bs?.vegUmami !== undefined ? !!bs.vegUmami : ctx.vegUmami).parts), unknown: false };
       }
+      if (e.kind === 'flex' && e.id === 'flex_eatout') return evalEatout(e.eatout?.[m.id]);
       if (e.kind === 'flex' && F[e.id]) { const res = calcFlexMacrosForMember(e.id, max(1, mems.length)); return { kind: 'flex', label: flexLbl(e.id), mac: res.mac, unknown: res.unknown }; }
       return noneM('未安排');
     };
     const lunch = evalM('lunch'), dinner = evalM('dinner');
     return { id: m.id, name: m.name, eatoutCount: (lunch.unknown ? 1 : 0) + (dinner.unknown ? 1 : 0), total: sumMacros([bf.mac, lunch.mac, dinner.mac]), meals: { breakfast: bf, lunch, dinner } };
   });
-  return { members, eatoutCount, partialEatout, hasFlex, hasAnyMeal };
+  ['lunch', 'dinner'].forEach(sk => {
+    const unkM = members.filter(m => m.meals[sk].unknown).length;
+    if (unkM > 0 && unkM === members.length) eatoutCount++;
+    else if (unkM > 0) partialEatout = true;
+  });
+  return { members, eatoutCount, partialEatout, hasEatoutEst, hasFlex, hasAnyMeal };
 }
 function fmtSeason(r, rawG) {
   if (!r?.seasonPerKg?.length || !(rawG > 0)) return '';
@@ -947,7 +1048,7 @@ const getBfMembers = day => getSlotMembers(day?.breakfast);
 function renderDayNutrHtml(iso, day, allowDet = true) {
   const n = calcDayNutrition(day); if (!n.members.length) return '';
   const exp = allowDet && !!ui.expandedCalNutr?.[iso], naC = v => v >= 2300 ? 'na-high' : v > 2000 ? 'na-warn' : '';
-  const notes = [n.eatoutCount > 0 && `不含${n.eatoutCount}顿外出`, n.partialEatout && '部分成员含外出未计', n.hasFlex && '含自由餐估算'].filter(Boolean);
+  const notes = [n.eatoutCount > 0 && `不含${n.eatoutCount}顿外出`, n.partialEatout && '部分成员含外出未计', n.hasEatoutEst && '含外食估算', n.hasFlex && '含自由餐估算'].filter(Boolean);
   const rows = n.members.map(m => {
     const t = m.total, eoTag = n.partialEatout && m.eatoutCount > 0 ? '<span class="ca" style="font-size:10px;font-weight:400"> (含外出)</span>' : '';
     const main = `<tr><td>${esc(m.name)}${eoTag}</td><td class="kcal">${t.kcal}kcal</td><td>${t.p}g</td><td>${t.f}g</td><td>${t.c}g</td><td class="${naC(t.na)}">${t.na}mg</td></tr>`;
@@ -999,13 +1100,20 @@ function renderCalendar() {
       if (e?.kind === 'split') {
         const sRows = getSlotMembers(e.byMember).map(sm => {
           const me = sm.entry, mdn = !!me?.done, mi = me ? mealInfo(me) : null, mfn = `openCalMealModal('${iso}','${sk}','${esc(sm.id)}')`;
-          return RW(FL(`${me ? CHK(mdn, `toggleCalMemberMeal('${iso}','${sk}','${esc(sm.id)}')`, 'style="width:21px;height:21px;font-size:11px"') : '<span class="chk-box" style="width:21px;height:21px;opacity:.25;border-style:dashed"></span>'}${D('f1 ptr', `<span class="b f12${mdn ? ' strike' : ''}">${esc(sm.name)}</span><span class="sm" style="margin-left:4px">${mi ? mi.label : '— 不吃'}</span>`, `onclick="APP.${mfn}"`)}`, 'f1 nw', 'style="gap:7px"') + BG(mfn, '✏️', 'style="padding:3px 7px"'), '', 'style="gap:6px"');
+          const isEo = me?.kind === 'flex' && me.id === 'flex_eatout', eo = isEo ? normEatout(me.eatout) : null;
+          const mTxt = isEo ? (eo ? `🍽️ ${eo.label ? esc(eo.label) + ' · ' : '外食 · '}${eo.kcal}kcal` : `🍽️ 外出就餐 ${T('a', '📝 补录', 'font-size:10px;padding:0 5px')}`) : (mi ? mi.label : '— 不吃');
+          return RW(FL(`${me ? CHK(mdn, `toggleCalMemberMeal('${iso}','${sk}','${esc(sm.id)}')`, 'style="width:21px;height:21px;font-size:11px"') : '<span class="chk-box" style="width:21px;height:21px;opacity:.25;border-style:dashed"></span>'}${D('f1 ptr', `<span class="b f12${mdn ? ' strike' : ''}">${esc(sm.name)}</span><span class="sm" style="margin-left:4px">${mTxt}</span>`, `onclick="APP.${mfn}"`)}`, 'f1 nw', 'style="gap:7px"') + BG(mfn, '✏️', 'style="padding:3px 7px"'), '', 'style="gap:6px"');
         }).join('');
         return D('cal-slot', `<span class="cal-lbl" style="padding-top:4px">${l}</span>${D('f1', sRows, 'style="display:flex;flex-direction:column;gap:5px"')}`, 'style="align-items:flex-start"');
       }
       const info = mealInfo(e), dn = !!e?.done, fn = `openCalMealModal('${iso}','${sk}')`;
       const bv = e?.kind === 'box' && R[e.id] ? getBoxEntryVegs(e, cyc) : null, df = e?.kind === 'box' && e.boxSpec ? fmtBatchDiff(e.boxSpec) : '';
-      return D('cal-slot', `<span class="cal-lbl">${l}</span>${e ? CHK(dn, `toggleCalMeal('${iso}','${sk}')`) : '<span class="chk-box" style="opacity:.25;border-style:dashed"></span>'}${D('f1 ptr', FL(`<b class="f13${dn ? ' strike' : ''}">${info.label}</b>${info.tag ? T(info.cls, info.tag) : ''}`) + (bv?.length ? SM(`🥦 配菜：${bv.map(v => VEG_SHORT[v]).join(' + ')}${df ? ' ' + T('a', esc(df), 'font-size:10px;padding:0 5px') : ''}`, '', 'style="margin-top:2px"') : ''), `onclick="APP.${fn}"`)}${BG(fn, '✏️')}`);
+      const isUniEo = e?.kind === 'flex' && e.id === 'flex_eatout';
+      const eoList = isUniEo ? (state.personnel || []).map(m => ({ name: m.name, eo: normEatout(e.eatout?.[m.id]) })) : [];
+      const eoFilled = eoList.filter(x => x.eo).length;
+      const eoSub = isUniEo && eoFilled > 0 ? SM('🍽️ ' + eoList.map(x => `${esc(x.name)} ${x.eo ? `${x.eo.label ? esc(x.eo.label) + ' ' : ''}${x.eo.kcal}kcal` : '待补录'}`).join(' · '), '', 'style="margin-top:2px"') : '';
+      const eoTag = isUniEo && eoFilled < eoList.length ? T('a', eoFilled > 0 ? `📝 补录(${eoFilled}/${eoList.length})` : '📝 补录热量', 'font-size:10px;padding:1px 6px') : '';
+      return D('cal-slot', `<span class="cal-lbl">${l}</span>${e ? CHK(dn, `toggleCalMeal('${iso}','${sk}')`) : '<span class="chk-box" style="opacity:.25;border-style:dashed"></span>'}${D('f1 ptr', FL(`<b class="f13${dn ? ' strike' : ''}">${info.label}</b>${info.tag ? T(info.cls, info.tag) : ''}${eoTag}`) + (bv?.length ? SM(`🥦 配菜：${bv.map(v => VEG_SHORT[v]).join(' + ')}${df ? ' ' + T('a', esc(df), 'font-size:10px;padding:0 5px') : ''}`, '', 'style="margin-top:2px"') : '') + eoSub, `onclick="APP.${fn}"`)}${BG(fn, '✏️')}`);
     }).join('');
     return CD(RW(FL(`<b style="font-size:13.5px">📅 ${fmtDayLabel(iso)}</b>${isT ? T('g', '今天') : isP ? T('w', '已过') : ''}`) + T(tot && dnC === tot ? 'g' : 'w', `${dnC}/${tot} 已核销`), 'mb6') + D('cal-slot', `<span class="cal-lbl" style="padding-top:4px">早</span>${D('f1', bfH, 'style="display:flex;flex-direction:column;gap:5px"')}`, 'style="align-items:flex-start"') + mH + renderDayNutrHtml(iso, day, true), `cal-day ${isT ? 'today' : isP ? 'past' : ''}`, `id="cal-day-${iso}"`);
   };
@@ -1232,9 +1340,36 @@ function buildSplitDraftObj(f, orig) {
   const bm = {};
   getSlotMembers(orig?.kind === 'split' ? orig.byMember : null).forEach(m => {
     const [kind, id] = String(f.byMember?.[m.id] || 'none:').split(':');
-    if (kind === 'flex' && SPLIT_FLEX_SET.has(id)) bm[m.id] = mkSlot('flex', { id, memberId: m.id, name: m.name });
+    if (kind === 'flex' && SPLIT_FLEX_SET.has(id)) {
+      const eo = id === 'flex_eatout' ? normEatout(f.eatout?.[m.id]) : null;
+      bm[m.id] = mkSlot('flex', { id, memberId: m.id, name: m.name, ...(eo ? { eatout: eo } : {}) });
+    }
   });
   return keys(bm).length ? { kind: 'split', byMember: bm } : null;
+}
+function renderEatoutEditor(f, eoMems) {
+  if (!eoMems.length) return '';
+  const curMid = eoMems.some(m => m.id === f.eoMid) ? f.eoMid : eoMems[0].id;
+  f.eoMid = curMid;
+  const curM = byId(eoMems, curMid) || eoMems[0], cur = f.eatout?.[curMid] || {};
+  const pills = eoMems.map(m => {
+    const eo = normEatout(f.eatout?.[m.id]);
+    return C(m.id === curMid, `selectEatoutMid('${esc(m.id)}')`, `${esc(m.name)} ${eo ? `✓${eo.kcal}` : '待填'}`);
+  }).join('');
+  const presets = EATOUT_PRESETS.map(p => C(false, `applyEatoutPreset('${p.id}')`, p.label)).join('');
+  const nf = (k, lbl) => D('', `<span class="sm">${lbl}</span><input type="number" inputmode="decimal" class="inp sm-i" value="${cur[k] ?? ''}" placeholder="0" oninput="APP.setEatoutField('${esc(curMid)}','${k}',this.value)">`);
+  return CD(
+    RW(`<b class="f13 cab">🍽️ 外食热量补录（按成员分开）</b>` + BG('copyEatoutPrompt()', '📋 复制AI提问词'), 'mb6')
+    + FL(pills, 'mb6', 'style="gap:5px"')
+    + D('note',
+      SM(`正在编辑 <b>${esc(curM.name)}</b>：拍照问 AI 后直接粘贴回复，点「自动解析」即可填入（已核销的历史餐也可随时补录）。`, 'mb6')
+      + `<textarea id="eo-paste" class="inp sm-i" rows="2" placeholder="粘贴 AI 回复（如：总计：热量 780 kcal，蛋白 32g，脂肪 28g，碳水 96g，钠 1850mg）"></textarea>`
+      + FL(B('xs', 'parseEatoutPaste()', '✨ 自动解析填入') + (eoMems.length > 1 ? BG('copyEatoutToAll()', '📋 复制给其他外食成员') : '') + BG('clearEatoutMember()', '清空'), 'mt6 mb6')
+      + FL(`<span class="sm">快捷档位：</span>` + presets, 'mb6', 'style="gap:4px"')
+      + D('mb6', `<span class="sm">餐名备注（可选，如拉面/麦当劳）</span><input class="inp sm-i" value="${esc(cur.label || '')}" placeholder="选填" oninput="APP.setEatoutField('${esc(curMid)}','label',this.value)">`)
+      + D('g3', nf('kcal', '卡路里(kcal)') + nf('p', '蛋白(g)') + nf('f', '脂肪(g)'))
+      + D('g2 mt6', nf('c', '碳水(g)') + nf('na', '钠(mg)'))
+    ), 'amber mt8', 'style="margin-bottom:0"');
 }
 function renderCalEditMealBody() {
   const f = ui.calDraft; if (!f) return '';
@@ -1246,15 +1381,17 @@ function renderCalEditMealBody() {
   const { blockReason, shortages, free } = checkSingleCalMealEdit(f.iso, f.slot, next, f.mid);
   const oldIts = slotEntries(orig), doneC = oldIts.filter(e => e.done).length, partialDone = orig?.kind === 'split' && doneC > 0 && doneC < oldIts.length;
   const infoMsg = orig?.kind === 'split'
-    ? (doneC > 0 ? (isSplit ? `✅ 已有 ${doneC} 位成员核销：保存将自动回退并同步调整已核销成员库存。` : partialDone ? `⚠️ 已有 ${doneC}/${oldIts.length} 位成员核销：切回全家同吃保存后将回退已核销库存并重设为未核销。` : '✅ 全部成员已核销：保存将自动回退原库存并核销新餐库存。') : '尚未核销：各成员打勾时单独扣减对应库存。')
-    : (orig?.done ? '✅ 该餐已核销：保存修改将自动回退原库存并核销新餐库存。' : '尚未核销：打勾时才会扣减对应库存。');
+    ? (doneC > 0 ? (isSplit ? `✅ 已有 ${doneC} 位成员核销：保存将自动回退并同步调整已核销成员库存（外食可随时补录热量）。` : partialDone ? `⚠️ 已有 ${doneC}/${oldIts.length} 位成员核销：切回全家同吃保存后将回退已核销库存并重设为未核销。` : '✅ 全部成员已核销：保存将自动回退原库存并核销新餐库存。') : '尚未核销：各成员打勾时单独扣减对应库存。')
+    : (orig?.done ? '✅ 该餐已核销：保存修改将自动保持核销状态并同步调整库存（外食可随时补录热量）。' : '尚未核销：打勾时才会扣减对应库存。');
   const warn = blockReason ? CD(D('b', '❌ 无法保存（排期超出可用库存）') + SM(esc(blockReason), 'mt4 cr'), 'err mt8', 'style="margin-bottom:0;padding:8px 10px"') : shortages.length ? CD(D('b', '⚠️ 库存不足提醒（扣减后将变为负数）') + SM(shortages.map(esc).join('<br/>'), 'mt4 cr'), 'err mt8', 'style="margin-bottom:0;padding:8px 10px"') : next ? SM('✓ 可排库存充足', 'mt6 cg') : '';
-  const splitUI = !isSplit ? '' : D('', getSlotMembers(orig?.kind === 'split' ? orig.byMember : null).map(m => {
+  const slotMems = getSlotMembers(orig?.kind === 'split' ? orig.byMember : null);
+  const splitUI = !isSplit ? '' : D('', slotMems.map(m => {
     const cv = f.byMember?.[m.id] || 'none:', hi = f.focusMid === m.id;
     return RW(FL(`<b class="f12">${esc(m.name)}</b>${m.entry?.done ? T('g', '已核销', 'font-size:10px;padding:0 5px') : ''}`, 'sh0', 'style="min-width:48px"') + `<select class="inp sm-i f1" onchange="APP.setCalDraftMemberMeal('${esc(m.id)}',this.value)">${flexOnlyOpts(cv)}</select>`, '', `style="gap:8px;padding:6px${hi ? ';background:var(--ps);border-radius:8px' : ''}"`);
   }).join('')) + SM('💡 盒饭、烤肉、火锅按全家同吃计，需选这些请切回「全家同吃」', 'mt6');
+  const eoMems = isBf ? [] : isSplit ? slotMems.filter(m => f.byMember?.[m.id] === 'flex:flex_eatout') : (f.kind === 'flex' && f.id === 'flex_eatout' ? slotMems : []);
   return CD(D('b', `📅 ${fmtDayLabel(f.iso)} · ${slotLbl}`) + SM(infoMsg, 'mt4'), 'soft')
-    + CD((isBf ? SEG([[f.kind === 'yogurt', "setCalDraftMeal('yogurt:')", '🥣 酸奶碗'], [f.kind === 'none', "setCalDraftMeal('none:')", '— 不吃 / 跳过']]) : SEG([[!isSplit, "setCalDraftMode('all')", '👥 全家同吃'], [isSplit, "setCalDraftMode('split')", '👤 按成员分开']], 'mb6') + (isSplit ? splitUI : D('b mb6 f13', '选择餐食（可自由切换为盒饭或自由餐）') + `<select class="inp" onchange="APP.setCalDraftMeal(this.value)">${mealOpts(next, free)}</select>`)) + warn)
+    + CD((isBf ? SEG([[f.kind === 'yogurt', "setCalDraftMeal('yogurt:')", '🥣 酸奶碗'], [f.kind === 'none', "setCalDraftMeal('none:')", '— 不吃 / 跳过']]) : SEG([[!isSplit, "setCalDraftMode('all')", '👥 全家同吃'], [isSplit, "setCalDraftMode('split')", '👤 按成员分开']], 'mb6') + (isSplit ? splitUI : D('b mb6 f13', '选择餐食（可自由切换为盒饭或自由餐）') + `<select class="inp" onchange="APP.setCalDraftMeal(this.value)">${mealOpts(next, free)}</select>`)) + renderEatoutEditor(f, eoMems) + warn)
     + G2(CANCEL, B('', 'saveCalMeal()', '✅ 保存修改', blockReason ? 'disabled' : ''), 'mt8');
 }
 
@@ -1413,10 +1550,10 @@ const cloneSlotObj = x => {
   if (!x) return null;
   if (x.kind === 'split') {
     const bm = {};
-    each(x.byMember, (mid, e) => { if (e?.kind === 'flex' && SPLIT_FLEX_SET.has(e.id)) bm[mid] = mkSlot('flex', { id: e.id, memberId: e.memberId || mid, name: e.name || byId(state.personnel, mid)?.name || mid }); });
+    each(x.byMember, (mid, e) => { if (e?.kind === 'flex' && SPLIT_FLEX_SET.has(e.id)) bm[mid] = mkSlot('flex', { id: e.id, memberId: e.memberId || mid, name: e.name || byId(state.personnel, mid)?.name || mid, ...(e.eatout ? { eatout: clone(e.eatout) } : {}) }); });
     return keys(bm).length ? { kind: 'split', byMember: bm } : null;
   }
-  return mkSlot(x.kind, { ...(x.id ? { id: x.id } : {}), ...(x.batchId ? { batchId: x.batchId } : {}), ...(x.vegs ? { vegs: x.vegs.slice() } : {}), ...(x.boxSpec ? { boxSpec: clone(x.boxSpec) } : {}) });
+  return mkSlot(x.kind, { ...(x.id ? { id: x.id } : {}), ...(x.batchId ? { batchId: x.batchId } : {}), ...(x.vegs ? { vegs: x.vegs.slice() } : {}), ...(x.boxSpec ? { boxSpec: clone(x.boxSpec) } : {}), ...(x.eatout ? { eatout: clone(x.eatout) } : {}) });
 };
 function buildBoxMeta(rid, calObj, iso, slot) {
   const b = pickFifoBox(rid, calObj, iso, slot);
@@ -1662,14 +1799,18 @@ window.APP = {
     const day = state.calendar?.[iso]; if (!day) return;
     if (slot === 'breakfast') ui.calDraft = { iso, slot, mid, kind: day.breakfast?.[mid] ? 'yogurt' : 'none', id: '' };
     else {
-      const e = day[slot], cyc = day.cycleId ? cycById(day.cycleId) : null, bm = {};
+      const e = day[slot], cyc = day.cycleId ? cycById(day.cycleId) : null, bm = {}, eo = {};
       if (e?.kind === 'split') {
-        getSlotMembers(e.byMember).forEach(m => { bm[m.id] = m.entry?.kind === 'flex' && SPLIT_FLEX_SET.has(m.entry.id) ? `flex:${m.entry.id}` : 'none:'; });
-        ui.calDraft = { iso, slot, mid: null, mode: 'split', focusMid: mid || null, kind: 'none', id: '', batchId: null, vegs: null, boxSpec: null, byMember: bm };
+        getSlotMembers(e.byMember).forEach(m => {
+          bm[m.id] = m.entry?.kind === 'flex' && SPLIT_FLEX_SET.has(m.entry.id) ? `flex:${m.entry.id}` : 'none:';
+          if (m.entry?.eatout) eo[m.id] = clone(m.entry.eatout);
+        });
+        ui.calDraft = { iso, slot, mid: null, mode: 'split', focusMid: mid || null, eoMid: mid || null, kind: 'none', id: '', batchId: null, vegs: null, boxSpec: null, byMember: bm, eatout: eo };
       } else {
         const defV = e?.kind === 'flex' && SPLIT_FLEX_SET.has(e.id) ? `flex:${e.id}` : 'none:';
         (state.personnel || []).forEach(m => { bm[m.id] = defV; });
-        ui.calDraft = e ? { iso, slot, mid: null, mode: 'all', focusMid: null, kind: e.kind, id: e.id || '', batchId: e.batchId || null, vegs: e.kind === 'box' ? getBoxEntryVegs(e, cyc) : null, boxSpec: e.boxSpec ? clone(e.boxSpec) : null, byMember: bm } : { iso, slot, mid: null, mode: 'all', focusMid: null, kind: 'none', id: '', batchId: null, vegs: null, boxSpec: null, byMember: bm };
+        if (e?.kind === 'flex' && e.id === 'flex_eatout' && e.eatout) each(e.eatout, (k, v) => { if (v) eo[k] = clone(v); });
+        ui.calDraft = e ? { iso, slot, mid: null, mode: 'all', focusMid: null, eoMid: mid || null, kind: e.kind, id: e.id || '', batchId: e.batchId || null, vegs: e.kind === 'box' ? getBoxEntryVegs(e, cyc) : null, boxSpec: e.boxSpec ? clone(e.boxSpec) : null, byMember: bm, eatout: eo } : { iso, slot, mid: null, mode: 'all', focusMid: null, eoMid: mid || null, kind: 'none', id: '', batchId: null, vegs: null, boxSpec: null, byMember: bm, eatout: eo };
       }
     }
     openM('cal_edit_meal');
@@ -1686,7 +1827,48 @@ window.APP = {
     }
     renderModal();
   },
-  setCalDraftMemberMeal(mid, val) { const f = ui.calDraft; if (f) { f.byMember = f.byMember || {}; f.byMember[mid] = val || 'none:'; renderModal(); } },
+  setCalDraftMemberMeal(mid, val) { const f = ui.calDraft; if (f) { f.byMember = f.byMember || {}; f.byMember[mid] = val || 'none:'; if (val === 'flex:flex_eatout') f.eoMid = mid; renderModal(); } },
+  selectEatoutMid(mid) { if (ui.calDraft) { ui.calDraft.eoMid = mid; renderModal(); } },
+  setEatoutField(mid, k, val) {
+    const f = ui.calDraft; if (!f) return;
+    f.eatout = f.eatout || {}; f.eatout[mid] = f.eatout[mid] || {};
+    f.eatout[mid][k] = k === 'label' ? val : (val === '' ? '' : num(val));
+  },
+  applyEatoutPreset(pid) {
+    const f = ui.calDraft, p = byId(EATOUT_PRESETS, pid); if (!f || !p || !f.eoMid) return;
+    f.eatout = f.eatout || {};
+    f.eatout[f.eoMid] = { label: p.name, kcal: p.kcal, p: p.p, f: p.f, c: p.c, na: p.na };
+    renderModal(); showToast(`已套用「${p.name}」估算`, 'ok');
+  },
+  clearEatoutMember() {
+    const f = ui.calDraft; if (!f || !f.eoMid) return;
+    if (f.eatout) delete f.eatout[f.eoMid];
+    renderModal();
+  },
+  copyEatoutToAll() {
+    const f = ui.calDraft; if (!f || !f.eoMid) return;
+    const src = normEatout(f.eatout?.[f.eoMid]); if (!src) return showToast('请先填写当前成员的数值', 'err');
+    const day = state.calendar?.[f.iso], orig = day?.[f.slot], mems = getSlotMembers(orig?.kind === 'split' ? orig.byMember : null);
+    const targets = f.mode === 'split' ? mems.filter(m => f.byMember?.[m.id] === 'flex:flex_eatout') : mems;
+    f.eatout = f.eatout || {};
+    targets.forEach(m => { f.eatout[m.id] = { ...src }; });
+    renderModal(); showToast(`已复制给全部 ${targets.length} 位外食成员`, 'ok');
+  },
+  parseEatoutPaste(rawText) {
+    const f = ui.calDraft; if (!f || !f.eoMid) return;
+    const txt = rawText !== undefined ? rawText : ($('eo-paste')?.value || '');
+    if (!txt.trim()) return showToast('请先粘贴 AI 估算回复', 'err');
+    const r = parseEatoutText(txt);
+    if (!r.found) return showToast('未识别到热量/营养数值，可手动填写或选快捷档位', 'err');
+    f.eatout = f.eatout || {};
+    const prevLbl = f.eatout[f.eoMid]?.label || '';
+    f.eatout[f.eoMid] = { label: prevLbl, kcal: r.kcal, p: r.p, f: r.f, c: r.c, na: r.na };
+    renderModal(); showToast(`✨ 已解析 ${r.found} 项：${r.kcal}kcal · 蛋白${r.p}g · 钠${r.na}mg`, 'ok');
+  },
+  copyEatoutPrompt() {
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(EATOUT_AI_PROMPT).then(() => showToast('📋 已复制 AI 提问话术，拍完照直接发给 AI 即可', 'ok')).catch(() => showToast(EATOUT_AI_PROMPT));
+    else showToast('请向 AI 询问：热量、蛋白、脂肪、碳水、钠的总计', 'ok');
+  },
   setCalDraftMeal(val) {
     const f = ui.calDraft; if (!f) return;
     const [kind, id] = String(val || 'none:').split(':'); f.kind = kind || 'none'; f.id = id || '';
@@ -1717,10 +1899,16 @@ window.APP = {
     }
     const oldIts = slotEntries(orig), wasD = orig?.kind === 'split' ? (oldIts.length > 0 && oldIts.every(e => e.done)) : !!orig?.done;
     const mName = isBf ? (byId(state.personnel, f.mid)?.name || orig?.name || f.mid) : '';
-    const next = f.kind === 'none' ? null : isBf ? mkSlot('yogurt', { memberId: f.mid, name: mName }) : cloneSlotObj(f);
+    let next = f.kind === 'none' ? null : isBf ? mkSlot('yogurt', { memberId: f.mid, name: mName }) : cloneSlotObj(f);
+    if (!isBf && next?.kind === 'flex' && next.id === 'flex_eatout') {
+      const eoMap = {}; each(f.eatout, (mid, v) => { const n = normEatout(v); if (n) eoMap[mid] = n; });
+      if (keys(eoMap).length) next.eatout = eoMap; else delete next.eatout;
+    } else if (next?.eatout) delete next.eatout;
     if (!isBf) { const { blockReason } = checkSingleCalMealEdit(f.iso, f.slot, next); if (blockReason) return showToast('❌ ' + blockReason, 'err'); }
+    const keepMan = !wasD && orig?.manualUncheck && next && next.kind === orig.kind && next.id === orig.id;
     oldIts.forEach(e => { if (e?.done) restoreCalendarSlot(e); });
     const sh = !next ? [] : wasD ? consumeCalendarSlot(next).shortages : checkSlotShortages(next);
+    if (keepMan) next.manualUncheck = true;
     if (isBf) { if (next) day.breakfast[f.mid] = next; else delete day.breakfast[f.mid]; } else day[f.slot] = next;
     const anyOldDone = oldIts.some(e => e.done);
     finishModal(sh.length ? '⚠️ 已更新，注意库存不足：' + sh[0] : (anyOldDone ? (isBf ? '✅ 已更新早餐并同步调整库存' : '✅ 已更新餐食并同步调整库存') : (isBf ? '✅ 已更新早餐安排' : '✅ 已更新餐单安排')), sh.length ? 'err' : 'ok');
@@ -1752,14 +1940,17 @@ window.APP = {
   splitCalEditSlot(iso, slot) {
     const cal = ui.calEdit?.cal, s = cal?.[iso]?.[slot]; if (!cal?.[iso] || isSlotLocked(s)) return;
     const bm = {};
-    if (s?.kind === 'flex' && SPLIT_FLEX_SET.has(s.id)) (state.personnel || []).forEach(m => { bm[m.id] = mkSlot('flex', { id: s.id, memberId: m.id, name: m.name }); });
+    if (s?.kind === 'flex' && SPLIT_FLEX_SET.has(s.id)) (state.personnel || []).forEach(m => { bm[m.id] = mkSlot('flex', { id: s.id, memberId: m.id, name: m.name, ...(s.id === 'flex_eatout' && s.eatout?.[m.id] ? { eatout: clone(s.eatout[m.id]) } : {}) }); });
     cal[iso][slot] = { kind: 'split', byMember: bm };
     render();
   },
   unsplitCalEditSlot(iso, slot) {
     const cal = ui.calEdit?.cal, s = cal?.[iso]?.[slot]; if (!cal?.[iso] || isSlotLocked(s) || s?.kind !== 'split') return;
     const act = vals(s.byMember || {}).filter(e => e?.kind === 'flex' && SPLIT_FLEX_SET.has(e.id));
-    cal[iso][slot] = act.length && act.every(e => e.id === act[0].id) ? mkSlot('flex', { id: act[0].id }) : null;
+    if (act.length && act.every(e => e.id === act[0].id)) {
+      const eoMap = {}; if (act[0].id === 'flex_eatout') each(s.byMember, (mid, e) => { if (e?.eatout) eoMap[mid] = clone(e.eatout); });
+      cal[iso][slot] = mkSlot('flex', { id: act[0].id, ...(keys(eoMap).length ? { eatout: eoMap } : {}) });
+    } else cal[iso][slot] = null;
     render();
   },
   setCalEditMemberMeal(iso, slot, mid, val) {
@@ -1794,7 +1985,7 @@ window.APP = {
           new Set([...keys(od[sk].byMember), ...keys(nd[sk]?.byMember || {})]).forEach(mid => {
             if (od[sk].byMember[mid]?.done) return;
             const ne = nd[sk]?.byMember?.[mid];
-            ne?.kind === 'flex' && SPLIT_FLEX_SET.has(ne.id) ? (od[sk].byMember[mid] = mkSlot('flex', { id: ne.id, memberId: mid, name: ne.name || byId(state.personnel, mid)?.name || mid })) : delete od[sk].byMember[mid];
+            ne?.kind === 'flex' && SPLIT_FLEX_SET.has(ne.id) ? (od[sk].byMember[mid] = mkSlot('flex', { id: ne.id, memberId: mid, name: ne.name || byId(state.personnel, mid)?.name || mid, ...(ne.eatout ? { eatout: clone(ne.eatout) } : {}) })) : delete od[sk].byMember[mid];
           });
         } else od[sk] = cloneSlotObj(nd[sk]);
       });

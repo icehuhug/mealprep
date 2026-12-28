@@ -1405,4 +1405,160 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       assert.ok(!text().includes('与未核销日历重叠'));
     } finally { app.close(); }
   });
+
+  it('parseEatoutText parses AI replies across Chinese/English, ranges, kJ, g-sodium, salt fallback, markdown tables & summary sections while ignoring disclaimers', async () => {
+    const app = await loadApp({ today: '2026-03-04' });
+    try {
+      const { parseEatoutText } = app.T;
+
+      // 1. Multi-item breakdown + 总计 + WHO 2300mg disclaimer (must pick 总计, NOT item 1 and NOT 2300mg!)
+      const r1 = parseEatoutText(`
+        1. 米饭：260 kcal，蛋白 5g，脂肪 0.5g，碳水 58g，钠 5mg
+        2. 照烧鸡排：520 kcal，蛋白 32g，脂肪 24g，碳水 42g，钠 1200mg
+        **总计**：热量约 780 kcal，蛋白质 37g，脂肪 24.5g，碳水 100g，钠 1,205 mg。
+        提示：世界卫生组织建议每日钠摄入不超过 2300mg。
+      `);
+      assert.deepEqual(plain(r1), { found: 5, kcal: 780, p: 37, f: 25, c: 100, na: 1205 });
+
+      // 2. Ranges + sodium in grams (1.6-2.0g -> 1800mg) + saturated fat ignored
+      const r2 = parseEatoutText('卡路里：约 650-750 大卡\n蛋白质：30～34 g\n总脂肪：20-26g（其中饱和脂肪 8g）\n碳水化合物：80~90克\n钠：1.6-2.0g');
+      assert.deepEqual(plain(r2), { found: 5, kcal: 700, p: 32, f: 23, c: 85, na: 1800 });
+
+      // 3. Australian kJ + English labels
+      const r3 = parseEatoutText('Energy: 3,150 kJ | Protein: 35g | Total Fat: 24g (Saturated Fat: 7g) | Carbs: 88g | Sodium: 1,420 mg');
+      assert.deepEqual(plain(r3), { found: 5, kcal: 753, p: 35, f: 24, c: 88, na: 1420 });
+
+      // 4. Markdown table with total row
+      const r4 = parseEatoutText(`
+        | 食物 | 热量(kcal) | 蛋白质(g) | 脂肪(g) | 碳水(g) | 钠(mg) |
+        |---|---|---|---|---|---|
+        | 拉面 | 580 | 18 | 16 | 85 | 1400 |
+        | 叉烧+蛋 | 240 | 16 | 15 | 4 | 450 |
+        | **总计** | **820** | **34** | **31** | **89** | **1850** |
+      `);
+      assert.deepEqual(plain(r4), { found: 5, kcal: 820, p: 34, f: 31, c: 89, na: 1850 });
+
+      // 5. Shorthand + salt fallback
+      const r5 = parseEatoutText('780kcal 32p 28f 96c 1850na');
+      assert.deepEqual(plain(r5), { found: 5, kcal: 780, p: 32, f: 28, c: 96, na: 1850 });
+      const r6 = parseEatoutText('热量 600 大卡，蛋白 25g，脂肪 18g，碳水 80g，食盐 3.5g');
+      assert.equal(r6.na, 1376);
+    } finally { app.close(); }
+  });
+
+  it('backfills per-member eatout nutrition on past already-checked unified & split meals via AI paste and presets without losing done status or stock', async () => {
+    const app = await loadApp({
+      today: '2026-03-05',
+      storage: {
+        meal_prep_pwa_v14: F.state({
+          semiStock: { semi_bbq_beef: 2, semi_beef_roll: 10, semi_boiled_lamb: 2 },
+          calendar: {
+            // Yesterday (past!) -> auto-checked on load!
+            '2026-03-04': {
+              cycleId: 'c1',
+              breakfast: {},
+              lunch: { kind: 'flex', id: 'flex_eatout', done: false, deducted: null },
+              dinner: {
+                kind: 'split',
+                byMember: {
+                  m1: { kind: 'flex', id: 'flex_noodle', memberId: 'm1', name: '女A', done: false, deducted: null },
+                  m2: { kind: 'flex', id: 'flex_eatout', memberId: 'm2', name: '女B', done: false, deducted: null },
+                  m3: { kind: 'flex', id: 'flex_eatout', memberId: 'm3', name: '男A', done: false, deducted: null },
+                },
+              },
+            },
+          },
+        }),
+      },
+    });
+    try {
+      const { APP, T, text } = app;
+      // Past day 03-04 was auto-checked on load: lunch.done=true, dinner.byMember all done=true, semi_beef_roll 10 -> 9
+      const day = T.state.calendar['2026-03-04'];
+      assert.equal(day.lunch.done, true);
+      assert.equal(day.dinner.byMember.m1.done, true);
+      assert.equal(day.dinner.byMember.m2.done, true);
+      assert.equal(T.state.semiStock.semi_beef_roll, 9);
+
+      // Before backfill: lunch shows 补录热量, nutrition says 不含1顿外出 & 部分成员含外出未计
+      const n0 = T.calcDayNutrition(day);
+      assert.equal(n0.eatoutCount, 1);
+      assert.equal(n0.partialEatout, true);
+      assert.equal(n0.hasEatoutEst, false);
+
+      // 1. Backfill ALREADY-CHECKED unified lunch with DIFFERENT meals for each member!
+      APP.openCalMealModal('2026-03-04', 'lunch');
+      // m1 (女A): paste AI reply + label
+      APP.selectEatoutMid('m1');
+      APP.parseEatoutPaste('总计：热量 680 kcal，蛋白质 34g，脂肪 22g，碳水 84g，钠 1350mg');
+      APP.setEatoutField('m1', 'label', '鸡肉Poke');
+      // m2 (女B): quick preset 轻食
+      APP.selectEatoutMid('m2');
+      APP.applyEatoutPreset('light');
+      // m3 (男A): leave unfilled first to test partial backfill!
+      APP.saveCalMeal();
+
+      // Unified lunch MUST stay done=true and preserve per-member eatout records!
+      assert.equal(T.state.calendar['2026-03-04'].lunch.done, true);
+      assert.equal(T.state.calendar['2026-03-04'].lunch.eatout.m1.kcal, 680);
+      assert.equal(T.state.calendar['2026-03-04'].lunch.eatout.m1.label, '鸡肉Poke');
+      assert.equal(T.state.calendar['2026-03-04'].lunch.eatout.m2.kcal, 500);
+      assert.equal(T.state.calendar['2026-03-04'].lunch.eatout.m3, undefined);
+
+      // Nutrition: m1 gets 680, m2 gets 500, m3 still unknown -> eatoutCount=0, partialEatout=true, hasEatoutEst=true
+      const n1 = T.calcDayNutrition(T.state.calendar['2026-03-04']);
+      assert.equal(n1.eatoutCount, 0);
+      assert.equal(n1.partialEatout, true);
+      assert.equal(n1.hasEatoutEst, true);
+      assert.equal(n1.members[0].meals.lunch.mac.kcal, 680);
+      assert.equal(n1.members[0].meals.lunch.label, '外食·鸡肉Poke');
+      assert.equal(n1.members[1].meals.lunch.mac.kcal, 500);
+      assert.equal(n1.members[2].meals.lunch.unknown, true);
+
+      // 2. Backfill m3 on checked unified lunch + backfill m2 & m3 on checked SPLIT dinner
+      APP.openCalMealModal('2026-03-04', 'lunch');
+      APP.selectEatoutMid('m3');
+      APP.parseEatoutPaste('Calories: 960 kcal, Protein: 42g, Fat: 36g, Carbs: 112g, Sodium: 1720mg');
+      APP.saveCalMeal();
+      assert.equal(T.state.calendar['2026-03-04'].lunch.done, true);
+
+      APP.openCalMealModal('2026-03-04', 'dinner', 'm2');
+      assert.equal(T.ui.calDraft.eoMid, 'm2');
+      APP.parseEatoutPaste('热量 720大卡 蛋白28g 脂肪24g 碳水94g 钠1.5g');
+      APP.setEatoutField('m2', 'label', '越南河粉');
+      APP.selectEatoutMid('m3');
+      APP.applyEatoutPreset('heavy');
+      APP.saveCalMeal();
+
+      // Split dinner: m1 stays done=true with zero double-deduction (semi_beef_roll stays 9!), m2 & m3 stay done=true with eatout!
+      const din = T.state.calendar['2026-03-04'].dinner;
+      assert.equal(T.state.semiStock.semi_beef_roll, 9);
+      assert.equal(din.byMember.m1.done, true);
+      assert.equal(din.byMember.m2.done, true);
+      assert.equal(din.byMember.m3.done, true);
+      assert.equal(din.byMember.m2.eatout.na, 1500);
+      assert.equal(din.byMember.m3.eatout.kcal, 1050);
+
+      // All eatouts backfilled -> eatoutCount=0, partialEatout=false, hasEatoutEst=true!
+      const n2 = T.calcDayNutrition(T.state.calendar['2026-03-04']);
+      assert.equal(n2.eatoutCount, 0);
+      assert.equal(n2.partialEatout, false);
+      assert.equal(n2.hasEatoutEst, true);
+      assert.equal(n2.members[1].total.kcal, 500 + 720);
+      assert.equal(n2.members[2].total.kcal, 960 + 1050);
+
+      // Rendered calendar shows backfilled labels & 含外食估算 tag
+      const calTxt = text('cal-day-2026-03-04');
+      assert.ok(calTxt.includes('含外食估算'), calTxt);
+      assert.ok(calTxt.includes('鸡肉Poke 680kcal'), calTxt);
+      assert.ok(calTxt.includes('越南河粉 · 720kcal'), calTxt);
+
+      // Persists cleanly across reload
+      const app2 = await loadApp({ today: '2026-03-05', storage: { meal_prep_pwa_v14: app.stored() } });
+      try {
+        assert.equal(app2.T.state.calendar['2026-03-04'].lunch.eatout.m1.kcal, 680);
+        assert.equal(app2.T.state.calendar['2026-03-04'].dinner.byMember.m2.eatout.na, 1500);
+      } finally { app2.close(); }
+    } finally { app.close(); }
+  });
 });
