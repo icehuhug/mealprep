@@ -137,7 +137,7 @@ const keys = Object.keys, vals = Object.values, entries = Object.entries, fromEn
 const each = (o, fn) => entries(o || {}).forEach(([k, v]) => fn(k, v));
 
 // 1. CONSTANTS & DATA TABLES
-const APP_VERSION = '2026.12.30-r1', SHELL_CACHE = 'meal-prep-shell-v1';
+const APP_VERSION = '2026.12.30-r2', SHELL_CACHE = 'meal-prep-shell-v1';
 const STORAGE_KEY = 'meal_prep_pwa_v14', TOKEN_KEY = 'meal_prep_gh_token', GIST_KEY = 'meal_prep_gh_gist_id', LAST_SYNC_KEY = 'meal_prep_last_sync';
 const E2EE_TAG = 'mealprep-e2ee-v1', E2EE_ITER = 200000, E2EE_IDB_NAME = 'meal_prep_keystore_v1', GIST_FILENAME = 'meal_prep_sync_data.json';
 const AUTH_KEYS = { token: TOKEN_KEY, id: GIST_KEY, last: LAST_SYNC_KEY };
@@ -205,13 +205,14 @@ const RECIPES = [
   ['beef_pepper', '🥩', '黑椒蒜香牛肉粒', 0, 3, 18, 9, '空炸·18分(9分翻面)', V_MN, '牛肉粒加黑胡椒、蒜粉、少许盐与少许油拌匀，空炸18分钟，第9分钟翻面。', { na: 220 }],
   ['beef_paprika', '🌶️', '烟熏红椒蒜香牛肉粒', 0, 3, 18, 9, '空炸·18分(9分翻面)', V_MN, '适配买肉当天冻融长腌：1kg牛肉粒配烟熏红椒粉(Smoked Paprika)10g + 蒜粉6g + 洋葱粉5g + 黑胡椒3g + 油10g + 盐4g抓匀，解冻后空炸18分钟（第9分翻面）。', { ek: [161, 3.2, 11.5, 15.7, 1588], sp: [['烟熏红椒粉', 10], ['蒜粉', 6], ['洋葱粉', 5], ['黑胡椒', 3], ['油', 10], ['盐', 4]] }],
   ['beef_basil', '🌿', '干香罗勒打抛牛肉', 0, 0, 10, 0, '灶台干炒·全干料免鲜菜', V_BN, '零新鲜配菜版：牛肉切小丁裸冻，解冻后少油(8g/kg)大火炒干水分，加蒜粉8g + 干辣椒碎/辣椒面4g + 减盐生抽2勺(普通生抽1.5勺) + 糖6g收干，关火拌入干罗勒碎(Dried Basil)或综合香草6g即可。', { ek: [166, 4.8, 8.8, 18, 1350], sp: [['油', 8], ['蒜粉', 8], ['干辣椒碎/辣椒面', 4], ['减盐生抽', 30, 'ml'], ['糖', 6], ['干罗勒/综合香草(关火拌)', 6]] }],
+  ['beef_mala_slice', '🌶️', '麻辣香锅牛肉片', 0, 0, 12, 0, '灶台干炒·香锅底料', V_BN, '按 1.5kg 基准：锅放 5g 食用油炒香切碎火锅底料 65–70g（精确 67.5g，折合 45g/kg），下牛肉片大火炒断生，加减盐生抽 15ml（普通生抽 10–12ml）+ 大蒜粉 9g + 白糖/1:1代糖 7.5g 收干，出锅拌熟白芝麻 8g、孜然粉 3g 及适量辣椒面/花椒粉。💡 若不想切零头直接放 80g 底料，减盐生抽减至 10ml（普通生抽 8ml），每盒仅多约 6–7 kcal。', { sm: { hotpot_base: .045 }, ek: [114, 3.1, 6.5, 12.1, 398], sp: [['食用油', 5 / 1.5], ['火锅底料(切碎)', 65 / 1.5, 'g', 0, 70 / 1.5], ['减盐生抽', 10, 'ml'], ['大蒜粉', 6], ['白糖/代糖', 5], ['熟白芝麻(可选)', 8 / 1.5], ['孜然粉(可选)', 2]], sn: '辣/麻按口味补辣椒面/花椒粉' }],
   ['lamb_boiled', '🐑', '白灼羊后腿肉', 1, 0, 15, 0, '灶台水煮·吃前加辣油', V_BN, '姜葱料酒冷水下锅水煮去膻切片装盒。吃前复热后每人拌约 10g 油泼辣子。', { b: '吃前加辣油', em: [75, .5, 7.8, 1.5, 170] }],
   ['lamb_cumin', '🍢', '孜然烤羊肉', 1, 3, 18, 9, '空炸·18分(9分翻面)', V_MN, '羊肉切块拌孜然粉、辣椒面与少许油，空炸18分钟，第9分钟翻面。', { na: 240 }],
   ['chicken_taco', '🍗', 'Taco粉炸鸡', 2, 3, 19, 10, '空炸·19分(10分翻面)', V_BN, '按 1kg 鸡腿肉配 2 包 Taco 粉(60g) + 30g 孜然粉 + 约 10g 橄榄油 + 少许盐和黑胡椒抓匀，空炸19分钟，第10分钟翻面。', { sm: { taco_mix: .06 }, ek: [201, 5.4, 16.6, 13.2, 640], sp: [['Taco调味粉', 60, 0, 30], ['孜然粉', 30], ['橄榄油', 10]], sn: '少许盐和黑胡椒' }],
   ['chicken_orleans', '🍗', '自制低钠奥尔良烤鸡腿肉', 2, 3, 19, 10, '空炸·19分(10分翻面)', V_BN, '适配买肉当天冻融长腌：1kg鸡腿肉配烟熏红椒粉15g + 蒜粉8g + 洋葱粉5g + 蜂蜜或糖15g + 黑胡椒3g + 辣椒粉2g + 油10g + 盐4g抓匀，解冻后空炸19分钟（第10分翻面）。', { ek: [237, 4.5, 12.4, 33.5, 1593], sp: [['烟熏红椒粉', 15], ['蒜粉', 8], ['洋葱粉', 5], ['蜂蜜/糖', 15], ['黑胡椒', 3], ['辣椒粉', 2], ['油', 10], ['盐', 4]] }],
   ['chicken_lemon_herb', '🍋', '柠檬香草蒜香烤鸡腿肉', 2, 3, 19, 10, '空炸·19分(10分翻面)', V_MB, '适配买肉当天冻融长腌：1kg鸡腿肉先放干迷迭香/综合香草6g + 蒜粉8g + 洋葱粉4g + 黑胡椒3g + 橄榄油10g + 盐4g抓匀冷冻（勿提前加柠檬汁）；解冻后进空炸前再淋1勺瓶装柠檬汁拌匀，空炸19分钟（第10分翻面）。', { ek: [157, 2.3, 10.8, 14.7, 1585], sp: [['迷迭香/综合香草', 6], ['蒜粉', 8], ['洋葱粉', 4], ['黑胡椒', 3], ['橄榄油', 10], ['盐', 4], ['瓶装柠檬汁(烤前淋)', 15, 'ml']] }],
   ['chicken_curry', '🍛', '咖喱鸡肉', 2, 0, 20, 0, '灶台炖煮', V_MB, '鸡腿肉切块炒香后按 1kg 鸡肉配 200g S&B 中辛咖喱块炖煮至软嫩入味。', { sm: { curry_block: .2 }, sp: [['S&B中辛咖喱块', 200, 'g']] }],
-  ['chicken_teriyaki', '🍗', '照烧鸡排', 2, 3, 19, 10, '空炸·19分(10分翻面)', V_BN, '鸡腿排用Daisho酱腌制，空炸19分钟，第10分钟翻面。', { s: { teriyaki_sauce: 15 } }],
+  ['chicken_teriyaki', '🍗', '照烧鸡排', 2, 3, 19, 10, '180°C空炸·19分(10分翻面)', V_BN, '冷冻腌制空炸版：鸡腿排切一口块，按 90–100g/kg 拌匀 Daisho 日式烤肉酱（不放油盐），装保鲜袋压平冷冻 1–2 周。制作前一晚冷藏解冻；炸篮垫硅油纸，夹出鸡块抖掉多余浮酱（倒掉袋底血水残酱防糊底冒烟），180°C 空炸 19 分钟，第 10 分钟翻面，出锅合称总熟重。', { sm: { teriyaki_sauce: .095 }, sp: [['Daisho日式烤肉酱', 90, 'g', 0, 100]], sn: '其他调料 0g（不放油、不放盐）', afD: '炸篮垫硅油纸，夹出鸡块抖掉浮酱（倒掉袋底血水残酱），180°C 500g/批烤19分，第10分钟翻面。' }],
   ['chicken_garlic', '🍗', '香煎蒜香鸡腿肉', 2, 0, 14, 0, '平底锅香煎', V_MB, '平底锅喷少许油（约1g/份）煎至两面金黄，撒蒜粉、黑胡椒与少许盐出锅。', { em: [9, 0, 1, 0, 220] }],
   ['tuna_kewpie', '🐟', 'Kewpie Half 金枪鱼拌饭', 3, 4, 5, 0, '免开火·吃前挤酱', V_BN, '泉水金枪鱼沥干直接装盒。⚠️ 切勿提前拌酱冷冻，吃前复热后再挤15g Kewpie Half！', { b: '吃前挤酱', s: { kewpie_half: 15 } }],
   ['tuna_gochujang', '🐟', '韩式辣酱金枪鱼拌饭', 3, 4, 5, 0, '免开火拌匀', V_BN, '泉水金枪鱼沥干拌韩式辣酱直接装盒，快手零油烟。', { s: { gochujang: 12 } }],
@@ -222,8 +223,8 @@ const RECIPES = [
   ...(opt.b ? { badge: opt.b } : {}), sauce: opt.s || {},
   ...(opt.sm ? { saucePerMeat: opt.sm } : {}), ...(opt.em ? { extraMacros: macObj(opt.em) } : {}),
   ...(opt.ek ? { extraPerKg: macObj(opt.ek) } : {}), ...(opt.na ? { extraNa: opt.na } : {}),
-  ...(opt.sp ? { seasonPerKg: opt.sp.map(([n, g, u, pk]) => ({ n, g, ...(u ? { u } : {}), ...(pk ? { packG: pk } : {}) })) } : {}),
-  ...(opt.sn ? { seasonNote: opt.sn } : {}), defVeg, desc,
+  ...(opt.sp ? { seasonPerKg: opt.sp.map(([n, g, u, pk, g2]) => ({ n, g, ...(u ? { u } : {}), ...(pk ? { packG: pk } : {}), ...(g2 ? { g2 } : {}) })) } : {}),
+  ...(opt.sn ? { seasonNote: opt.sn } : {}), ...(opt.afD ? { afDesc: opt.afD } : {}), defVeg, desc,
 }));
 const R = fromEnt(RECIPES.map(r => [r.id, r]));
 
@@ -749,7 +750,11 @@ function calcDayNutrition(day) {
 }
 function fmtSeason(r, rawG) {
   if (!r?.seasonPerKg?.length || !(rawG > 0)) return '';
-  const items = r.seasonPerKg.map(s => { const a = +(s.g * rawG / 1000).toFixed(1); return `${s.n} ${fmt1(a)}${s.u || 'g'}${s.packG ? `(${fmt1(a / s.packG)}包)` : ''}`; });
+  const items = r.seasonPerKg.map(s => {
+    const a = +(s.g * rawG / 1000).toFixed(1);
+    if (s.g2) { const b = +(s.g2 * rawG / 1000).toFixed(1); return `${s.n} ${fmt1(a)}–${fmt1(b)}${s.u || 'g'}`; }
+    return `${s.n} ${fmt1(a)}${s.u || 'g'}${s.packG ? `(${fmt1(a / s.packG)}包)` : ''}`;
+  });
   if (r.seasonNote) items.push(r.seasonNote);
   return `按 ${round(rawG)}g 换算：${items.join(' + ')}`;
 }
@@ -914,7 +919,7 @@ function calcCycle(c) {
       steps.push(raw('预处理：切2cm粒 + 腌制锁水 (15分)', `按 ${bt.g}g 换算：只加 ${bt.mMl}ml (${bt.mT}汤匙) Daisho酱 + ${bt.stT}汤匙玉米淀粉 + ${bt.oT}汤匙油抓匀（不加盐糖蒜粉黑胡椒）。`, { m: 15 }),
         ...(c.btMode === 'oven' ? [stp(pId + 'oven', `烤箱高温烤 (${bt.g}g · 8–10分)`, '烤盘铺烘焙纸，烤箱220°C（热风200°C）烤8–10分至微焦八九分熟。', { m: 10 })] : afSteps(pId + 'af', bt.g, 7, 4, (b, nb, bw) => `空炸 第${b}/${nb}批 (${bw}g · 7分，第4分翻面)`, '200°C烤6–8分，第4分钟翻面。')),
         stp(pId + 'glaze', '出炉趁热淋酱（不复烤防焦黑）', `趁热淋入 ${bt.gMin}–${bt.gMax}ml Daisho烤肉酱翻拌均匀即可。`, { m: 3 }));
-    } else if (r.method === 'airfryer') steps.push(raw('预处理：切块 + 调味腌制', scT || `计划用肉 ${r.rMeatG}g · ${r.desc}`), ...afSteps(pId + 'af', g, r.mins, r.flip, (b, nb, bw) => `空炸 第${b}/${nb}批 (${bw}g · ${r.mins}分，第${r.flip}分翻面)`, `500g/批烤${r.mins}分，第${r.flip}分钟翻面。`));
+    } else if (r.method === 'airfryer') steps.push(raw(r.id === 'chicken_teriyaki' ? '预处理：切块拌酱分袋冷冻 → 前一晚冷藏解冻' : '预处理：切块 + 调味腌制', scT || `计划用肉 ${r.rMeatG}g · ${r.desc}`), ...afSteps(pId + 'af', g, r.mins, r.flip, (b, nb, bw) => `空炸 第${b}/${nb}批 (${bw}g · ${r.mins}分，第${r.flip}分翻面)`, r.afDesc || `500g/批烤${r.mins}分，第${r.flip}分钟翻面。`));
     else if (r.method === 'stove') steps.push(raw('预处理：切配 + 腌制备料', scT || `计划用肉 ${r.rMeatG}g`), stp(pId + 'cook', `${r.short} (${g}g · ${r.mins}分)`, sc ? `${sc} · ${r.desc}` : r.desc, { m: r.mins }));
     else steps.push(raw('预处理：开罐沥干称重', `计划用量 ${r.rMeatG}g`), stp(pId + 'mix', `${r.short} (${g}g)`, r.desc, { m: r.mins }));
     steps.push({ id: pId + 'weigh', kind: 'weigh', rid: r.id, t: r.method === 'nocook' ? '确认沥干可分装总重' : '出锅称熟重', d: '打勾填入总熟重，自动按各人肉量比例换算分装页每盒熟重。' });

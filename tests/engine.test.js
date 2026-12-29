@@ -468,4 +468,41 @@ describe('calcCycle & getTabStatus engine', () => {
       assert.ok(calVegs.includes('veg_cauli_mala'));
     } finally { app.close(); }
   });
+
+  it('scales chicken_teriyaki (90-100g/kg Daisho) and new beef_mala_slice (5g oil / 65-70g hotpot base per 1500g) accurately', async () => {
+    const cTest = F.cycle({
+      sel: { chicken_teriyaki: 5, beef_mala_slice: 4 }, // 5*360=1800g chicken, 4*360=1440g beef
+      vegMap: {},
+      cookRaw: { beef_mala_slice: { used: 1500, deducted: 0 } },
+      flex: { flex_bbq: 0, flex_hotpot: 0, flex_noodle: 0, flex_lamb: 0, flex_eatout: 0 },
+    });
+    const app = await loadApp({
+      today: '2026-03-02',
+      storage: { meal_prep_pwa_v14: F.state({ cycles: [cTest] }) },
+    });
+    try {
+      const { T } = app;
+      const d = T.calcCycle(T.state.cycles[0]);
+
+      // chicken_teriyaki at 1800g -> 162–180g Daisho, 0g oil/salt, 180°C drain tip in air-fryer steps
+      const ctCard = d.cookPlan.find(x => x.id === 'chicken_teriyaki');
+      assert.match(ctCard.steps[0].d, /按 1800g 换算：Daisho日式烤肉酱 162–180g/);
+      assert.match(ctCard.steps[0].d, /不放油、不放盐/);
+      assert.match(ctCard.steps[1].d, /180°C/);
+      assert.match(ctCard.steps[1].d, /抖掉浮酱/);
+
+      // beef_mala_slice at 1500g -> 5g oil, 65–70g hotpot base, 15ml low-sodium soy, 9g garlic, 7.5g sugar, 8g sesame, 3g cumin
+      const bmCard = d.cookPlan.find(x => x.id === 'beef_mala_slice');
+      assert.equal(d.redM, 4);
+      assert.equal(d.whiteM, 5);
+      assert.match(bmCard.steps[0].d, /按 1500g 换算：食用油 5g \+ 火锅底料\(切碎\) 65–70g \+ 减盐生抽 15ml \+ 大蒜粉 9g \+ 白糖\/代糖 7\.5g \+ 熟白芝麻\(可选\) 8g \+ 孜然粉\(可选\) 3g/);
+
+      // Nutrition sanity: both include sauces/spices without cluttering shop with untracked hotpot_base/teriyaki_sauce
+      assert.equal(d.allRows.find(r => r.id === 'hotpot_base'), undefined);
+      assert.equal(d.allRows.find(r => r.id === 'teriyaki_sauce'), undefined);
+      const bmBox = d.selectedRecipes.find(r => r.id === 'beef_mala_slice').groupDetails[0];
+      assert.ok(bmBox.kcal > 480 && bmBox.kcal < 560, `bmBox kcal ${bmBox.kcal}`);
+      assert.ok(bmBox.na > 550 && bmBox.na < 750, `bmBox na ${bmBox.na}`);
+    } finally { app.close(); }
+  });
 });
