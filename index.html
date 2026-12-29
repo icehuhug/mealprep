@@ -137,15 +137,30 @@ const keys = Object.keys, vals = Object.values, entries = Object.entries, fromEn
 const each = (o, fn) => entries(o || {}).forEach(([k, v]) => fn(k, v));
 
 // 1. CONSTANTS & DATA TABLES
-const APP_VERSION = '2026.12.28-r5', SHELL_CACHE = 'meal-prep-shell-v1';
+const APP_VERSION = '2026.12.30-r1', SHELL_CACHE = 'meal-prep-shell-v1';
 const STORAGE_KEY = 'meal_prep_pwa_v14', TOKEN_KEY = 'meal_prep_gh_token', GIST_KEY = 'meal_prep_gh_gist_id', LAST_SYNC_KEY = 'meal_prep_last_sync';
 const E2EE_TAG = 'mealprep-e2ee-v1', E2EE_ITER = 200000, E2EE_IDB_NAME = 'meal_prep_keystore_v1', GIST_FILENAME = 'meal_prep_sync_data.json';
 const AUTH_KEYS = { token: TOKEN_KEY, id: GIST_KEY, last: LAST_SYNC_KEY };
 const GH_SECRET_RE = /\b(?:gh[pous]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/;
 const RICE_RATIO = 2520 / 1200, STORES = ['Costco', 'Aldi', 'Coles & 亚超'], CATS = ['肉类海鲜', '蔬菜主食', '酸奶碗材料', '调料与灵活餐'];
-const VEG_KEYS = ['veg_med', 'veg_broccoli', 'veg_beans'], VEG_SHORT = { veg_med: '地中海烤蔬', veg_broccoli: '西蓝花', veg_beans: '四季豆' };
+const VEG_KEYS = ['veg_med', 'veg_broccoli', 'veg_beans', 'veg_cauli_bbq', 'veg_cauli_mala'];
+const VEG_SHORT = { veg_med: '地中海烤蔬', veg_broccoli: '西蓝花', veg_beans: '四季豆', veg_cauli_bbq: '孜然白花菜', veg_cauli_mala: '麻辣白花菜' };
+const VEG_RAW_ITEM = { veg_med: 'veg_med', veg_broccoli: 'veg_broccoli', veg_beans: 'veg_beans', veg_cauli_bbq: 'veg_cauliflower', veg_cauli_mala: 'veg_cauliflower' };
+const DIY_VEG_KEYS = ['veg_beans', 'veg_broccoli', 'veg_cauli_bbq', 'veg_cauli_mala'];
+const VEG_FLAVOR_MAC = { veg_cauli_bbq: { kcal: 42, p: 2.1, c: 5.6, f: 1.8, na: 240 }, veg_cauli_mala: { kcal: 40, p: 2.0, c: 5.5, f: 1.6, na: 200 } };
+const CAULI_RECIPES = {
+  veg_cauli_bbq: {
+    title: '🔥 白花菜 · 烧烤孜然椒盐版', oilName: '食用油 / 融化黄油', oilMin: 14, oilMax: 14,
+    rows: [['细盐', 5, 5], ['蒜粉 / 蒜粒', 5.5, 5.5], ['孜然粉', 3, 3], ['黑胡椒', 1.5, 1.5], ['辣椒面 (可选)', 1.5, 2], ['鸡精 / 蘑菇精 (可选)', 2, 2, 1], ['白糖 / 代糖 (可选)', 2, 2, 1]].map(([n, min, max, opt]) => ({ n, min, max, opt: !!opt })),
+  },
+  veg_cauli_mala: {
+    title: '🌶️ 白花菜 · 麻辣香锅干拌版', oilName: '食用油', oilMin: 12, oilMax: 14,
+    rows: [['细盐', 4, 4], ['蒜粉 / 蒜粒', 6, 6], ['辣椒面', 2, 2], ['花椒粉', 1, 1], ['鸡精 / 蘑菇精 (可选)', 2, 2, 1], ['白糖 / 代糖 (可选)', 2, 2, 1]].map(([n, min, max, opt]) => ({ n, min, max, opt: !!opt })),
+  },
+};
 const V_MB = ['veg_med', 'veg_broccoli'], V_MN = ['veg_med', 'veg_beans'], V_BN = ['veg_broccoli', 'veg_beans'];
-const VEG_COMBOS = [V_MB, V_MN, V_BN], YOG_KEYS = ['yogurt', 'oats', 'chia', 'blueberry', 'cocoa'], MAC_KEYS = ['kcal', 'p', 'c', 'f', 'na'];
+const VEG_COMBOS = [V_MB, V_MN, V_BN, ['veg_med', 'veg_cauli_bbq'], ['veg_broccoli', 'veg_cauli_bbq'], ['veg_beans', 'veg_cauli_bbq'], ['veg_med', 'veg_cauli_mala'], ['veg_broccoli', 'veg_cauli_mala'], ['veg_beans', 'veg_cauli_mala']];
+const YOG_KEYS = ['yogurt', 'oats', 'chia', 'blueberry', 'cocoa'], MAC_KEYS = ['kcal', 'p', 'c', 'f', 'na'];
 const MEATS = ['beef', 'lamb', 'chicken_thigh', 'tuna', 'shrimp'], METHODS = ['stove', 'pressure', 'teriyaki', 'airfryer', 'nocook'];
 const CAL_DEFERRED = new Set(YOG_KEYS), MEAT_IDS = new Set(MEATS);
 
@@ -158,6 +173,7 @@ const ITEMS = fromEnt([
   ['veg_med', 'Coles Kitchen 烤地中海蔬菜 (750g/袋)', 2, 750, '袋', 'g', 0, 7, 61, 1.4, 5.8, 3, 164, 1],
   ['veg_broccoli', 'Aldi 冷冻西蓝花·自制调味版 (500g/袋)', 1, 500, '袋', 'g', 0, 2.49, 49, 2.9, 6.7, 1.8, 260, 1],
   ['veg_beans', 'Aldi 冷冻四季豆·自制调味版 (1000g/袋)', 1, 1000, '袋', 'g', 0, 3.09, 44, 1.9, 7.7, 1.3, 260, 1],
+  ['veg_cauliflower', 'Aldi 冷冻白花菜 (500g/袋)', 1, 500, '袋', 'g', 0, 2.59, 25, 1.9, 4.7, 0.3, 18, 1],
   ['rice', '大米生米 (5kg/袋)', 2, 5000, '袋', 'g', 0, 20, 355, 7, 79, 0.6, 5, 1],
   ['yogurt', 'Chobani Natural Light 酸奶 (2kg/桶)', 0, 2000, '桶', 'g', 0, 16, 56, 8.8, 4, 0.2, 32, 2],
   ['oats', '燕麦片 Rolled Oats (1kg/袋)', 1, 1000, '袋', 'g', 0, 2, 379, 13.2, 67.7, 6.5, 2, 2],
@@ -486,7 +502,7 @@ const splitVeg = (tot, vegs) => { const per = round(tot / vegs.length); return v
 
 const ZERO_MAC = Object.freeze({ kcal: 0, p: 0, c: 0, f: 0, na: 0 });
 const scaleMac = (o, m) => fromEnt(MAC_KEYS.map(k => [k, num(o[k]) * (typeof m === 'number' ? m : m[k] ?? 1)]));
-function macrosOf(id, g) { const it = ITEMS[id]; return !it || !g ? { ...ZERO_MAC } : scaleMac(it, it.unit === '包' ? g : g / 100); }
+function macrosOf(id, g) { const it = ITEMS[id] || VEG_FLAVOR_MAC[id]; return !it || !g ? { ...ZERO_MAC } : scaleMac(it, it.unit === '包' ? g : g / 100); }
 function sumMacros(parts) { return fromEnt(MAC_KEYS.map(k => [k, round(parts.reduce((a, b) => a + num(b[k]), 0))])); }
 
 function getBoxEntryVegs(e, cyc) {
@@ -569,7 +585,7 @@ function calcBoxParts(r, portion, vegs, rawScale = 1, vegUmami = true) {
   const vegParts = splitVeg(num(portion.veg), vegs), effMeat = num(portion.meat) * rawScale;
   const parts = [macrosOf(r.meat, effMeat), macrosOf('rice', num(portion.cookedRice) / RICE_RATIO), ...vegParts.map(vp => {
     const m = macrosOf(vp.id, vp.g);
-    if (!vegUmami && (vp.id === 'veg_broccoli' || vp.id === 'veg_beans')) { m.kcal = max(0, m.kcal - .8 * vp.g / 100); m.c = max(0, m.c - .2 * vp.g / 100); m.na = max(0, m.na - 25 * vp.g / 100); }
+    if (!vegUmami && DIY_VEG_KEYS.includes(vp.id)) { m.kcal = max(0, m.kcal - .8 * vp.g / 100); m.c = max(0, m.c - .2 * vp.g / 100); m.na = max(0, m.na - 25 * vp.g / 100); }
     return m;
   })];
   each(r.sauce, (sk, v) => { if (v > 0) parts.push(macrosOf(sk, v)); });
@@ -752,7 +768,7 @@ function split1kg(kg, label) {
 function calcYogurtMacros(y) { return sumMacros(YOG_KEYS.map(id => macrosOf(id, num(y?.[id])))); }
 
 function calcCycle(c) {
-  const mem = membersFor(c), prMap = priceMapFor(c), need = {}, consumed = {};
+  const mem = membersFor(c), prMap = priceMapFor(c), need = {}, consumed = {}, vegNeed = fromEnt(VEG_KEYS.map(k => [k, 0]));
   keys(ITEMS).forEach(id => { need[id] = consumed[id] = 0; });
   let redM = 0, whiteM = 0, rawRice = 0, btRawG = 0;
   const selectedRecipes = [], cookDed = {}, cookPlanIt = {}, pGrp = {};
@@ -765,11 +781,11 @@ function calcCycle(c) {
   each(c.sel, (rid, v) => {
     const cnt = num(v), r = R[rid]; if (cnt <= 0 || !r) return;
     r.type === 'red' ? (redM += cnt) : (whiteM += cnt);
-    const vegs = getDishVegs(c, r), needVeg = { veg_med: 0, veg_broccoli: 0, veg_beans: 0 };
+    const vegs = getDishVegs(c, r), needVeg = fromEnt(VEG_KEYS.map(k => [k, 0]));
     let rMeatG = 0, needCookedRiceG = 0;
     mem.forEach(m => {
       rMeatG += m.meat * cnt; need[r.meat] += m.meat * cnt; needCookedRiceG += m.cookedRice * cnt; rawRice += (m.cookedRice / RICE_RATIO) * cnt;
-      splitVeg(m.veg, vegs).forEach(vp => { need[vp.id] += vp.g * cnt; needVeg[vp.id] += vp.g * cnt; });
+      splitVeg(m.veg, vegs).forEach(vp => { const rawId = VEG_RAW_ITEM[vp.id] || vp.id; need[rawId] += vp.g * cnt; vegNeed[vp.id] += vp.g * cnt; needVeg[vp.id] += vp.g * cnt; });
       each(r.sauce, (sk, sv) => { need[sk] += sv * cnt; });
     });
     each(r.saucePerMeat, (sk, sv) => { need[sk] += rMeatG * sv; });
@@ -817,23 +833,57 @@ function calcCycle(c) {
   if (semiBeefRec) { cookDed.beef = (cookDed.beef || 0) + num(semiBeefRec.deducted); cookPlanIt.beef = (cookPlanIt.beef || 0) + addBeef; }
   const semiBeefSug = { rawG: addBeef, rolls: addRoll, bbq: addBbq };
 
-  const aBean = +(ceil(need.veg_beans) / 1e3).toFixed(2), aBroc = +(ceil(need.veg_broccoli) / 1e3).toFixed(2), aTot = +(aBean + aBroc).toFixed(2);
+  const aMap = fromEnt(DIY_VEG_KEYS.map(k => [k, +(ceil(vegNeed[k]) / 1e3).toFixed(2)]));
+  const aTot = +DIY_VEG_KEYS.reduce((s, k) => s + aMap[k], 0).toFixed(2);
   const diyKg = aTot > 0 || c.vegOffsetKg ? max(.5, +(aTot + (c.vegOffsetKg || 0)).toFixed(2)) : 0;
-  let eBean = aBean, eBroc = aBroc;
-  if (diyKg > 0 && c.vegOffsetKg) { eBean = aTot > 0 ? +(aBean * diyKg / aTot).toFixed(2) : 0; eBroc = +(diyKg - eBean).toFixed(2); }
-  const u = vegUmami, enB = b => ({ ...b, isBean: b.label === '四季豆', oilG: round(b.kg * 14), dryG: round(b.kg * (u ? 17.8 : 13.8)) });
-  const batches = [...split1kg(eBean, '四季豆').map(enB), ...split1kg(eBroc, '西蓝花').map(enB)];
-  const vegS = { aTot, diyKg, eBean, eBroc, batches, bn: batches.length, umami: u, oilTotalG: round(diyKg * 14), butterG: round(eBean * 14), oliveBrocG: round(eBroc * 14), saltG: +(diyKg * 5.6).toFixed(1), garlicG: +(diyKg * 6).toFixed(1), herbG: +(diyKg * 1).toFixed(1), pepG: +(diyKg * 1.2).toFixed(1), msgG: +(diyKg * 2).toFixed(1), sugarG: +(diyKg * 2).toFixed(1), totalDryG: +(diyKg * (u ? 17.8 : 13.8)).toFixed(1) };
+  const eMap = { ...aMap };
+  if (diyKg > 0 && c.vegOffsetKg) {
+    const actK = DIY_VEG_KEYS.filter(k => aMap[k] > 0);
+    if (!actK.length) eMap.veg_broccoli = diyKg;
+    else { let acc = 0; actK.forEach((k, i) => { eMap[k] = i === actK.length - 1 ? max(0, +(diyKg - acc).toFixed(2)) : +(aMap[k] * diyKg / aTot).toFixed(2); acc += eMap[k]; }); }
+  }
+  const eBean = eMap.veg_beans, eBroc = eMap.veg_broccoli, eCauliBbq = eMap.veg_cauli_bbq, eCauliMala = eMap.veg_cauli_mala;
+  const garlicKg = +(eBean + eBroc).toFixed(2), u = vegUmami;
+  const fmtRng = (a, b, m = 1) => a === b ? `${(a * m).toFixed(1)} g` : `${(a * m).toFixed(1)}–${(b * m).toFixed(1)} g`;
+  const buildCauliRec = (vk, kg) => {
+    if (!(kg > 0)) return null;
+    const cfg = CAULI_RECIPES[vk], rows = cfg.rows.filter(r => !r.opt || u);
+    const sMin = rows.reduce((s, r) => s + r.min, 0), sMax = rows.reduce((s, r) => s + r.max, 0);
+    return {
+      vegKey: vk, title: cfg.title, kg, oilName: cfg.oilName,
+      oilPerKg: fmtRng(cfg.oilMin, cfg.oilMax, 1),
+      oilTot: cfg.oilMin === cfg.oilMax ? `${round(kg * cfg.oilMin)} g` : `${round(kg * cfg.oilMin)}–${round(kg * cfg.oilMax)} g`,
+      dryPerKg: fmtRng(sMin, sMax, 1), dryTot: fmtRng(sMin, sMax, kg),
+      dryApprox: sMin === sMax ? `${round(kg * sMin)} g` : `${round(kg * sMin)}–${round(kg * sMax)} g`,
+      rows: rows.map(r => ({ n: r.n, perKg: fmtRng(r.min, r.max, 1), tot: fmtRng(r.min, r.max, kg) })),
+    };
+  };
+  const cauliBbq = buildCauliRec('veg_cauli_bbq', eCauliBbq), cauliMala = buildCauliRec('veg_cauli_mala', eCauliMala);
+  const enB = (b, vk) => {
+    const isBean = vk === 'veg_beans', rawItem = VEG_RAW_ITEM[vk];
+    if (vk === 'veg_beans' || vk === 'veg_broccoli') return { ...b, vegKey: vk, rawItem, isBean, flavor: 'garlic', oilUnit: isBean ? '黄油' : '油', oilG: round(b.kg * 14), dryG: round(b.kg * (u ? 17.8 : 13.8)) };
+    const cfg = CAULI_RECIPES[vk], rows = cfg.rows.filter(r => !r.opt || u);
+    const oMid = (cfg.oilMin + cfg.oilMax) / 2, dMid = rows.reduce((s, r) => s + (r.min + r.max) / 2, 0);
+    return { ...b, vegKey: vk, rawItem, isBean: false, flavor: vk, oilUnit: '油', oilG: round(b.kg * oMid), dryG: round(b.kg * dMid) };
+  };
+  const batches = [
+    ...split1kg(eBean, '四季豆').map(b => enB(b, 'veg_beans')),
+    ...split1kg(eBroc, '西蓝花').map(b => enB(b, 'veg_broccoli')),
+    ...split1kg(eCauliBbq, '孜然白花菜').map(b => enB(b, 'veg_cauli_bbq')),
+    ...split1kg(eCauliMala, '麻辣白花菜').map(b => enB(b, 'veg_cauli_mala')),
+  ];
+  const vegS = { aTot, diyKg, garlicKg, eBean, eBroc, eCauliBbq, eCauliMala, eMap, cauliBbq, cauliMala, batches, bn: batches.length, umami: u, oilTotalG: round(garlicKg * 14), butterG: round(eBean * 14), oliveBrocG: round(eBroc * 14), saltG: +(garlicKg * 5.6).toFixed(1), garlicG: +(garlicKg * 6).toFixed(1), herbG: +(garlicKg * 1).toFixed(1), pepG: +(garlicKg * 1.2).toFixed(1), msgG: +(garlicKg * 2).toFixed(1), sugarG: +(garlicKg * 2).toFixed(1), totalDryG: +(garlicKg * (u ? 17.8 : 13.8)).toFixed(1) };
 
   vals(c.riceDeducted || {}).forEach(r => { cookDed.rice = (cookDed.rice || 0) + num(r.deducted); cookPlanIt.rice = (cookPlanIt.rice || 0) + num(r.planned); });
   vals(c.vegBatchDeducted || {}).forEach(r => { if (r?.item) { cookDed[r.item] = (cookDed[r.item] || 0) + num(r.deducted); cookPlanIt[r.item] = (cookPlanIt[r.item] || 0) + num(r.planned); } });
-  [['veg_beans', true], ['veg_broccoli', false]].forEach(([vk, isB]) => {
-    const idxs = batches.map((b, i) => b.isBean === isB ? i : -1).filter(i => i >= 0);
-    if (idxs.length && idxs.every(i => c.vegBatchesDone?.[i] && c.vegBatchDeducted?.[i])) cookPlanIt[vk] = max(cookPlanIt[vk] || 0, ceil(need[vk]));
+  ['veg_beans', 'veg_broccoli', 'veg_cauliflower'].forEach(rk => {
+    const idxs = batches.map((b, i) => b.rawItem === rk ? i : -1).filter(i => i >= 0);
+    if (idxs.length && idxs.every(i => c.vegBatchesDone?.[i] && c.vegBatchDeducted?.[i])) cookPlanIt[rk] = max(cookPlanIt[rk] || 0, ceil(need[rk]));
   });
 
   const needToBuyList = [], enoughList = [], allRows = [];
   let estCost = 0, boughtCnt = 0, boughtPaid = 0, consumedCost = 0;
+  const cauliSplit = [vegNeed.veg_cauli_bbq > 0 && `孜然白花菜${ceil(vegNeed.veg_cauli_bbq)}g`, vegNeed.veg_cauli_mala > 0 && `麻辣白花菜${ceil(vegNeed.veg_cauli_mala)}g`].filter(Boolean);
   each(ITEMS, (id, it) => {
     if (it.untracked) return;
     const nd = ceil(need[id] || 0), cons = ceil(consumed[id] || 0), rec = c.bought?.[id] || null, up = prMap[id] !== undefined ? prMap[id] : it.price;
@@ -845,7 +895,7 @@ function calcCycle(c) {
     const suggestPacks = !it.isWeighed && shortfall > 0 ? ceil(shortfall / it.packSize) : 0;
     const est = shortfall > 0 ? +((!it.isWeighed ? suggestPacks * up : (shortfall / 1e3) * up).toFixed(2)) : 0;
     const bsT = baseStock < 0 ? `(${baseStock}g)` : `${baseStock}g`;
-    const formula = id === 'beef' && addBeef > 0 ? `盒饭${boxBeef}g + 半成品补货${addBeef}g − 原库存${bsT} = 建议买${shortfall}g` : id === 'lamb' && addLamb > 0 ? `盒饭${boxLamb}g + 白灼羊肉补货${addLamb}g − 原库存${bsT} = 建议买${shortfall}g` : '';
+    const formula = id === 'beef' && addBeef > 0 ? `盒饭${boxBeef}g + 半成品补货${addBeef}g − 原库存${bsT} = 建议买${shortfall}g` : id === 'lamb' && addLamb > 0 ? `盒饭${boxLamb}g + 白灼羊肉补货${addLamb}g − 原库存${bsT} = 建议买${shortfall}g` : id === 'veg_cauliflower' && cauliSplit.length ? cauliSplit.join(' + ') : '';
     const relSemi = id === 'beef' || id === 'lamb' ? semiPlan.filter(x => SEMI_ITEMS[x.id].rawItem === id) : [];
     const semiNote = relSemi.length ? '半成品：' + relSemi.map(x => `${x.name.split(' ')[0]}需${x.req}·期初${x.baseHave}${x.pendingSemi > 0 ? `(现${x.have}−待吃${x.pendingSemi})` : ''}${x.add > 0 ? `→补${x.add}${x.unit}` : '(充足)'}`).join('；') : '';
     const row = { ...it, id, need: nd, archiveNeed, cookDeducted, pendingPre, curStock, baseStock, shortfall, suggestPacks, up, est, formula, semiNote, rec };
@@ -887,27 +937,27 @@ function calcCycle(c) {
   const cookSteps = cookPlan.flatMap(x => x.steps).filter(s => s.required !== false), riceCard = byId(cookPlan, 'rice');
   const cookedRiceDoneG = riceCard ? riceCard.steps.reduce((s, st) => s + (isCookStepDone(c, st) ? st.cookedG : 0), 0) : 0;
   const allRiceDone = !riceCard || riceCard.steps.every(st => isCookStepDone(c, st));
-  const seasonedVegG = { veg_beans: 0, veg_broccoli: 0 }, packedVegG = { veg_beans: 0, veg_broccoli: 0 };
-  vegS.batches.forEach((b, i) => { if (c.vegBatchesDone?.[i]) seasonedVegG[b.isBean ? 'veg_beans' : 'veg_broccoli'] += round(b.kg * 1e3); });
+  const seasonedVegG = fromEnt(DIY_VEG_KEYS.map(k => [k, 0])), packedVegG = fromEnt(DIY_VEG_KEYS.map(k => [k, 0]));
+  vegS.batches.forEach((b, i) => { if (c.vegBatchesDone?.[i]) seasonedVegG[b.vegKey] += round(b.kg * 1e3); });
   let packedRiceG = 0;
-  selectedRecipes.forEach(r => { if (c.packed?.[r.id]) { packedRiceG += r.needCookedRiceG; packedVegG.veg_beans += r.needVeg.veg_beans; packedVegG.veg_broccoli += r.needVeg.veg_broccoli; } });
-  const remCookedRiceG = max(0, cookedRiceDoneG - packedRiceG), remVegG = { veg_beans: max(0, seasonedVegG.veg_beans - packedVegG.veg_beans), veg_broccoli: max(0, seasonedVegG.veg_broccoli - packedVegG.veg_broccoli) }, readyIds = [];
+  selectedRecipes.forEach(r => { if (c.packed?.[r.id]) { packedRiceG += r.needCookedRiceG; DIY_VEG_KEYS.forEach(vk => { packedVegG[vk] += r.needVeg[vk]; }); } });
+  const remCookedRiceG = max(0, cookedRiceDoneG - packedRiceG), remVegG = fromEnt(DIY_VEG_KEYS.map(k => [k, max(0, seasonedVegG[k] - packedVegG[k])])), readyIds = [];
   selectedRecipes.forEach(r => {
     const card = byId(cookPlan, r.id), meatReady = !card || card.steps.every(s => isCookStepDone(c, s)), riceReady = r.needCookedRiceG <= 0 || allRiceDone || remCookedRiceG + 5 >= r.needCookedRiceG;
     const miss = [!meatReady && '肉菜未煮完', !riceReady && `缺熟米 ${max(1, r.needCookedRiceG - remCookedRiceG)}g`].filter(Boolean);
     let vegReady = true;
-    ['veg_beans', 'veg_broccoli'].forEach(vk => { if (r.needVeg[vk] > 0 && remVegG[vk] + 15 < r.needVeg[vk]) { vegReady = false; miss.push(`缺${VEG_SHORT[vk]} ${max(1, r.needVeg[vk] - remVegG[vk])}g`); } });
+    DIY_VEG_KEYS.forEach(vk => { if (r.needVeg[vk] > 0 && remVegG[vk] + 15 < r.needVeg[vk]) { vegReady = false; miss.push(`缺${VEG_SHORT[vk]} ${max(1, r.needVeg[vk] - remVegG[vk])}g`); } });
     Object.assign(r, { meatReady, riceReady, vegReady, packReady: !c.packed?.[r.id] && meatReady && riceReady && vegReady, packMissing: miss });
     if (r.packReady) readyIds.push(r.id);
   });
   const unpRecs = selectedRecipes.filter(r => !c.packed?.[r.id]), vegCands = [];
-  ['veg_beans', 'veg_broccoli'].forEach(vk => {
-    const idx = vegS.batches.findIndex((b, i) => b.isBean === (vk === 'veg_beans') && !c.vegBatchesDone?.[i]); if (idx < 0) return;
+  DIY_VEG_KEYS.forEach(vk => {
+    const idx = vegS.batches.findIndex((b, i) => b.vegKey === vk && !c.vegBatchesDone?.[i]); if (idx < 0) return;
     const b = vegS.batches[idx], sim = { ...remVegG, [vk]: remVegG[vk] + round(b.kg * 1e3) }, ul = [], rn = [], an = [];
     unpRecs.forEach(r => {
       if (r.needVeg[vk] <= 0 || remVegG[vk] + 15 >= r.needVeg[vk]) return;
       an.push(r.name);
-      if (r.meatReady && r.riceReady) { rn.push(r.name); if (['veg_beans', 'veg_broccoli'].every(k => r.needVeg[k] <= 0 || sim[k] + 15 >= r.needVeg[k])) ul.push(r.name); }
+      if (r.meatReady && r.riceReady) { rn.push(r.name); if (DIY_VEG_KEYS.every(k => r.needVeg[k] <= 0 || sim[k] + 15 >= r.needVeg[k])) ul.push(r.name); }
     });
     if (an.length) vegCands.push({ vegKey: vk, vegName: VEG_SHORT[vk], batchIdx: idx, batchLabel: `${b.label} #${idx + 1} (${b.kg}kg)`, unlockNames: ul, readyNeedNames: rn, anyNeedNames: an });
   });
@@ -1333,15 +1383,28 @@ function renderPack(c, d, st) {
   const vegTbl = [['细食盐', '5.6 g', vs.saltG], ['大蒜粉 / 粗蒜粒', '6.0 g', vs.garlicG], ['意式香草 / 混合香草', '1.0 g', vs.herbG], ['黑胡椒粉', '1.2 g', vs.pepG], ...(vs.umami ? [['鸡精或蘑菇精 (可选)', '2.0 g', vs.msgG], ['白糖或 1:1 烘焙代糖', '2.0 g', vs.sugarG]] : [])];
   const ps = d.packStatus, readyN = d.selectedRecipes.filter(r => r.packReady).map(r => r.emoji + r.name), tip = ps.vegTip;
   const tipL = !tip ? '' : tip.unlockNames.length ? `💡 <b>推荐优先调味「${tip.batchLabel}」</b> → 即可立即分装：${tip.unlockNames.join('、')}` : tip.readyNeedNames.length ? `💡 <b>推荐优先调味「${tip.batchLabel}」</b> → 助力分装：${tip.readyNeedNames.join('、')}（还需配齐另一蔬菜）` : `💡 可提前调味「${tip.batchLabel}」（${tip.anyNeedNames.join('、')} 需要）`;
-  const pool = [`🍚 剩余熟米 <b>${ps.remCookedRiceG}g</b> (已煮${ps.cookedRiceDoneG}g−已装${ps.packedRiceG}g)`, vs.eBean > 0 && `四季豆 <b>${ps.remVegG.veg_beans}g</b>`, vs.eBroc > 0 && `西蓝花 <b>${ps.remVegG.veg_broccoli}g</b>`].filter(Boolean);
-  const vegCard = vs.diyKg > 0 ? SC('🥦 冷冻蔬菜万能蒜香调味配方卡 (全克数电子秤版)', T('w', `${vs.diyKg}kg · ${vs.bn}批`), 'id="veg-seasoning-card"') + CD(
-    D('b f12 cp', `本期需调味冻菜：${vs.diyKg} kg（四季豆 ${vs.eBean}kg + 西蓝花 ${vs.eBroc}kg）`)
+  const pool = [`🍚 剩余熟米 <b>${ps.remCookedRiceG}g</b> (已煮${ps.cookedRiceDoneG}g−已装${ps.packedRiceG}g)`, ...DIY_VEG_KEYS.filter(k => vs.eMap[k] > 0).map(k => `${VEG_SHORT[k]} <b>${ps.remVegG[k]}g</b>`)];
+  const vegPartsTxt = DIY_VEG_KEYS.filter(k => vs.eMap[k] > 0).map(k => `${VEG_SHORT[k]} ${vs.eMap[k]}kg`).join(' + ');
+  const batchChips = flv => FL(vs.batches.map((b, i) => b.flavor === flv ? C(c.vegBatchesDone[i], `toggleVegBatch(${i})`, `${c.vegBatchesDone[i] ? '✓ ' : ''}${b.label} #${i + 1} (${b.kg}kg · ${b.oilG}g${b.oilUnit}+${b.dryG}g粉)`, dis) : '').join(''), 'mt6');
+  const garlicSec = vs.garlicKg > 0 ? (
+    D('b mt8 cp', `🧄 万能蒜香版（${[vs.eBean > 0 && `四季豆 ${vs.eBean}kg`, vs.eBroc > 0 && `西蓝花 ${vs.eBroc}kg`].filter(Boolean).join(' + ')}）`, 'style="font-size:12.5px"')
+    + SM(D('b cp', '油膜粘合剂（分批淋入，不混进干料碗）') + `• 全部橄榄油/菜籽油：每 1kg 淋 <b>14 g</b> → 共 <b>${vs.oilTotalG} g</b>${vs.eBean > 0 && vs.eBroc > 0 ? `<br/>• 双味版：四季豆(${vs.eBean}kg)融化黄油 <b>${vs.butterG} g</b> + 西蓝花(${vs.eBroc}kg)橄榄油 <b>${vs.oliveBrocG} g</b>` : ''}`, 'mt6 note')
+    + `<table class="veg-tbl"><thead><tr><th>调料名称</th><th>每 1 kg 用量</th><th>本期总重 (${vs.garlicKg} kg)</th></tr></thead><tbody>${vegTbl.map(([n, u, g]) => `<tr><td>${n}</td><td>${u}</td><td><b>${g.toFixed(1)} g</b></td></tr>`).join('')}<tr class="tot"><td>干料粉总重</td><td>${vs.umami ? '17.8 g' : '13.8 g'}</td><td>${vs.totalDryG.toFixed(1)} g (约 ${round(vs.totalDryG)} g)</td></tr></tbody></table>`
+    + batchChips('garlic')
+  ) : '';
+  const cauliSecs = [vs.cauliBbq, vs.cauliMala].filter(Boolean).map(cr =>
+    D('mt8 bt',
+      D('b cp', `${cr.title} (${cr.kg} kg)`, 'style="font-size:12.5px"')
+      + SM(`• ${cr.oilName}：每 1 kg 淋 <b>${cr.oilPerKg}</b> → 本期共 <b>${cr.oilTot}</b>`, 'mt6 note')
+      + `<table class="veg-tbl"><thead><tr><th>调料名称</th><th>每 1 kg 用量</th><th>本期总重 (${cr.kg} kg)</th></tr></thead><tbody>${cr.rows.map(r => `<tr><td>${r.n}</td><td>${r.perKg}</td><td><b>${r.tot}</b></td></tr>`).join('')}<tr class="tot"><td>干料粉总重</td><td>${cr.dryPerKg}</td><td>${cr.dryTot} (约 ${cr.dryApprox})</td></tr></tbody></table>`
+      + batchChips(cr.vegKey)
+    )
+  ).join('');
+  const vegCard = vs.diyKg > 0 ? SC('🥦 冷冻蔬菜调味配方卡 (全克数电子秤版)', T('w', `${vs.diyKg}kg · ${vs.bn}批`), 'id="veg-seasoning-card"') + CD(
+    D('b f12 cp', `本期需调味冻菜：${vs.diyKg} kg（${vegPartsTxt}）`)
     + (!ro ? FL(BG('adjVegOff(-0.5)', '−0.5kg') + BG('adjVegOff(0.5)', '+0.5kg') + (c.vegOffsetKg ? BS('adjVegOff(0)', '恢复自动') : '') + C(vs.umami, 'toggleVegUmami()', `✨ ${vs.umami ? '含鲜味项' : '不含鲜味项'}`), 'mt6') : '')
-    + SM(D('b cp', '1. 油膜粘合剂（分批淋入，不混进干料碗）') + `• 全部橄榄油/菜籽油：每 1kg 淋 <b>14 g</b> → 本期共 <b>${vs.oilTotalG} g</b><br/>• 进阶双味版：四季豆(${vs.eBean}kg)融化黄油 <b>${vs.butterG} g</b> + 西蓝花(${vs.eBroc}kg)橄榄油 <b>${vs.oliveBrocG} g</b>`, 'mt8 note')
-    + D('b mt8 cp', '2. 万能蒜香干料粉（电子秤3列称重表）', 'style="font-size:12px"')
-    + `<table class="veg-tbl"><thead><tr><th>调料名称</th><th>每 1 kg 用量</th><th>本期总重 (${vs.diyKg} kg)</th></tr></thead><tbody>${vegTbl.map(([n, u, g]) => `<tr><td>${n}</td><td>${u}</td><td><b>${g.toFixed(1)} g</b></td></tr>`).join('')}<tr class="tot"><td>干料粉总重</td><td>${vs.umami ? '17.8 g' : '13.8 g'}</td><td>${vs.totalDryG.toFixed(1)} g (约 ${round(vs.totalDryG)} g)</td></tr></tbody></table>`
-    + SM(D('b cp', '3. 电子秤极简2步操作法（不解冻、不焯水）') + `① 小碗放电子秤去皮，一次称出全部干料（共约 <b>${round(vs.totalDryG)} g</b>）彻底搅匀。<br/>② 每批硬冻蔬菜入大深盆 → 淋对应克数油掂 5 秒挂膜 → 撒对应克数干料粉摇 10 秒 → 立刻称重装盒冷冻。`, 'mt8 note')
-    + FL(vs.batches.map((b, i) => C(c.vegBatchesDone[i], `toggleVegBatch(${i})`, `${c.vegBatchesDone[i] ? '✓ ' : ''}${b.label} #${i + 1} (${b.kg}kg · ${b.oilG}g${b.isBean ? '黄油' : '油'}+${b.dryG}g粉)`, dis)).join(''), 'mt8'), '', 'style="border-color:var(--pb);background:#f9fcf9"') : '';
+    + garlicSec + cauliSecs
+    + SM(D('b cp', '电子秤极简2步操作法（不解冻、不焯水）') + '① 小碗放电子秤去皮，按上表称出对应口味干料彻底搅匀。<br/>② 每批硬冻蔬菜入大深盆 → 淋对应克数油掂 5 秒挂膜 → 撒对应克数干料粉摇 10 秒 → 立刻称重装盒冷冻。', 'mt8 note'), '', 'style="border-color:var(--pb);background:#f9fcf9"') : '';
   return CD(D('g3', ST(d.totBox, '总盒饭数') + ST(`${d.rawRice}g`, `生米(${d.ricePots}锅)`) + ST(`${d.cookedRice}g`, '预计熟米')) + (!ro && (d.selectedRecipes.length || vs.batches.length) ? B(`xs ${st.packDone ? 'ghost' : ''} full mt8`, 'toggleAllPack()', st.packDone ? '↩️ 取消全部分装打钩' : '✅ 全部标为已分装') : ''), st.packDone ? 'green' : 'soft')
     + CD(D('b f13 cp', '💰 本期实际消耗成本（不含囤货库存）') + D('g3 mt6', ST(`$${d.consumedCost.toFixed(2)}`, '本期消耗总计') + ST(`$${d.avgHomeMeal.toFixed(2)}`, `均/顿 (${d.homeMeals}顿)`, 'ca') + ST(`$${(d.mem.length > 0 ? d.avgHomeMeal / d.mem.length : 0).toFixed(2)}`, `均/人·顿 (${d.mem.length}人)`)) + SM('按本期实际用量分摊（不含外出就餐）', 'mt6'))
     + vegCard + SC('📦 盒饭分装与营养明细')
@@ -1718,8 +1781,8 @@ function setVegBatchDone(c, d, idx, target) {
   c.vegBatchDeducted = c.vegBatchDeducted || {}; const b = d.vegS.batches[idx];
   if (target) {
     if ((c.vegBatchesDone[idx] && c.vegBatchDeducted[idx]) || !b) return null;
-    const vk = b.isBean ? 'veg_beans' : 'veg_broccoli', g = round(b.kg * 1e3);
-    adjStock(vk, -g); c.vegBatchesDone[idx] = true; c.vegBatchDeducted[idx] = { item: vk, planned: g, deducted: g };
+    const vk = b.rawItem || (b.isBean ? 'veg_beans' : 'veg_broccoli'), g = round(b.kg * 1e3);
+    adjStock(vk, -g); c.vegBatchesDone[idx] = true; c.vegBatchDeducted[idx] = { item: vk, vegKey: b.vegKey, planned: g, deducted: g };
     return { action: 'deduct', item: vk, label: b.label, amount: g };
   }
   const rec = c.vegBatchDeducted[idx], n = num(rec?.deducted);
@@ -1866,9 +1929,9 @@ window.APP = {
     });
     if (activeCyc()) showToast(msg, 'ok');
   },
-  randAllVeg() { mutateCycle(c => keys(c.sel).forEach(r => { c.vegMap[r] = VEG_COMBOS[floor(Math.random() * VEG_COMBOS.length)].slice(); })); if (activeCyc()) showToast('🎲 已随机换蔬菜'); },
-  toggleVeg(rid, vk) { mutateCycle(c => { let cur = getDishVegs(c, R[rid]).slice(); if (cur.includes(vk)) { if (cur.length <= 1) { showToast('至少保留1种蔬菜', 'err'); return false; } cur = cur.filter(x => x !== vk); } else cur.push(vk); c.vegMap[rid] = cur; }); },
-  randVeg(rid) { mutateCycle(c => { const cur = getDishVegs(c, R[rid]).slice().sort().join(','), alts = VEG_COMBOS.filter(cb => cb.slice().sort().join(',') !== cur); c.vegMap[rid] = alts[floor(Math.random() * alts.length)].slice(); }); },
+  randAllVeg() { mutateCycle(c => { if (keys(c.vegBatchDeducted || {}).length) restoreAllVegBatches(c); keys(c.sel).forEach(r => { c.vegMap[r] = VEG_COMBOS[floor(Math.random() * VEG_COMBOS.length)].slice(); }); }); if (activeCyc()) showToast('🎲 已随机换蔬菜'); },
+  toggleVeg(rid, vk) { mutateCycle(c => { let cur = getDishVegs(c, R[rid]).slice(); if (cur.includes(vk)) { if (cur.length <= 1) { showToast('至少保留1种蔬菜', 'err'); return false; } cur = cur.filter(x => x !== vk); } else cur.push(vk); if (keys(c.vegBatchDeducted || {}).length) restoreAllVegBatches(c); c.vegMap[rid] = cur; }); },
+  randVeg(rid) { mutateCycle(c => { if (keys(c.vegBatchDeducted || {}).length) restoreAllVegBatches(c); const cur = getDishVegs(c, R[rid]).slice().sort().join(','), alts = VEG_COMBOS.filter(cb => cb.slice().sort().join(',') !== cur); c.vegMap[rid] = alts[floor(Math.random() * alts.length)].slice(); }); },
   adjFlex(fid, d) { mutateCycle(c => { c.flex[fid] = max(0, num(c.flex[fid]) + d); }); },
   fillGap() { let g = 0; mutateCycle(c => { g = calcCycle(c).gap; if (g <= 0) return false; c.flex.flex_eatout = (c.flex.flex_eatout || 0) + g; }); if (g > 0) showToast(`✨ 已用外出就餐填满 ${g} 顿缺口`, 'ok'); },
   adjYogurtDays(d) { mutateCycle(c => { c.yogurtDays = max(1, (c.yogurtDays || c.days) + d); }); },

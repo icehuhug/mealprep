@@ -355,4 +355,117 @@ describe('calcCycle & getTabStatus engine', () => {
       assert.match(curryCard.steps[0].d, /S&B中辛咖喱块 144g/);
     } finally { app.close(); }
   });
+
+  it('supports ALDI frozen cauliflower shared stock with BBQ cumin & Mala dry-mix seasonings, proportional scaling, nutrition & pack deduction', async () => {
+    // 3 members total veg per meal = 150 + 150 + 180 = 480g.
+    // Dish 1 (beef_braised, 2 meals) -> veg_cauli_bbq only => 960g (0.96kg)
+    // Dish 2 (chicken_garlic, 2 meals) -> veg_cauli_mala + veg_med => 480g mala (0.48kg) + 480g med
+    // Combined raw Aldi cauliflower need = 960 + 480 = 1440g => 3 bags (500g/bag @ $2.59 = $7.77)
+    const cCauli = F.cycle({
+      sel: { beef_braised: 2, chicken_garlic: 2 },
+      vegMap: {
+        beef_braised: ['veg_cauli_bbq'],
+        chicken_garlic: ['veg_med', 'veg_cauli_mala'],
+      },
+      flex: { flex_bbq: 0, flex_hotpot: 0, flex_noodle: 0, flex_lamb: 0, flex_eatout: 0 },
+    });
+    const app = await loadApp({
+      today: '2026-03-02',
+      storage: {
+        meal_prep_pwa_v14: F.state({
+          stock: { ...F.state().stock, veg_cauliflower: 2000 },
+          cycles: [cCauli],
+        }),
+      },
+    });
+    try {
+      const { APP, T, text } = app;
+      const c = T.state.cycles[0];
+      const d = T.calcCycle(c);
+
+      // 1. Single shared Aldi frozen cauliflower item in ITEMS & shopping need
+      assert.equal(T.ITEMS.veg_cauliflower.store, 'Aldi');
+      assert.equal(T.ITEMS.veg_cauliflower.packSize, 500);
+      assert.equal(T.ITEMS.veg_cauliflower.price, 2.59);
+      const cauliRow = d.allRows.find(r => r.id === 'veg_cauliflower');
+      assert.ok(cauliRow);
+      assert.equal(cauliRow.need, 1440);
+      assert.equal(cauliRow.formula, '孜然白花菜960g + 麻辣白花菜480g');
+      // With 0 stock -> suggests 3 bags @ $2.59 = $7.77
+      T.state.stock.veg_cauliflower = 0;
+      const dZero = T.calcCycle(c);
+      const zeroRow = dZero.allRows.find(r => r.id === 'veg_cauliflower');
+      assert.equal(zeroRow.suggestPacks, 3);
+      assert.equal(zeroRow.est, 7.77);
+      T.state.stock.veg_cauliflower = 2000;
+
+      // 2. Proportional seasoning calculations for BBQ (0.96kg) & Mala (0.48kg)
+      assert.equal(d.vegS.diyKg, 1.44);
+      assert.equal(d.vegS.garlicKg, 0);
+      assert.equal(d.vegS.eCauliBbq, 0.96);
+      assert.equal(d.vegS.eCauliMala, 0.48);
+      assert.equal(d.vegS.cauliBbq.oilTot, '13 g'); // round(0.96 * 14)
+      assert.equal(d.vegS.cauliBbq.rows.find(r => r.n === '细盐').tot, '4.8 g');
+      assert.equal(d.vegS.cauliBbq.rows.find(r => r.n === '孜然粉').tot, '2.9 g');
+      assert.equal(d.vegS.cauliBbq.rows.find(r => r.n === '辣椒面 (可选)').tot, '1.4–1.9 g');
+      assert.equal(d.vegS.cauliMala.oilTot, '6–7 g'); // round(0.48*12)=6, round(0.48*14)=7
+      assert.equal(d.vegS.cauliMala.rows.find(r => r.n === '细盐').tot, '1.9 g');
+      assert.equal(d.vegS.cauliMala.rows.find(r => r.n === '花椒粉').tot, '0.5 g');
+      assert.equal(d.vegS.cauliMala.dryTot, '8.2 g'); // 0.48 * 17.0 = 8.16 -> 8.2
+
+      // 3. Nutrition differs between BBQ (42kcal, 240mg Na/100g) & Mala (40kcal, 200mg Na/100g), and responds to vegUmami toggle
+      const bbqMac = T.macrosOf('veg_cauli_bbq', 100);
+      const malaMac = T.macrosOf('veg_cauli_mala', 100);
+      assert.equal(bbqMac.kcal, 42);
+      assert.equal(bbqMac.na, 240);
+      assert.equal(malaMac.kcal, 40);
+      assert.equal(malaMac.na, 200);
+      const braisedWithUmami = d.selectedRecipes.find(r => r.id === 'beef_braised').groupDetails[0];
+      c.vegUmami = false;
+      const dNoUmami = T.calcCycle(c);
+      const braisedNoUmami = dNoUmami.selectedRecipes.find(r => r.id === 'beef_braised').groupDetails[0];
+      // 150g BBQ cauliflower without umami drops sodium by round(25 * 1.5) = 38mg (or 37mg depending on rounding)
+      assert.ok(braisedWithUmami.na - braisedNoUmami.na >= 37 && braisedWithUmami.na - braisedNoUmami.na <= 38);
+      assert.equal(dNoUmami.vegS.cauliMala.dryTot, '6.2 g'); // 0.48 * 13.0 = 6.24 -> 6.2
+      c.vegUmami = true;
+
+      // 4. Pack tab renders both cauliflower seasoning cards, deducts shared veg_cauliflower stock per batch, unlocks matching dish, and avoids archive double-deduction
+      APP.openCycle(c.id);
+      APP.setTab('pack');
+      const packTxt = text();
+      assert.ok(packTxt.includes('烧烤孜然椒盐版'));
+      assert.ok(packTxt.includes('麻辣香锅干拌版'));
+      assert.ok(!packTxt.includes('万能蒜香版')); // no broccoli/beans selected
+
+      // Mark all meat & rice done so only veg blocks packReady
+      d.cookPlan.filter(x => x.kind === 'rice' || x.kind === 'recipe').forEach(card => {
+        card.steps.forEach(s => {
+          if (s.kind === 'raw') c.cookRaw[s.rid] = { used: 1000, deducted: 0 };
+          else if (s.kind === 'weigh') c.cookWeight[s.rid] = 800;
+          else c.stepsDone[s.id] = true;
+        });
+      });
+
+      // Check batch 0 (孜然白花菜 0.96kg) -> deducts 960g from shared veg_cauliflower (2000 -> 1040), unlocks ONLY beef_braised!
+      APP.toggleVegBatch(0);
+      assert.equal(T.state.stock.veg_cauliflower, 1040);
+      let dAfter0 = T.calcCycle(c);
+      assert.deepEqual(plain(dAfter0.packStatus.readyIds), ['beef_braised']);
+      assert.equal(dAfter0.packStatus.vegTip.vegKey, 'veg_cauli_mala');
+
+      // Check batch 1 (麻辣白花菜 0.48kg) -> deducts 480g from shared veg_cauliflower (1040 -> 560), unlocks chicken_garlic too!
+      APP.toggleVegBatch(1);
+      assert.equal(T.state.stock.veg_cauliflower, 560);
+      let dAfter1 = T.calcCycle(c);
+      assert.deepEqual(plain(dAfter1.packStatus.readyIds).sort(), ['beef_braised', 'chicken_garlic']);
+
+      // Archive does NOT double-deduct veg_cauliflower (stays 560g) and calendar keeps both flavors!
+      APP.executeArchive(c.id, false);
+      assert.equal(T.state.stock.veg_cauliflower, 560);
+      assert.equal(c.deducted.stock.veg_cauliflower, undefined);
+      const calVegs = Object.values(T.state.calendar).flatMap(day => [day.lunch, day.dinner]).filter(Boolean).flatMap(e => e.vegs || []);
+      assert.ok(calVegs.includes('veg_cauli_bbq'));
+      assert.ok(calVegs.includes('veg_cauli_mala'));
+    } finally { app.close(); }
+  });
 });

@@ -18,14 +18,14 @@ function zeroStock(ITEM_IDS) {
 }
 
 const ITEM_IDS = [
-  'beef', 'chicken_thigh', 'lamb', 'shrimp', 'tuna', 'veg_med', 'veg_broccoli', 'veg_beans', 'rice',
+  'beef', 'chicken_thigh', 'lamb', 'shrimp', 'tuna', 'veg_med', 'veg_broccoli', 'veg_beans', 'veg_cauliflower', 'rice',
   'yogurt', 'oats', 'blueberry', 'chia', 'cocoa', 'taco_mix', 'teriyaki_sauce', 'curry_block',
   'gochujang', 'kewpie_half', 'noodles', 'hotpot_base',
 ];
 
 const PRICES = {
   beef: 23.99, chicken_thigh: 12.99, lamb: 20, shrimp: 35, tuna: 3.69, veg_med: 7, veg_broccoli: 2.49,
-  veg_beans: 3.09, rice: 20, yogurt: 16, oats: 2, blueberry: 20.69, chia: 15.29, cocoa: 7.5, taco_mix: 2,
+  veg_beans: 3.09, veg_cauliflower: 2.59, rice: 20, yogurt: 16, oats: 2, blueberry: 20.69, chia: 15.29, cocoa: 7.5, taco_mix: 2,
   teriyaki_sauce: 12.99, curry_block: 16.39, gochujang: 6.5, kewpie_half: 6, noodles: 1.2, hotpot_base: 5.5,
 };
 
