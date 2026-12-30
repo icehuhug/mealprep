@@ -507,7 +507,7 @@ describe('calcCycle & getTabStatus engine', () => {
       assert.match(tkCard.steps[0].d, /按 2200g 换算：橄榄油\(带皮\/去皮\) 17\.6–26\.4g \+ WWS Taco粉 35\.2g\(1包\) \+ 细盐 7\.7–8\.8g \+ 孜然粉 6\.6g \+ 黑胡椒 3\.3g/);
       assert.match(tkCard.steps[1].d, /180°C 500g\/批空炸 18 分钟/);
 
-      // 4. beef_mala_slice at 1500g -> 3 stove steps + weigh (4 steps total), 15g oil, 65–70g base, 15ml soy, 9g garlic, 7.5g sugar
+      // 4. beef_mala_slice at 1500g -> 3 stove steps + weigh (4 steps total), 15g oil, 65–70g base, 12ml regular soy, 9g garlic, 7.5g sugar
       const bmCard = d.cookPlan.find(x => x.id === 'beef_mala_slice');
       assert.equal(bmCard.steps.length, 4);
       assert.match(bmCard.steps[0].t, /控水拌油/);
@@ -515,7 +515,8 @@ describe('calcCycle & getTabStatus engine', () => {
       assert.match(bmCard.steps[0].d, /火锅底料 65–70g/);
       assert.match(bmCard.steps[1].t, /大火快炒/);
       assert.match(bmCard.steps[2].t, /化料裹汁/);
-      assert.match(bmCard.steps[2].d, /减盐生抽 15ml.*大蒜粉 9g.*糖 7\.5g/);
+      assert.match(bmCard.steps[2].d, /生抽 12ml.*大蒜粉 9g.*糖 7\.5g/);
+      assert.ok(!bmCard.steps[2].d.includes('减盐'));
 
       // Nutrition sanity: untracked seasonings still excluded from shop, macros accurate
       assert.equal(d.allRows.find(r => r.id === 'hotpot_base'), undefined);
