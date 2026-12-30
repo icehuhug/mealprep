@@ -335,7 +335,7 @@ describe('calcCycle & getTabStatus engine', () => {
       const recHtml = text('modal-card');
       assert.ok(recHtml.includes('去骨带皮鸡腿肉'));
       assert.ok(!recHtml.includes('Taco 调味粉 (30g/包)'));
-      assert.ok(recHtml.includes('2 包 Taco 粉'));
+      assert.ok(recHtml.includes('WWS Taco 调味粉'));
 
       // Nutrition STILL includes the 7 untracked seasonings/flex extras accurately!
       const curry = d.selectedRecipes.find(r => r.id === 'beef_curry');
@@ -469,11 +469,15 @@ describe('calcCycle & getTabStatus engine', () => {
     } finally { app.close(); }
   });
 
-  it('scales chicken_teriyaki (90-100g/kg Daisho) and new beef_mala_slice (5g oil / 65-70g hotpot base per 1500g) accurately', async () => {
+  it('scales chicken_teriyaki, beef_pepper, chicken_taco and beef_mala_slice with exact ratios and steps', async () => {
     const cTest = F.cycle({
-      sel: { chicken_teriyaki: 5, beef_mala_slice: 4 }, // 5*360=1800g chicken, 4*360=1440g beef
+      sel: { chicken_teriyaki: 5, beef_pepper: 4, chicken_taco: 6, beef_mala_slice: 4 },
       vegMap: {},
-      cookRaw: { beef_mala_slice: { used: 1500, deducted: 0 } },
+      cookRaw: {
+        beef_pepper: { used: 1500, deducted: 0 },
+        chicken_taco: { used: 2200, deducted: 0 },
+        beef_mala_slice: { used: 1500, deducted: 0 },
+      },
       flex: { flex_bbq: 0, flex_hotpot: 0, flex_noodle: 0, flex_lamb: 0, flex_eatout: 0 },
     });
     const app = await loadApp({
@@ -484,22 +488,39 @@ describe('calcCycle & getTabStatus engine', () => {
       const { T } = app;
       const d = T.calcCycle(T.state.cycles[0]);
 
-      // chicken_teriyaki at 1800g -> 162–180g Daisho, 0g oil/salt, 180°C drain tip in air-fryer steps
+      // 1. chicken_teriyaki at 1800g -> 162–180g Daisho, 0g oil/salt, 180°C drain tip
       const ctCard = d.cookPlan.find(x => x.id === 'chicken_teriyaki');
       assert.match(ctCard.steps[0].d, /按 1800g 换算：Daisho日式烤肉酱 162–180g/);
       assert.match(ctCard.steps[0].d, /不放油、不放盐/);
       assert.match(ctCard.steps[1].d, /180°C/);
       assert.match(ctCard.steps[1].d, /抖掉浮酱/);
 
-      // beef_mala_slice at 1500g -> 5g oil, 65–70g hotpot base, 15ml low-sodium soy, 9g garlic, 7.5g sugar, 8g sesame, 3g cumin
-      const bmCard = d.cookPlan.find(x => x.id === 'beef_mala_slice');
-      assert.equal(d.redM, 4);
-      assert.equal(d.whiteM, 5);
-      assert.match(bmCard.steps[0].d, /按 1500g 换算：食用油 5g \+ 火锅底料\(切碎\) 65–70g \+ 减盐生抽 15ml \+ 大蒜粉 9g \+ 白糖\/代糖 7\.5g \+ 熟白芝麻\(可选\) 8g \+ 孜然粉\(可选\) 3g/);
+      // 2. beef_pepper at 1500g -> 18–22.5g oil, 7.5g salt, 4.5–5.3g pepper, 9g garlic, 3g sugar, 180°C 18min
+      const bpCard = d.cookPlan.find(x => x.id === 'beef_pepper');
+      assert.match(bpCard.steps[0].t, /先油后粉/);
+      assert.match(bpCard.steps[0].d, /按 1500g 换算：橄榄油\/食用油 18–22\.5g \+ 细盐 7\.5g \+ 黑胡椒碎 4\.5–5\.3g \+ 大蒜粉 9g \+ 白糖\/代糖\(可选\) 3g/);
+      assert.match(bpCard.steps[1].d, /180°C 500g\/批空炸 18 分钟/);
 
-      // Nutrition sanity: both include sauces/spices without cluttering shop with untracked hotpot_base/teriyaki_sauce
+      // 3. chicken_taco at 2200g -> 17.6–26.4g oil, 35.2g(1包) WWS Taco mix, 7.7–8.8g salt, 6.6g cumin, 3.3g pepper, 180°C 18min
+      const tkCard = d.cookPlan.find(x => x.id === 'chicken_taco');
+      assert.match(tkCard.steps[0].t, /先油后粉/);
+      assert.match(tkCard.steps[0].d, /按 2200g 换算：橄榄油\(带皮\/去皮\) 17\.6–26\.4g \+ WWS Taco粉 35\.2g\(1包\) \+ 细盐 7\.7–8\.8g \+ 孜然粉 6\.6g \+ 黑胡椒 3\.3g/);
+      assert.match(tkCard.steps[1].d, /180°C 500g\/批空炸 18 分钟/);
+
+      // 4. beef_mala_slice at 1500g -> 3 stove steps + weigh (4 steps total), 15g oil, 65–70g base, 15ml soy, 9g garlic, 7.5g sugar
+      const bmCard = d.cookPlan.find(x => x.id === 'beef_mala_slice');
+      assert.equal(bmCard.steps.length, 4);
+      assert.match(bmCard.steps[0].t, /控水拌油/);
+      assert.match(bmCard.steps[0].d, /食用油 15g/);
+      assert.match(bmCard.steps[0].d, /火锅底料 65–70g/);
+      assert.match(bmCard.steps[1].t, /大火快炒/);
+      assert.match(bmCard.steps[2].t, /化料裹汁/);
+      assert.match(bmCard.steps[2].d, /减盐生抽 15ml.*大蒜粉 9g.*糖 7\.5g/);
+
+      // Nutrition sanity: untracked seasonings still excluded from shop, macros accurate
       assert.equal(d.allRows.find(r => r.id === 'hotpot_base'), undefined);
       assert.equal(d.allRows.find(r => r.id === 'teriyaki_sauce'), undefined);
+      assert.equal(d.allRows.find(r => r.id === 'taco_mix'), undefined);
       const bmBox = d.selectedRecipes.find(r => r.id === 'beef_mala_slice').groupDetails[0];
       assert.ok(bmBox.kcal > 480 && bmBox.kcal < 560, `bmBox kcal ${bmBox.kcal}`);
       assert.ok(bmBox.na > 550 && bmBox.na < 750, `bmBox na ${bmBox.na}`);

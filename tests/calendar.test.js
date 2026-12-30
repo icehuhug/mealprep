@@ -265,7 +265,7 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       APP.openModal('new');
       assert.match(app.text('modal-card'), /预计期初还有 3 顿盒饭结余/);
       assert.match(app.text('modal-card'), /卤牛肉 ×2顿/);
-      assert.match(app.text('modal-card'), /Taco粉炸鸡 ×1顿/);
+      assert.match(app.text('modal-card'), /Taco 孜然炸鸡腿块 ×1顿/);
 
       APP.createNewCycle();
       const nc = T.state.cycles[0];
@@ -681,7 +681,7 @@ describe('Calendar, Box Stock, Auto-Check & Carry-Over Cycle', () => {
       assert.match(cardExp.textContent, /早·酸奶碗/);
       assert.match(cardExp.textContent, /早·不吃/);
       assert.match(cardExp.textContent, /午·卤牛肉/);
-      assert.match(cardExp.textContent, /晚·Taco粉炸鸡/);
+      assert.match(cardExp.textContent, /晚·Taco 孜然炸鸡腿块/);
 
       // Collapsing hides breakdown again
       APP.toggleCalNutrDetail('2026-03-02');
